@@ -20,7 +20,7 @@ mod proc;
 mod ipc;
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
-use proc::{init as proc_init, proc_create};
+use proc::{init as proc_init};
 
 // Declara e implementa funções de contexto via global_asm!.
 #[cfg(not(test))]
@@ -210,7 +210,7 @@ pub extern "C" fn rust_main() -> ! {
 
     // Marco 4: inicializa subsistema de processos e cria init.
     proc_init();
-    if let Some(pid) = proc_create() {
+    if let Some(pid) = proc::create_init_process() {
         uart_write_str("RDK:PROC:created pid=");
         uart_write_hex(pid as usize);
         uart_write_str("\r\n");
