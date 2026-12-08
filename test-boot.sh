@@ -41,7 +41,7 @@ rm -f "$LOG_FILE"
   -kernel "$KERNEL" \
   -nographic \
   -serial file:"$LOG_FILE" \
-  >/dev/null 2>&1 &
+  >qemu.stdout.log 2>qemu.stderr.log &
 QEMU_PID=$!
 
 echo "[test-boot] QEMU iniciado (PID: $QEMU_PID). Aguardando timeout..."
@@ -69,6 +69,10 @@ echo "[test-boot] Analisando log serial: $LOG_FILE"
 
 if [[ ! -f "$LOG_FILE" ]]; then
   echo "[test-boot] FALHA: não foi gerado log serial."
+  echo "--- qemu.stderr.log ---"
+  cat qemu.stderr.log 2>/dev/null || true
+  echo "--- qemu.stdout.log ---"
+  cat qemu.stdout.log 2>/dev/null || true
   exit 1
 fi
 
