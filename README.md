@@ -1,4 +1,5 @@
 # RDK OS
+!\[RDK OS Logo\](https://github.com/rsdenck/rdk-os/blob/main/img/rdk-os.webp)
 ## Official Product and Architecture Specification
 
 **Document:** RDK-PRODUCT-001  
