@@ -328,10 +328,10 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 - [ ] Implementar rdk-panel
 
 **Decisão Visual (RDK Aurora):**
-- **Laranja DENCK #FF6A00:** Acento principal
-- **Violeta Aurora #A99BFF:** IA
-- **Vidro fumê espelhado:** Dock e painéis
-- **Ciano #61D9E8:** Acento auxiliar
+- **Laranja DENCK #FF6A00:** Acento principal (ver `img/rdk_logo_unica.webp`)
+- **Violeta Aurora #A99BFF:** Integração de IA (ver `img/rdk-os-azul.webp`)
+- **Vidro fumê espelhado:** Dock e painéis com transparência (ver `img/rdk-os-sem-logo.png`)
+- **Ciano #61D9E8:** Acento visual (ver `img/rdk-os.webp`)
 
 **Critério de Entrega:**
 - Compositor funcional
