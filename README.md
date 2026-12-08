@@ -329,4 +329,44 @@ decisoes de cor:
 Essas cores sao proposicoes para a interface grafica futura (RDK Aurora)
 e nao afetam o kernel deste marco.
 
+## 14. Integracao com Provedores de IA (Marco Futuro)
+
+### 14.1 Estrategia Cloud-First
+
+O RDK OS adota uma estrategia cloud-first para IA. Os primeiros adaptadores
+reais previstos sao:
+
+- **OpenAI** (`rdk-ai-openai`)
+- **Anthropic** (`rdk-ai-anthropic`)
+
+Estes adaptadores sao documentados no contrato do provedor
+(`rdkctl/src/provider.rs`) mas NAO estao implementados neste marco. Neste
+marco, o provedor e simulado (`rdk-ai-mock`, deterministico, sem credenciais,
+sem chamadas externas de IA).
+
+### 14.2 Credenciais Locais (Nunca Versionar)
+
+As chaves de API dos provedores sao credenciais sensiveis e NUNCA devem ser
+versionadas no Git. Elas ficam exclusivamente no arquivo `.env` local do host
+desenvolvimento, protegido pelo `.gitignore`:
+
+- `.env` — credenciais reais (NAO versionado, apenas local)
+- `.env.example` — exemplo seguro (versionado, sem chaves reais)
+
+Exemplo de fluxo para testar a integracao OpenAI no futuro:
+
+```bash
+# 1. Copiar o exemplo para o arquivo local (apenas no host de desenvolvimento)
+cp .env.example .env
+
+# 2. Editar .env e inserir a chave real da OpenAI
+#    OPENAI_API_KEY=sk-proj-...
+
+# 3. O adaptador rdk-ai-openai le a chave de .env e faz chamadas remotas
+#    (futuro, apos implementacao do adaptador real)
+```
+
+**Regra de seguranca:** `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` e qualquer outro
+segredo devem estar apenas em `.env` (local) e nunca em `git commit`.
+
 **Official product direction:** RDK OS is a cloud-first AI-native operating system with an independent Rust architecture, post-quantum security foundations and the RDK Aurora visual identity.

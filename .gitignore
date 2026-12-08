@@ -12,3 +12,12 @@ Cargo.lock
 # IDE
 .vscode/
 .idea/
+
+# Credenciais e secrets - NUNCA versionar
+.env
+.env.local
+*.secret
+credentials/
+openai.key
+anthropic.key
+secrets.toml

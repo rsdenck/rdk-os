@@ -1,5 +1,5 @@
 [workspace]
-members = ["kernel"]
+members = ["kernel", "rdkctl"]
 resolver = "2"
 
 [workspace.package]
