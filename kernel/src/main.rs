@@ -102,6 +102,8 @@ global_asm!(
     "ld a5, 192(a0)",
     "ld a6, 200(a0)",
     "ld a7, 208(a0)",
+    "li t0, 0x80000000",
+    "csrw mtvec, t0",
     "mret",
 );
 
