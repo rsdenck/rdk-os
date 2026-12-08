@@ -229,6 +229,13 @@ pub fn proc_count() -> usize {
     PROCS.iter().filter(|p| p.load(core::sync::atomic::Ordering::SeqCst) != 0).count()
 }
 
+/// Retorna (endpoint_id, rights) se o handle pertence ao processo.
+pub fn proc_handle_rights(pid: u32, handle_id: u32) -> Option<(u32, u8)> {
+    let p = proc_get(pid)?;
+    let h = p.handle_table.get(handle_id)?;
+    Some((h.endpoint_id, h.rights))
+}
+
 /// Cria o primeiro processo init em modo usuário.
 pub fn create_init_process() -> Option<u32> {
     let pid = proc_create()?;
