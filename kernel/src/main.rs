@@ -17,6 +17,7 @@ mod uart;
 mod mem;
 mod paging;
 mod proc;
+mod ipc;
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
 use proc::{init as proc_init, proc_create};
@@ -86,7 +87,7 @@ global_asm!(
     "ld s1, 64(a0)",
     "ld s2, 72(a0)",
     "ld s3, 80(a0)",
-    "ld s4, 88(a0)",
+    "sd s4, 88(a0)",
     "sd s5, 96(a0)",
     "sd s6, 104(a0)",
     "sd s7, 112(a0)",
@@ -112,7 +113,6 @@ extern "C" {
 }
 
 /// Faz a troca de contexto para o próximo processo pronto.
-///! Variável global para o PID do processo atual.
 static mut CURRENT_PID: u32 = u32::MAX;
 
 pub fn current_pid() -> u32 {
@@ -195,6 +195,9 @@ pub extern "C" fn rust_main() -> ! {
 
     // Marco 3: inicializa memória física (bump allocator).
     mem_init();
+
+    // Marco 4: inicializa IPC.
+    ipc::init();
 
     // Marco 4: inicializa subsistema de processos e cria init.
     proc_init();
