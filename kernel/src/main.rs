@@ -1,19 +1,24 @@
-//! main.rs — núcleo do rdk-kernel (Rust no_std), Marco 1: boot verificável.
+//! main.rs — núcleo do rdk-kernel (Rust no_std), Marco 3: Memória e Isolamento.
 //!
 //! Entrada: `_start` definido via `global_asm!` configura stack, mtvec e chama
 //! `rust_main`. O QEMU -kernel começa a executar em 0x80200000.
+//!
+//! Marco 3: inicializa memória física (bump allocator) e prepara a base para
+//! paginação Sv39 em marcos posteriores.
 
-#![no_std]
-#![no_main]
+#![cfg_attr(not(test), no_std)]
+#![cfg_attr(not(test), no_main)]
 
 use core::arch::global_asm;
 use core::panic::PanicInfo;
 
 mod uart;
+mod mem;
+mod paging;
 use uart::{uart_write_str, uart_write_line};
+use mem::{init as mem_init};
 
-// _start em assembly inline: stack, mtvec, chamada para rust_main.
-// Toda a lógica de boot fica aqui; não depende de assembly separado nem C.
+#[cfg(not(test))]
 global_asm!(
     ".pushsection .text.init",
     ".global _start",
@@ -37,11 +42,19 @@ global_asm!(
 #[used]
 static mut _initial_stack_space: [u8; 8192] = [0; 8192];
 
+#[cfg(not(test))]
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
-    // Autoteste de boot: confirma que o BSS está zerado (QEMU
-    // zero-inicializa a memória) e que um dado mutável pode ser escrito
-    // e lido de volta.
+    // Inicialização mínima para entrar no Rust no_std.
+
+    // Marco 3: inicializa memória física (bump allocator).
+    // Reserva a memória usada pelo kernel (código, dados, BSS, stack).
+    mem_init();
+
+    uart_write_line("RDK:MEM:OK");
+
+    // Autoteste de boot: confirma que o BSS está zerado e que um dado
+    // mutável pode ser escrito e lido de volta.
     selftest();
 
     // Sucesso somente após autotestes.
@@ -50,6 +63,7 @@ pub extern "C" fn rust_main() -> ! {
     loop { unsafe { core::arch::asm!("wfi"); } }
 }
 
+#[cfg(not(test))]
 fn selftest() {
     uart_write_str("RDK:SELFTEST:START\r\n");
 
@@ -82,14 +96,19 @@ fn selftest() {
     uart_write_str("RDK:SELFTEST:DONE\r\n");
 }
 
+#[cfg(not(test))]
 #[no_mangle]
 #[link_section = ".text.trap"]
 pub unsafe extern "C" fn trap_handler() -> ! {
     loop { unsafe { core::arch::asm!("wfi"); } }
 }
 
+#[cfg(not(test))]
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
     uart_write_line("RDK:BOOT:PANIC");
     loop { unsafe { core::arch::asm!("wfi"); } }
 }
+
+#[cfg(test)]
+fn main() {}
