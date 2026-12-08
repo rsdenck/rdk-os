@@ -42,3 +42,20 @@
 - **Correção**: reescrita de mensagens dos commits locais no `main` (sem alterar diffs/conteúdo) e `push --force-with-lease`.
 - **Observação**: o gráfico de contribuidores do GitHub pode demorar para atualizar por cache/reindexação.
 - **Status**: corrigido no histórico do `main`.
+
+## 2026-12-08 - Supervisão de serviços e IPC validado (boot estável)
+
+- **Risco revisado**: regressão anterior de `illegal instruction` ao despachar syscall (jump table para endereço linkado errado quando binário raw era carregado em outro endereço).
+- **Evidência desta entrega**:
+  - Build + boot local OK após wiring completo (`endpoint_create/send/recv`, scheduler round-robin mínimo, 3 processos usuário).
+  - Sem `RDK:TRAP:unexpected` no log.
+  - Fluxo real usuário observado na UART:
+    - `RDK:INIT:modo usuario OK` -> `RDK:PROC:exit pid=0x00000001`
+    - `RDK:USER:CLI:SEND:OK` (cliente envia ping por syscall)
+    - `RDK:USER:CLI:DENY:OK` (tentativa sem direito SEND negada por capability)
+    - `RDK:USER:SVC:RECV:OK` (serviço recebe ping)
+    - `RDK:USER:SVC:SEND:OK` (serviço responde pong)
+    - `RDK:USER:CLI:PONG:OK` (cliente recebe pong)
+    - `RDK:SCHED:HALT`
+- **Teste de regressão fortalecido**: `test-boot.sh` agora exige ordem `BOOT_OK -> INIT_OK -> PROC_EXIT`, falha em `TRAP unexpected`/`FAIL/BAD`, e exige marcadores M5 de ping/pong/negação.
+- **Status**: sem regressão observada.

@@ -1,10 +1,10 @@
 # RDK OS - Contexto para agentes
 
 ## Estado atual (2026-12-08)
-- **Marco atual:** M4 concluído e estável. M5 em andamento (IPC/capabilities no kernel + syscalls mínimas no trap).
+- **Marco atual:** M4 concluído e estável. M5 em andamento (IPC/capabilities + syscalls + ping/pong usuário real; falta isolamento forte/restart supervisão completa).
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
-- **Validação local:** `./build.sh` e `./test-boot.sh 10` passam.
-- **CI:** GitHub Actions `RDK OS - Boot Test` verde no `main` (último run verificado: `48167066674`).
+- **Validação local:** `./build.sh` e `./test-boot.sh 15` passam.
+- **CI:** GitHub Actions `RDK OS - Boot Test` verde no `main` (último run verificado antes desta entrega: `48170036956`).
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).
@@ -12,7 +12,8 @@
 - M3: bump allocator + estruturas Sv39 (`kernel/src/mem.rs`, `kernel/src/paging.rs`).
 - M4: `TrapFrame`/processos/handles (`kernel/src/proc.rs`), trap vector M-mode (`kernel/src/start.S`), init usuário (`kernel/src/init.S`/`init_bin.rs`) executa `write` e `exit` via `ecall`.
 - M5 (base): `kernel/src/ipc.rs` com endpoints + mailbox single-slot + validação por direitos; `main.rs` tem selftests `RDK:M5:CAP:OK`, `RDK:M5:IPC:OK`, `RDK:M5:CAP:DENY:OK`.
-- M5 (syscalls): `endpoint_create/send/recv` (10/11/12) roteadas no `trap_handler` (inline) com checagem de handle/direito.
+- M5 (syscalls): `endpoint_create/send/recv` (10/11/12) roteadas no `trap_handler` (inline) com checagem de handle/direito, limites de buffer/ponteiro de usuário e identidade do remetente vinda do kernel.
+- M5 (fluxo usuário real): 3 processos usuário (`init`, `svc`, `cli`) com scheduler round-robin mínimo (yield/exit). Prova real na UART: `CLI:SEND -> CLI:DENY -> SVC:RECV -> SVC:SEND -> CLI:PONG`.
 
 ## Comandos
 - Build: `./build.sh` (produz `kernel.bin`)
@@ -31,11 +32,11 @@
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M5)
-1. Criar demo de IPC via syscall em processo usuário (init/serviço) para provar caminho usuário->kernel->IPC.
-2. Implementar `grant/revoke` de capabilities e testes de acesso negado em userspace.
-3. Adicionar segundo processo/serviço usuário e troca de contexto por scheduler simples (round-robin) para IPC entre processos.
-4. Supervisionamento pelo init: detectar falha/exit de serviço e reiniciar.
-5. Expandir fila IPC (além de mailbox single-slot) e bloqueio/wake simples.
+1. Implementar `grant/revoke` de capabilities e testes de acesso negado/autorizado em userspace.
+2. Supervisionamento real pelo init: detectar falha/exit de serviço e reiniciar (recovery) usando `service_register`/`service_try_restart`.
+3. Separar melhor identidade de processo/serviço (init userspace como supervisor real, não só sequência kernel).
+4. Expandir fila IPC (além de mailbox single-slot) e bloqueio/wake explícito.
+5. Fortalecer isolamento (endereços/permissões por processo; hoje PMP é global/permissivo).
 6. Atualizar `ROADMAP.md`/`fix.md` a cada marco fechado; commitar e validar CI.
 
 ## Erros conhecidos / histórico

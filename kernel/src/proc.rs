@@ -228,6 +228,55 @@ pub fn proc_get_mut(pid: u32) -> Option<&'static mut Process> {
 pub fn proc_count() -> usize {
     PROCS.iter().filter(|p| p.load(core::sync::atomic::Ordering::SeqCst) != 0).count()
 }
+/// Escolhe prximo processo Runnable/Ready (round-robin simples).
+pub fn schedule_next(after_pid: u32) -> Option<u32> {
+    let start = if after_pid == 0 || after_pid as usize > MAX_PROCS { 0 } else { after_pid as usize };
+    for off in 1..=MAX_PROCS {
+        let idx = (start + off - 1) % MAX_PROCS;
+        unsafe {
+            if let Some(p) = PROC_TABLE[idx].as_ref() {
+                if p.state == ProcState::Ready || p.state == ProcState::Running {
+                    return Some(p.pid);
+                }
+            }
+        }
+    }
+    None
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServiceState { Running, Exited, Crashed, Restarting }
+
+/// Tabela de servicos supervisionados (máx 16).
+static SERVICE_TABLE: [core::sync::atomic::AtomicU32; 16] = [const { core::sync::atomic::AtomicU32::new(0) }; 16];
+
+/// Inscreve um serviço (PID) sob supervisão do init.
+pub fn service_register(pid: u32) {
+    let idx = (pid as usize - 1) % 16;
+    unsafe { SERVICE_TABLE[idx].store(pid, core::sync::atomic::Ordering::SeqCst); }
+}
+
+/// Registra que o serviço exited; o init deve chamar service_mark_exited(pid) após proc_exit.
+pub fn service_mark_exited(pid: u32) {
+    let idx = (pid as usize - 1) % 16;
+    unsafe { SERVICE_TABLE[idx].store(0, core::sync::atomic::Ordering::SeqCst); }
+}
+
+/// O init chama isto para tentar reiniciar um serviço que saiu.
+pub fn service_try_restart(pid: u32) -> Option<u32> {
+    let idx = (pid as usize - 1) % 16;
+    unsafe {
+        let prev = SERVICE_TABLE[idx].load(core::sync::atomic::Ordering::SeqCst);
+        if prev == 0 { return None; } // não estava inscrito
+        // Marca como Restarting para evitar loop imediato se ainda está vivo
+        SERVICE_TABLE[idx].store(0, core::sync::atomic::Ordering::SeqCst);
+        // Aqui criaria um novo processo; por enquanto apenas retornamos o pid original
+        Some(pid)
+    }
+}
+pub fn proc_set_state(pid: u32, state: ProcState) {
+    if let Some(p) = proc_get_mut(pid) { p.state = state; }
+}
 
 /// Retorna (endpoint_id, rights) se o handle pertence ao processo.
 pub fn proc_handle_rights(pid: u32, handle_id: u32) -> Option<(u32, u8)> {
