@@ -1,38 +1,42 @@
 # RDK OS - Contexto para agentes
 
 ## Estado atual (2026-12-08)
-- **Marco atual:** M4 concluído e estável. M5 em andamento (base de capabilities no kernel OK; wiring de syscalls IPC no trap pendente/debug).
+- **Marco atual:** M4 concluído e estável. M5 em andamento (IPC/capabilities no kernel + syscalls mínimas no trap).
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
-- **Validação atual:** `./test-boot.sh 10` passa; log mostra `RDK:M5:CAP:OK`, `RDK:BOOT:OK`, `RDK:INIT:modo usuario OK`, `RDK:PROC:exit`.
+- **Validação local:** `./build.sh` e `./test-boot.sh 10` passam.
+- **CI:** GitHub Actions `RDK OS - Boot Test` verde no `main` (último run verificado: `48167066674`).
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).
-- Marca de sucesso: `RDK:BOOT:OK` (emitida antes de entrar no init de usuário).
+- Marcador de sucesso: `RDK:BOOT:OK`.
 - M3: bump allocator + estruturas Sv39 (`kernel/src/mem.rs`, `kernel/src/paging.rs`).
-- M4: `TrapFrame`/tabela de processos/handles (`kernel/src/proc.rs`), vetor de trap em M-mode (`kernel/src/start.S`), init usuário embutido (`kernel/src/init_bin.rs` gerado de `init.S`) executa `write` e `exit` via `ecall`.
-- IPC (base M5): `kernel/src/ipc.rs` tem endpoints/erros/lookup; syscalls IPC ainda não estão ligadas ao trap handler.
+- M4: `TrapFrame`/processos/handles (`kernel/src/proc.rs`), trap vector M-mode (`kernel/src/start.S`), init usuário (`kernel/src/init.S`/`init_bin.rs`) executa `write` e `exit` via `ecall`.
+- M5 (base): `kernel/src/ipc.rs` com endpoints + mailbox single-slot + validação por direitos; `main.rs` tem selftests `RDK:M5:CAP:OK`, `RDK:M5:IPC:OK`, `RDK:M5:CAP:DENY:OK`.
+- M5 (syscalls): `endpoint_create/send/recv` (10/11/12) roteadas no `trap_handler` (inline) com checagem de handle/direito.
 
 ## Comandos
 - Build: `./build.sh` (produz `kernel.bin`)
-- Teste de boot: `./test-boot.sh 15` (verifica `RDK:BOOT:OK` no `boot.log`)
+- Teste de boot: `./test-boot.sh 10` (ou `15`) 
 - Log serial: `boot.log`
+- CI logs: `gh run list --limit 5` / `gh run view <id> --log-failed`
 
 ## Decisões/armadilhas importantes
-- **M-mode somente** (sem OpenSBI/SBI). CSRs de trap devem ser M-mode: `mepc/mcause/mtval/mstatus` (não `sepc/scause/stval/sstatus`).
+- **M-mode somente** (sem OpenSBI/SBI). CSRs de trap: `mepc/mcause/mtval/mstatus` (não S-mode).
 - `mtvec` aponta para `trap_vector` em `kernel/src/start.S`; `trap_vector` salva em `TrapFrame` e chama `trap_handler(tf_ptr) -> tf_ptr`.
-- `mscratch` guarda o ponteiro do `TrapFrame` do processo atual; `0` significa trap vindo do kernel.
-- `context_restore` configura `mscratch`, restaura `mepc/mstatus` e faz `mret`. Para entrar em U-mode: `mstatus = MPIE(0x80) | MPP=0`.
-- **PMP** precisa permitir U-mode: `setup_pmp_allow_all()` em `main.rs` (NAPOT RWX). Sem isso, fetch/acesso em U-mode falha.
+- `mscratch` guarda ponteiro do `TrapFrame` do processo atual; `0` = trap vindo do kernel.
+- `context_restore` configura `mscratch`, restaura `mepc/mstatus` e faz `mret`. Para entrar em U-mode: `mstatus = MPIE|MPP=U` (`0x80`).
+- **PMP** precisa permitir U-mode: `setup_pmp_allow_all()` em `main.rs` (NAPOT RWX).
+- **Endereço de carga (CRÍTICO):** QEMU `-bios none -kernel kernel.bin` (raw) carrega em `0x80000000`. O `linker.x` deve usar `0x80000000`. Se linkar em `0x80200000`, código PC-relativo pode "funcionar" mas jump tables/endereços absolutos quebram (sintoma: `illegal instruction`, `epc`/ponteiros com offset errado).
 - Init de usuário é blob PC-relativo copiado para `0x80400000` (`USER_INIT_ADDR`), stack em `0x80410000`.
-- `TrapFrame` mantém nomes de campos `sepc/sstatus/stval/scause` por compatibilidade, mas carregam valores M-mode.
+- `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M5)
-1. Ligar syscalls IPC: `endpoint_create`, `send`, `recv` (e depois `grant`/`revoke`) com checagem de capabilities/handles em `proc.rs`.
-2. Implementar fila de mensagens por endpoint e bloqueio/wake simples (ou erro `NoMessages` no início).
-3. Criar processo/serviço de usuário mínimo (ou segundo init) para demonstrar IPC autorizado vs recusado.
+1. Criar demo de IPC via syscall em processo usuário (init/serviço) para provar caminho usuário->kernel->IPC.
+2. Implementar `grant/revoke` de capabilities e testes de acesso negado em userspace.
+3. Adicionar segundo processo/serviço usuário e troca de contexto por scheduler simples (round-robin) para IPC entre processos.
 4. Supervisionamento pelo init: detectar falha/exit de serviço e reiniciar.
-5. Atualizar `ROADMAP.md` e commitar/push/tag quando o marco fechar.
+5. Expandir fila IPC (além de mailbox single-slot) e bloqueio/wake simples.
+6. Atualizar `ROADMAP.md`/`fix.md` a cada marco fechado; commitar e validar CI.
 
-## Bloqueio conhecido (M5 syscall wiring)
-- Ao mover o despacho de syscall para função separada que chama `ipc/proc`, o boot quebra com `cause=0x2 illegal instruction` e `tf=0x800021e0` (deveria ser `0x802021e0`) / instrução zerada em `.text` (`epc=0x80200062`, `insn=0x00000000`).
-- Indica corrupção por ponteiro/endereço errado no caminho de trap (possível truncamento/offset de endereço ou save em frame pointer incorreto). Depurar com QEMU `-s -S` + GDB, inspecionando `mscratch`/`a0` no `trap_vector`.
+## Erros conhecidos / histórico
+- Ver `fix.md` (CI SHA-256 checkout, pacote QEMU no Ubuntu 24.04+, bug de load address/jump table, remoção de co-author trailer).

@@ -5,7 +5,8 @@
 **Arquitetura:** Rust Microkernel / RISC-V 64-bit  
 **Emulador:** QEMU virt  
 **Ambiente de Desenvolvimento:** Linux VM on Proxmox VE  
-**Versão Atual:** 0.4.0 (Marco 4 concluído)
+**Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 em andamento)
+**Status CI:** GitHub Actions `RDK OS - Boot Test` verde no `main` (boot QEMU + marcador `RDK:BOOT:OK`)
 
 ---
 
@@ -54,45 +55,45 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 | M001 | Boot Verificável | ✅ Concluído | Binário RV64 que inicializa em QEMU virt, escreve na UART, autoteste de BSS e dado mutável, marcador `RDK:BOOT:OK` |
 | M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
-| M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, troca de contexto via assembly, primeiro processo init em modo usuário |
+| M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
+| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | Base de IPC/capabilities no kernel (endpoint + handles + mailbox + validação de direitos) e syscalls `endpoint_create/send/recv` no trap; falta supervisão init/serviço usuário e recovery |
 
-### Arquivos Criados (Marco 1-4)
+### Arquivos Criados / Estado Atual (M1-M5 parcial)
 
 ```
 rdk-os/
-├── Cargo.toml              # Workspace Cargo (kernel + rdkctl)
-├── rust-toolchain.toml     # Rust estável + target riscv64gc-unknown-none-elf
-├── .gitignore              # Ignora build artifacts e credenciais
-├── .env.example            # Exemplo de credenciais (sem valores reais)
-├── README.md               # Especificação do produto e documentação
-├── LICENSE                 # MIT License
-├── README.md               # Este arquivo
-├── build.sh                # Script de compilação do kernel
-├── run-qemu.sh             # Script para iniciar QEMU
-├── test-boot.sh            # Teste automatizado de boot
-├── .github/workflows/boot.yml  # CI: compilação e teste de boot
+├── Cargo.toml                 # Workspace Cargo (kernel + rdkctl)
+├── rust-toolchain.toml        # Rust estável + target riscv64gc-unknown-none-elf
+├── .gitignore                 # Ignora build artifacts e credenciais
+├── .env.example               # Exemplo de credenciais (sem valores reais)
+├── README.md                  # Especificação do produto e documentação
+├── ROADMAP.md                 # Roadmap e status
+├── AGENTS.md                  # Memória técnica operacional para agentes
+├── fix.md                     # Registro de erros e correções
+├── LICENSE                    # MIT License
+├── build.sh                   # Script de compilação do kernel
+├── run-qemu.sh                # Script para iniciar QEMU
+├── test-boot.sh               # Teste automatizado de boot
+├── .github/workflows/boot.yml # CI: build + boot test no QEMU
 ├── kernel/
 │   ├── Cargo.toml
-│   ├── build.rs            # Compila assembly e linker script
-│   ├── .cargo/config.toml  # Linker cruzado e target
-│   ├── src/
-│   │   ├── main.rs         # Núcleo do kernel (boot, memória, processos)
-│   │   ├── uart.rs         # Driver UART 16550 (MMIO 0x10000000)
-│   │   ├── mem.rs          # Alocador físico de páginas (bump allocator)
-│   │   ├── paging.rs       # Paginação Sv39, AddressSpace, check_access
-│   │   ├── proc.rs         # Gerenciamento de processos (PCB, IPC)
-│   │   ├── linker.x        # Linker script (carregamento em 0x80200000)
-│   └── kernel.bin          # Imagem binária compilada (gerada)
+│   ├── build.rs
+│   ├── .cargo/config.toml
+│   └── src/
+│       ├── main.rs      # Boot, trap handler, syscalls, selftests M5
+│       ├── start.S      # Entrada M-mode + trap_vector + context_restore
+│       ├── uart.rs      # UART 16550
+│       ├── mem.rs       # Bump allocator físico
+│       ├── paging.rs    # Sv39
+│       ├── proc.rs      # PCB, TrapFrame, handles/capabilities
+│       ├── ipc.rs       # Endpoints IPC + mailbox + validação de direitos
+│       ├── init.S       # Init de usuário (assembly)
+│       ├── init_bin.rs  # Blob do init embutido
+│       └── linker.x     # Linker script (load 0x80000000 para QEMU raw -kernel)
 └── rdkctl/
     ├── Cargo.toml
-    ├── src/
-    │   ├── lib.rs          # Módulos do rdkctl
-    │   ├── main.rs         # CLI: diagnose boot, example
-    │   ├── events.rs       # Formato versionado de eventos de boot
-    │   ├── diagnose.rs     # Lógica de diagnóstico
-    │   └── provider.rs     # Contrato de provedor (MockProvider)
-    └── tests/
-        └── integration.rs  # Testes de integração (26 testes)
+    ├── src/ (lib.rs, main.rs, events.rs, diagnose.rs, provider.rs)
+    └── tests/integration.rs
 ```
 
 ---
@@ -101,7 +102,7 @@ rdk-os/
 
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
-| M005 | Serviços Isolados e Falhas | ⏳ Pendente | init supervisiona serviços, IPC autorizado/recusado, reinicialização de serviço |
+| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | init supervisiona serviços, IPC autorizado/recusado, reinicialização de serviço |
 | M006 | Regressão e Conclusão | ⏳ Pendente | CI automatizada, documentação completa, boot completo com init rodando |
 | M007 | AI Core e AI Gateway | ⏳ Pendente | Implementação real do Gateway, adaptadores OpenAI/Anthropic |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
@@ -122,15 +123,24 @@ rdk-os/
 **Objetivo:** Provar que serviços em espaço de usuário podem ser supervisionados pelo init, com IPC seguro e recuperação de falhas.
 
 **Tarefas:**
+- [x] Implementar endpoints IPC com handles e direitos explícitos (base kernel)
+- [x] Implementar validação de direitos em cada operação IPC (gate no syscall send/recv)
+- [x] Provar caminho de acesso negado por capability (selftest kernel: `RDK:M5:CAP:DENY:OK`)
+- [x] Implementar mailbox IPC kernel-side (send/recv) com selftest (`RDK:M5:IPC:OK`)
+- [x] Expor syscalls mínimas `endpoint_create/send/recv` (M-mode trap handler)
 - [ ] Implementar processo init que supervisiona serviços em modo usuário
-- [ ] Implementar endpoints IPC com handles e direitos explícitos
-- [ ] Implementar validação de direitos em cada operação IPC
 - [ ] Implementar delegação e revogação de capacidades
-- [ ] Provar que cliente consegue consultar serviço por IPC
-- [ ] Provar que chamada sem capacidade é recusada
+- [ ] Provar que cliente consegue consultar serviço por IPC (processo usuário real)
+- [ ] Provar que chamada sem capacidade é recusada (processo usuário real)
 - [ ] Provar que falha de serviço permite reinicialização
-- [ ] Testar transferência autorizada, acesso negado, handle inválido
+- [ ] Testar transferência autorizada, acesso negado, handle inválido (userspace)
 - [ ] Testar encerramento de processo durante comunicação
+
+**Progresso real (2026-12-08):**
+- Kernel cria endpoint/handle para o processo init e valida direitos (`RDK:M5:CAP:OK`).
+- Mailbox IPC kernel-side funcionando (`RDK:M5:IPC:OK`) e gate de capability validado (`RDK:M5:CAP:DENY:OK`).
+- Syscalls `endpoint_create/send/recv` adicionadas no trap handler (M-mode), mantendo boot estável.
+- Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
 
 **Critério de Aceite:**
 - Init supervisiona dois serviços em espaço de usuário

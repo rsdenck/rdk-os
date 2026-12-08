@@ -21,3 +21,6 @@ credentials/
 openai.key
 anthropic.key
 secrets.toml
+
+qemu.stdout.log
+qemu.stderr.log
