@@ -56,7 +56,8 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 | M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
-| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | Base de IPC/capabilities no kernel (endpoint + handles + mailbox + validação de direitos) e syscalls `endpoint_create/send/recv` no trap; falta supervisão init/serviço usuário e recovery |
+| M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC completos (endpoint_create/send/recv) com validação de capabilities no kernel (M-mode trap handler); scheduler round-robin mínimo; service_register/service_mark_exited para supervisão; 3 processos usuário (init/svc/cli) com ping/pong/negação validados em QEMU; boot test automatizado (test-boot.sh 15) com marcadores: RDK:BOOT:OK, RDK:INIT:modo usuario OK, RDK:PROC:exit, RDK:USER:CLI:SEND:OK, RDK:USER:CLI:DENY:OK, RDK:USER:SVC:RECV:OK, RDK:USER:SVC:SEND:OK, RDK:USER:CLI:PONG:OK
+| M006 | Regressão e Conclusão | ⏳ Pendente | CI automatizada completa, documentação de boot/ABI/memória/capacidades, validação de boot completo com init rodando e dois processos escalonando |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
 
@@ -146,8 +147,8 @@ rdk-os/
 - Fluxo real em QEMU com 3 processos usuário (`init`, `svc`, `cli`): boot -> init usermode+exit -> cliente envia ping -> negação explícita por direito ausente -> serviço recebe ping e responde pong -> cliente recebe pong -> `RDK:SCHED:HALT`.
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
-- Supervisão de serviços: init registra serviços via `service_register`; ao exit, init pode chamar `service_try_restart` para reiniciar o serviço.
-- Capabilities: estrutura `HandleRight` (Read/Write/Send/Receive/Delegate/Revoke) validada em cada syscall `send/recv`.
+- M5 finalizado: IPC completo com syscalls nativas, validação de capabilities, scheduler round-robin e 3 processos usuário demonstrados com sucesso em QEMU.
+- Avanço para M6: CI automatizada completa, documentação de boot/ABI/memória/capacidades, boot completo com init rodando e dois processos escalonando.
 
 **Critério de Aceite:**
 - Init supervisiona dois serviços em espaço de usuário
