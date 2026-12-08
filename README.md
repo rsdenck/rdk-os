@@ -251,4 +251,82 @@ External provider TLS security depends on actual endpoint support and interopera
 11. Shared Server and Desktop foundations.
 12. No unrestricted AI access to privileged system operations.
 
+## 13. Marco 1: Boot Verificavel (Status: Implementado)
+
+O primeiro marco entrega um binario RV64 que inicializa em QEMU virt, escreve
+na UART e tem um teste de boot automatizado. O kernel entra em M-mode com um
+unico hart (hart 0). Nenhum firmware externo e usado (carregamento direto
+pelo QEMU via -kernel).
+
+### 13.1 Decisoes de Build
+
+| Decisao | Valor |
+|---------|-------|
+| Arquitetura | RISC-V 64-bit (rv64gc) |
+| Alvo Rust | riscv64gc-unknown-none-elf |
+| Modo de privilegiio | M-mode |
+| Hart ativo | hart 0 (unico) |
+| Endereco de carregamento | 0x80200000 |
+| Firmware | Nenhum (QEMU -kernel direto) |
+| UART | 16550 em 0x10000000 |
+| Canal de saida | UART serial (stdio ou arquivo) |
+
+### 13.2 Comandos de Desenvolvimento
+
+Todos os comandos sao executados na raiz do repositorio.
+
+#### Compilar o kernel
+
+```bash
+./build.sh
+```
+
+Produz `kernel.bin` (imagem binaria bruta) e o ELF em
+`target/riscv64gc-unknown-none-elf/release/rdk-kernel`.
+
+#### Executar no QEMU (sem interface grafica)
+
+```bash
+./run-qemu.sh
+```
+
+Pressione Ctrl+A, X para sair do QEMU.
+
+#### Teste de boot automatizado
+
+```bash
+./test-boot.sh [timeout_em_segundos]
+```
+
+Padrao: 30 segundos. Executa o QEMU com timeout, guarda o log serial em
+`boot.log`, verifica a presença de `RDK:BOOT:OK` e a ausencia de
+marcadores de falha (`RDK:BOOT:PANIC`, `RDK:BOOT:SELFTEST_FAIL`).
+Encerra o QEMU de forma limpa ao final.
+
+### 13.3 Marcadores de Boot
+
+| Marcador | Significado |
+|----------|-------------|
+| `RDK:BOOT:OK` | Boot bem-sucedido (após autotestes) |
+| `RDK:BOOT:PANIC` | Panico do kernel |
+| `RDK:BOOT:SELFTEST_FAIL:BSS_NOT_ZEROED` | Falha: BSS nao zerado |
+| `RDK:BOOT:SELFTEST_FAIL:MUTABLE_DATA` | Falha: dado mutavel nao escreve/le |
+| `RDK:SELFTEST:START` | Inicio do autoteste |
+| `RDK:SELFTEST:BSS_OK` | BSS zerado confirmado |
+| `RDK:SELFTEST:MUTABLE_DATA_OK` | Leitura/escrita confirmada |
+| `RDK:SELFTEST:DONE` | Autoteste concluido |
+
+### 13.4 Decisoes Visuais (Desktop Futuro)
+
+Para o ambiente desktop em marcos posteriores, registramos as seguintes
+decisoes de cor:
+
+- **Laranja DENCK #FF6A00**: acento principal proposto.
+- **Violeta Aurora #A99BFF**: acento de IA.
+- **Vidro fumê espelhado**: dock e painéis.
+- **Ciano #61D9E8**: acento auxiliar da paleta Aurora.
+
+Essas cores sao proposicoes para a interface grafica futura (RDK Aurora)
+e nao afetam o kernel deste marco.
+
 **Official product direction:** RDK OS is a cloud-first AI-native operating system with an independent Rust architecture, post-quantum security foundations and the RDK Aurora visual identity.

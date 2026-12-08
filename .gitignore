@@ -1,0 +1,14 @@
+# Build artifacts
+target/
+kernel/target/
+kernel.bin
+
+# Test artifacts
+boot.log
+
+# Lock file (optional for binaries)
+Cargo.lock
+
+# IDE
+.vscode/
+.idea/
