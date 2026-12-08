@@ -15,6 +15,7 @@ use core::panic::PanicInfo;
 mod uart;
 mod mem;
 mod paging;
+mod proc;
 use uart::{uart_write_str, uart_write_line};
 use mem::{init as mem_init};
 

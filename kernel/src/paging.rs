@@ -22,7 +22,7 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 // ---------------------------------------------------------------------------
 
 /// Tamanho da página (4 KiB).
-const PAGE_SHIFT: usize = 12;
+pub const PAGE_SHIFT: usize = 12;
 
 /// Número de entradas por tabela de página (512 para Sv39).
 const PT_ENTRIES: usize = 512;
@@ -134,6 +134,11 @@ pub struct AddressSpace {
 }
 
 impl AddressSpace {
+    /// Retorna o endereço físico da PGD.
+    pub fn pgd_paddr(&self) -> usize {
+        self.pgd_paddr
+    }
+
     /// Cria o espaço de endereçamento do kernel (identidade mapeado na DRAM).
     pub fn kernel_space() -> Self {
         uart_write_line("RDK:MEM:SPACE_ALLOC_PGD");
