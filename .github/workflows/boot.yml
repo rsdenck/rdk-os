@@ -29,10 +29,11 @@ jobs:
       - name: Instalar QEMU e cross-compiler
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-misc binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu
-          echo "--- qemu binaries ---"
-          ls /usr/bin/qemu-system-* 2>/dev/null || true
-          which qemu-system-riscv64 || echo "qemu-system-riscv64 not found in PATH" 
+          sudo apt-get install -y -qq binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu
+          # qemu-system-riscv64: em Ubuntu >=25.10 fica em qemu-system-riscv; em versões antigas em qemu-system-misc
+          sudo apt-get install -y -qq qemu-system-misc qemu-system-riscv 2>/dev/null || \
+            sudo apt-get install -y -qq qemu-system-misc
+          command -v qemu-system-riscv64 || (echo "qemu-system-riscv64 not found"; ls /usr/bin/qemu-system-* 2>/dev/null || true; exit 1)
 
       - name: Compilar o kernel
         run: ./build.sh
