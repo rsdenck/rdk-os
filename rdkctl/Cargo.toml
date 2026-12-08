@@ -1,0 +1,20 @@
+[package]
+name = "rdkctl"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "rdkctl"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+
+[profile.release]
+opt-level = "z"
+panic = "abort"
+
+[profile.dev]
+panic = "abort"
