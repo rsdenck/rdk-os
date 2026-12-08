@@ -1,9 +1,10 @@
 //! proc.rs — Gerenciamento de processos (Marco 4).
+//!
 //! Estruturas de controle de processo (PCB) e alocação de PID.
 
 use crate::uart::{uart_write_str, uart_write_hex};
 
-/// Estados de processo.
+// Estados de processo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcState {
     Unused,
@@ -60,155 +61,6 @@ impl Process {
     }
 }
 
-/// Um serviço em execução no sistema.
-#[derive(Debug, Clone)]
-pub struct Service {
-    pub id: u32,
-    pub name: [u8; 32],
-    pub pid: u32,
-    pub state: ServiceState,
-    pub restart_count: u32,
-    pub max_restarts: u32,
-}
-
-/// Estado de um serviço.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ServiceState {
-    Running,
-    Stopped,
-    Failed,
-    Restarting,
-    Exited,
-}
-
-impl Service {
-    pub fn new(pid: u32, name: &str, max_restarts: u32) -> Self {
-        let mut name_array = [0u8; 32];
-        let name_bytes = name.as_bytes();
-        let name_len = name_bytes.len().min(32);
-        name_array[..name_len].copy_from_slice(&name_bytes[..name_len]);
-        Service {
-            id: 0,
-            name: name_array,
-            pid,
-            state: ServiceState::Running,
-            restart_count: 0,
-            max_restarts,
-        }
-    }
-}
-
-/// Número máximo de serviços.
-const MAX_SERVICES: usize = 32;
-
-/// Registro global de serviços.
-static mut SERVICES: [Option<Service>; MAX_SERVICES] = [const { None }; MAX_SERVICES];
-static mut NEXT_SERVICE_ID: u32 = 1;
-
-/// Registra um novo serviço.
-pub fn register_service(pid: u32, name: &str, max_restarts: u32) -> Option<u32> {
-    unsafe {
-        for i in 0..MAX_SERVICES {
-            if SERVICES[i].is_none() {
-                let name_bytes = name.as_bytes();
-                let name_len = name_bytes.len().min(32);
-                let mut name_array = [0u8; 32];
-                name_array[..name_len].copy_from_slice(&name_bytes[..name_len]);
-
-                SERVICES[i] = Some(Service {
-                    id: NEXT_SERVICE_ID,
-                    name: name_array,
-                    pid,
-                    state: ServiceState::Running,
-                    restart_count: 0,
-                    max_restarts,
-                });
-
-                let id = NEXT_SERVICE_ID;
-                NEXT_SERVICE_ID += 1;
-                return Some(id);
-            }
-        }
-        None
-    }
-}
-
-/// Encontra um serviço por ID.
-pub fn get_service(id: u32) -> Option<Service> {
-    unsafe { SERVICES[id as usize % MAX_SERVICES].as_ref().map(|s| s.clone()) }
-}
-
-/// Encontra um serviço por PID.
-pub fn find_service_by_pid(pid: u32) -> Option<Service> {
-    unsafe {
-        SERVICES.iter().find_map(|s| {
-            if let Some(svc) = s {
-                if svc.pid == pid {
-                    Some(svc.clone())
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
-        })
-    }
-}
-
-/// Reinicia um serviço falhado.
-pub fn restart_service(pid: u32) -> Option<u32> {
-    let svc = find_service_by_pid(pid)?;
-    if svc.restart_count >= svc.max_restarts {
-        return None; // Máximo de reinicializações atingido
-    }
-
-    // Marcar como reiniciando
-    unsafe {
-        for svc in SERVICES.iter_mut() {
-            if let Some(s) = svc {
-                if s.pid == pid {
-                    s.state = ServiceState::Restarting;
-                    s.restart_count += 1;
-                    break;
-                }
-            }
-        }
-    }
-
-    // Criar novo processo para o serviço
-    let new_pid = proc_create()?;
-    
-    // Atualizar o serviço com o novo PID
-    unsafe {
-        for svc in SERVICES.iter_mut() {
-            if let Some(s) = svc {
-                if s.pid == pid {
-                    s.pid = new_pid;
-                    s.state = ServiceState::Running;
-                    break;
-                }
-            }
-        }
-    }
-
-    Some(new_pid)
-}
-
-/// Finaliza um serviço.
-pub fn stop_service(pid: u32) -> bool {
-    unsafe {
-        for i in 0..MAX_SERVICES {
-            if let Some(ref mut s) = SERVICES[i] {
-                if s.pid == pid {
-                    s.state = ServiceState::Exited;
-                    return true;
-                }
-            }
-        }
-        false
-    }
-}
-
 /// Direitos de um handle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -241,7 +93,7 @@ pub struct Handle {
 }
 
 /// Número máximo de handles por processo.
-pub const MAX_HANDLES_PER_PROCESS: usize = 64;
+const MAX_HANDLES_PER_PROCESS: usize = 64;
 
 /// Gerenciador de handles de um processo.
 #[derive(Debug, Clone)]
@@ -300,6 +152,7 @@ impl HandleTable {
 /// Número máximo de processos simultâneos.
 pub const MAX_PROCS: usize = 64;
 
+/// Contador atômico para alocação de PID.
 static PROCS: [core::sync::atomic::AtomicU32; MAX_PROCS] =
     [const { core::sync::atomic::AtomicU32::new(0) }; MAX_PROCS];
 
@@ -317,25 +170,22 @@ fn free_pid(index: usize) {
     PROCS[index].store(0, core::sync::atomic::Ordering::SeqCst);
 }
 
+/// Variável global para o PID do processo atual.
+static mut CURRENT_PID: u32 = u32::MAX;
+
 pub fn current_pid() -> u32 {
-    static CURRENT_PID: core::sync::atomic::AtomicU32 =
-        core::sync::atomic::AtomicU32::new(u32::MAX);
-    CURRENT_PID.load(core::sync::atomic::Ordering::SeqCst)
+    unsafe { CURRENT_PID }
 }
 
 pub fn set_current_pid(pid: u32) {
-    static CURRENT_PID: core::sync::atomic::AtomicU32 =
-        core::sync::atomic::AtomicU32::new(u32::MAX);
-    CURRENT_PID.store(pid, core::sync::atomic::Ordering::SeqCst);
+    unsafe { CURRENT_PID = pid; }
 }
 
 /// Tabela de processos (acesso público para o kernel).
-///
-/// Contém os processos do sistema, indexados por PID - 1.
 pub static mut PROC_TABLE: [Option<Process>; MAX_PROCS] = [const { None }; MAX_PROCS];
 
 pub fn init() {
-    // Nada a inicializar.
+    // Nada a inicializar inicialmente.
 }
 
 pub fn proc_create() -> Option<u32> {
@@ -383,12 +233,12 @@ pub fn proc_count() -> usize {
 pub fn create_init_process() -> Option<u32> {
     let pid = proc_create()?;
     let proc = proc_get_mut(pid)?;
-    
+
     proc.state = ProcState::Ready;
-    
+
     uart_write_str("RDK:PROC:INIT pid=");
     uart_write_hex(pid as usize);
     uart_write_str("\r\n");
-    
+
     Some(pid)
 }
