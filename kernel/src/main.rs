@@ -98,6 +98,31 @@ fn m5_selftest() {
                     uart_write_line("RDK:M5:CAP:FAIL");
                 }
             }
+            // selftest mailbox IPC (kernel-side)
+            let msg = b"ping";
+            let sres = ipc::send(ep, pid, msg.as_ptr(), msg.len());
+            let mut buf = [0u8; 16];
+            let rres = ipc::recv(ep, buf.as_mut_ptr(), buf.len());
+            match (sres, rres) {
+                (Ok(()), Ok(n)) if n == 4 && &buf[..4] == b"ping" => {
+                    uart_write_line("RDK:M5:IPC:OK");
+                }
+                _ => {
+                    uart_write_line("RDK:M5:IPC:FAIL");
+                }
+            }
+            // teste de negação: handle sem direito de SEND (gate de capability)
+            let r2 = ipc::create_endpoint_for_process("ro", pid, proc::HandleRight::Receive as u8);
+            if let Some((_ep2, h2)) = r2 {
+                let (_e, rights2) = proc::proc_handle_rights(pid, h2).unwrap();
+                let can_send = proc::has_right(rights2, proc::HandleRight::Send);
+                let can_recv = proc::has_right(rights2, proc::HandleRight::Receive);
+                if !can_send && can_recv {
+                    uart_write_line("RDK:M5:CAP:DENY:OK");
+                } else {
+                    uart_write_line("RDK:M5:CAP:DENY:FAIL");
+                }
+            }
         }
         None => {
             uart_write_line("RDK:M5:CAP:FAIL");
@@ -197,6 +222,79 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
             }
             SYSCALL_YIELD => {
                 unsafe { (*tf).sepc = epc + 4; }
+            }
+            SYSCALL_IPC_ENDPOINT_CREATE => {
+                // a0=name_ptr, a1=name_len, a2=rights -> a0=handle_id or usize::MAX
+                let name_ptr = unsafe { (*tf).a0 } as *const u8;
+                let name_len = unsafe { (*tf).a1 };
+                let rights = unsafe { (*tf).a2 } as u8;
+                let pid = proc::current_pid();
+                let mut name_buf = [0u8; 32];
+                let n = if name_len > 32 { 32 } else { name_len };
+                let mut i: usize = 0;
+                while i < n {
+                    name_buf[i] = unsafe { name_ptr.add(i).read_volatile() };
+                    i += 1;
+                }
+                let name = core::str::from_utf8(&name_buf[..n]).unwrap_or("");
+                let ret = match ipc::create_endpoint_for_process(name, pid, rights) {
+                    Some((_ep, h)) => h as usize,
+                    None => usize::MAX,
+                };
+                unsafe {
+                    (*tf).a0 = ret;
+                    (*tf).sepc = epc + 4;
+                }
+            }
+            SYSCALL_IPC_SEND => {
+                // a0=handle_id, a1=msg_ptr, a2=msg_len -> a0=0 or err
+                let handle_id = unsafe { (*tf).a0 } as u32;
+                let msg_ptr = unsafe { (*tf).a1 } as *const u8;
+                let msg_len = unsafe { (*tf).a2 };
+                let pid = proc::current_pid();
+                let mut ret: usize = 0;
+                match proc::proc_handle_rights(pid, handle_id) {
+                    Some((ep_id, rights)) => {
+                        if !proc::has_right(rights, proc::HandleRight::Send) {
+                            ret = ipc::IPCError::NoSendRight as usize;
+                        } else {
+                            match ipc::send(ep_id, pid, msg_ptr, msg_len) {
+                                Ok(()) => ret = 0,
+                                Err(e) => ret = e as usize,
+                            }
+                        }
+                    }
+                    None => ret = ipc::IPCError::HandleNotFound as usize,
+                }
+                unsafe {
+                    (*tf).a0 = ret;
+                    (*tf).sepc = epc + 4;
+                }
+            }
+            SYSCALL_IPC_RECV => {
+                // a0=handle_id, a1=buf_ptr, a2=buf_len -> a0=nbytes or err(usize::MAX-err)
+                let handle_id = unsafe { (*tf).a0 } as u32;
+                let buf_ptr = unsafe { (*tf).a1 } as *mut u8;
+                let buf_len = unsafe { (*tf).a2 };
+                let pid = proc::current_pid();
+                let ret: usize;
+                match proc::proc_handle_rights(pid, handle_id) {
+                    Some((ep_id, rights)) => {
+                        if !proc::has_right(rights, proc::HandleRight::Receive) {
+                            ret = usize::MAX - (ipc::IPCError::NoReceiveRight as usize);
+                        } else {
+                            match ipc::recv(ep_id, buf_ptr, buf_len) {
+                                Ok(n) => ret = n,
+                                Err(e) => ret = usize::MAX - (e as usize),
+                            }
+                        }
+                    }
+                    None => ret = usize::MAX - (ipc::IPCError::HandleNotFound as usize),
+                }
+                unsafe {
+                    (*tf).a0 = ret;
+                    (*tf).sepc = epc + 4;
+                }
             }
             _ => {
                 uart_write_str("RDK:TRAP:unknown-syscall n=");

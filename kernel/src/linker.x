@@ -1,6 +1,6 @@
 # Linker script para o kernel rdk-kernel (RISC-V 64, bare metal).
 #
-# Endereço de carregamento: 0x80200000 (QEMU virt, -kernel).
+# Endereço de carregamento: 0x80000000 (QEMU virt, -bios none -kernel kernel.bin raw).
 # Modo de privilégio de entrada: M-mode.
 # Firmware: nenhum (carregamento direto pelo QEMU).
 # Hart ativo: hart 0 (único, Marco 1).
@@ -13,12 +13,13 @@ ENTRY(_start)
 
 SECTIONS
 {
-    . = 0x80200000;
+    /* QEMU virt (-bios none -kernel kernel.bin) carrega binário raw em 0x80000000. */
+    . = 0x80000000;
 
     _kernel_start = .;
 
-    /* .text.init vem primeiro: _start começa exatamente em 0x80200000,
-       que é onde o QEMU -kernel inicia a execução. */
+    /* .text.init vem primeiro: _start começa exatamente em 0x80000000,
+       que é onde o QEMU -bios none -kernel (raw bin) inicia a execução. */
     .text.init : {
         *(.text.init)
     }

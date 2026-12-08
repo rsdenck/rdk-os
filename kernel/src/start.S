@@ -1,5 +1,5 @@
 # start.S — Entrada do kernel e troca de contexto (RISC-V M-mode, bare metal).
-# QEMU virt -kernel entra em M-mode em 0x80200000.
+# QEMU virt (-bios none -kernel raw) entra em M-mode em 0x80000000.
 
 .section .text.init
 .global _start
