@@ -87,7 +87,6 @@ global_asm!(
     "ld s1, 64(a0)",
     "ld s2, 72(a0)",
     "ld s3, 80(a0)",
-    "sd s4, 88(a0)",
     "sd s5, 96(a0)",
     "sd s6, 104(a0)",
     "sd s7, 112(a0)",
@@ -113,6 +112,7 @@ extern "C" {
 }
 
 /// Faz a troca de contexto para o próximo processo pronto.
+///! Variável global para o PID do processo atual.
 static mut CURRENT_PID: u32 = u32::MAX;
 
 pub fn current_pid() -> u32 {
@@ -121,6 +121,13 @@ pub fn current_pid() -> u32 {
 
 pub fn set_current_pid(pid: u32) {
     unsafe { CURRENT_PID = pid; }
+}
+
+/// Configura o vetor de traps (mtvec) para o trap_handler.
+pub fn set_mtvec(addr: usize) {
+    unsafe {
+        core::arch::asm!("csrw mtvec, {t}", t = in(reg) addr);
+    }
 }
 
 /// Encontra o próximo processo pronto e faz a troca de contexto.
@@ -207,6 +214,8 @@ pub extern "C" fn rust_main() -> ! {
         uart_write_str("\r\n");
         // Faz a troca de contexto para o processo init.
         set_current_pid(pid);
+        // Configura o vetor de traps para o trap_handler.
+        set_mtvec(trap_handler as usize);
         uart_write_str("RDK:PROC:before_yield\r\n");
         proc_yield();
         uart_write_str("RDK:PROC:after_yield (NAO DEVERIA CHEGAR)\r\n");
