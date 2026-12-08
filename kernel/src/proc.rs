@@ -43,6 +43,7 @@ pub struct Process {
     pub state: ProcState,
     pub tf: TrapFrame,
     pub pending: u32,
+    pub handle_table: HandleTable,
 }
 
 impl Process {
@@ -52,7 +53,96 @@ impl Process {
             state: ProcState::Unused,
             tf: TrapFrame::zeroed(),
             pending: 0,
+            handle_table: HandleTable::new(),
         }
+    }
+}
+
+/// Direitos de um handle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum HandleRight {
+    Read = 1,
+    Write = 2,
+    Send = 4,
+    Receive = 8,
+    Delegate = 16,
+    Revoke = 32,
+}
+
+impl HandleRight {
+    pub fn all() -> u8 {
+        Self::Read as u8 | Self::Write as u8 | Self::Send as u8 | Self::Receive as u8 | Self::Delegate as u8 | Self::Revoke as u8
+    }
+}
+
+pub fn has_right(rights: u8, right: HandleRight) -> bool {
+    rights & right as u8 != 0
+}
+
+/// Um handle para um endpoint IPC com direitos explícitos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Handle {
+    pub id: u32,
+    pub endpoint_id: u32,
+    pub rights: u8,
+    pub owner_pid: u32,
+}
+
+/// Número máximo de handles por processo.
+pub const MAX_HANDLES_PER_PROCESS: usize = 64;
+
+/// Gerenciador de handles de um processo.
+#[derive(Debug, Clone)]
+pub struct HandleTable {
+    handles: [Option<Handle>; MAX_HANDLES_PER_PROCESS],
+    next_id: u32,
+}
+
+impl HandleTable {
+    pub fn new() -> Self {
+        HandleTable {
+            handles: [None; MAX_HANDLES_PER_PROCESS],
+            next_id: 1,
+        }
+    }
+
+    pub fn add(&mut self, handle: Handle) -> Option<u32> {
+        for i in 0..MAX_HANDLES_PER_PROCESS {
+            if self.handles[i].is_none() {
+                self.handles[i] = Some(handle);
+                self.handles[i].as_mut().unwrap().id = self.next_id;
+                self.next_id += 1;
+                return Some(self.handles[i].unwrap().id);
+            }
+        }
+        None
+    }
+
+    pub fn get(&self, id: u32) -> Option<&Handle> {
+        self.handles.iter().find_map(|h| {
+            if h.as_ref().map_or(false, |h| h.id == id) {
+                h.as_ref()
+            } else {
+                None
+            }
+        })
+    }
+
+    pub fn remove(&mut self, id: u32) -> Option<Handle> {
+        for i in 0..MAX_HANDLES_PER_PROCESS {
+            if self.handles[i].is_some() && self.handles[i].unwrap().id == id {
+                return self.handles[i].take();
+            }
+        }
+        None
+    }
+
+    pub fn clear(&mut self) {
+        for i in 0..MAX_HANDLES_PER_PROCESS {
+            self.handles[i] = None;
+        }
+        self.next_id = 1;
     }
 }
 
