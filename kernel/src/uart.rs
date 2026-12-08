@@ -43,3 +43,14 @@ pub fn uart_write_line(s: &str) {
     uart_write_byte(b'\r');
     uart_write_byte(b'\n');
 }
+
+/// Escreve um número em hexadecimal na UART (8 dígitos).
+pub fn uart_write_hex(val: usize) {
+    const DIGITS: [u8; 16] = *b"0123456789abcdef";
+    uart_write_byte(b'0');
+    uart_write_byte(b'x');
+    for i in (0..8).rev() {
+        let nibble = ((val >> (i * 4)) & 0xf) as u8;
+        uart_write_byte(DIGITS[nibble as usize]);
+    }
+}
