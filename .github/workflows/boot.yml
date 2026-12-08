@@ -1,0 +1,41 @@
+name: RDK OS - Boot Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  boot-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: riscv64gc-unknown-none-elf
+          components: llvm-tools-preview
+
+      - name: Instalar QEMU e cross-compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-misc binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu
+
+      - name: Compilar o kernel
+        run: ./build.sh
+
+      - name: Executar teste de boot
+        run: ./test-boot.sh 30
+
+      - name: Anexar log serial em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-log
+          path: boot.log

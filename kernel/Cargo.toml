@@ -1,0 +1,8 @@
+[package]
+name = "rdk-kernel"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "rdk-kernel"
+path = "src/main.rs"
