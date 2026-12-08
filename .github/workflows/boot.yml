@@ -48,3 +48,11 @@ jobs:
           name: serial-log
           path: boot.log
           if-no-files-found: ignore
+      - name: Fazer upload de todos os artefatos do QEMU
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-logs
+          path: |
+            qemu.stdout.log
+            qemu.stderr.log
