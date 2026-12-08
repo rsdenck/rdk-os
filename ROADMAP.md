@@ -1,0 +1,480 @@
+# RDK-OS — Roadmap de Desenvolvimento
+
+**Projeto:** RDK OS — Sistema Operacional AI-First Completo  
+**Repositório:** https://github.com/rsdenck/rdk-os  
+**Arquitetura:** Rust Microkernel / RISC-V 64-bit  
+**Emulador:** QEMU virt  
+**Ambiente de Desenvolvimento:** Linux VM on Proxmox VE  
+**Versão Atual:** 0.4.0 (Marco 4 concluído)
+
+---
+
+## Índice
+
+1. [Visão Geral](#1-visão-geral)
+2. [Marcos Concluídos](#2-marcos-concluídos)
+3. [Próximos Marcos](#3-próximos-marcos)
+4. [Detalhamento por Marco](#4-detalhamento-por-marco)
+5. [Critérios de Entrega](#5-critérios-de-entrega)
+6. [Riscos e Mitigações](#6-riscos-e-mitigações)
+7. [Cronograma Estimado](#7-cronograma-estimado)
+8. [Referências](#8-referências)
+
+---
+
+## 1. Visão Geral
+
+O RDK OS é um sistema operacional AI-First completo, projetado para servidor, workstation e desktop. Combina um microkernel em Rust, arquitetura RISC-V 64-bit, paginação Sv39, capacidades baseadas em segurança, integração com IA cloud-first (OpenAI, Anthropic) e ambiente gráfico independente (RDK Aurora).
+
+### Princípios Arquiteturais
+
+1. Rust-first implementation
+2. Microkernel architecture
+3. Isolated userspace services
+4. Capability-based security
+5. Provider-independent AI contracts
+6. Cloud-first AI policy
+7. No mandatory local inference runtime
+8. No vendor lock-in
+9. PQC-oriented trust architecture
+10. Independent graphical environment
+11. Shared Server and Desktop foundations
+
+### Edições
+
+- **RDK OS Server:** Headless-first para infraestrutura, cloud, virtualização, AI Gateway hosting
+- **RDK OS Desktop:** Gráfico para estações de trabalho, desenvolvimento assistido por IA, produtividade
+
+---
+
+## 2. Marcos Concluídos
+
+| Marco | Nome | Status | Descrição |
+|-------|------|--------|-----------|
+| M001 | Boot Verificável | ✅ Concluído | Binário RV64 que inicializa em QEMU virt, escreve na UART, autoteste de BSS e dado mutável, marcador `RDK:BOOT:OK` |
+| M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
+| M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
+| M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, troca de contexto via assembly, primeiro processo init em modo usuário |
+
+### Arquivos Criados (Marco 1-4)
+
+```
+rdk-os/
+├── Cargo.toml              # Workspace Cargo (kernel + rdkctl)
+├── rust-toolchain.toml     # Rust estável + target riscv64gc-unknown-none-elf
+├── .gitignore              # Ignora build artifacts e credenciais
+├── .env.example            # Exemplo de credenciais (sem valores reais)
+├── README.md               # Especificação do produto e documentação
+├── LICENSE                 # MIT License
+├── README.md               # Este arquivo
+├── build.sh                # Script de compilação do kernel
+├── run-qemu.sh             # Script para iniciar QEMU
+├── test-boot.sh            # Teste automatizado de boot
+├── .github/workflows/boot.yml  # CI: compilação e teste de boot
+├── kernel/
+│   ├── Cargo.toml
+│   ├── build.rs            # Compila assembly e linker script
+│   ├── .cargo/config.toml  # Linker cruzado e target
+│   ├── src/
+│   │   ├── main.rs         # Núcleo do kernel (boot, memória, processos)
+│   │   ├── uart.rs         # Driver UART 16550 (MMIO 0x10000000)
+│   │   ├── mem.rs          # Alocador físico de páginas (bump allocator)
+│   │   ├── paging.rs       # Paginação Sv39, AddressSpace, check_access
+│   │   ├── proc.rs         # Gerenciamento de processos (PCB, IPC)
+│   │   ├── linker.x        # Linker script (carregamento em 0x80200000)
+│   └── kernel.bin          # Imagem binária compilada (gerada)
+└── rdkctl/
+    ├── Cargo.toml
+    ├── src/
+    │   ├── lib.rs          # Módulos do rdkctl
+    │   ├── main.rs         # CLI: diagnose boot, example
+    │   ├── events.rs       # Formato versionado de eventos de boot
+    │   ├── diagnose.rs     # Lógica de diagnóstico
+    │   └── provider.rs     # Contrato de provedor (MockProvider)
+    └── tests/
+        └── integration.rs  # Testes de integração (26 testes)
+```
+
+---
+
+## 3. Próximos Marcos
+
+| Marco | Nome | Status | Descrição Estimada |
+|-------|------|--------|-------------------|
+| M005 | Serviços Isolados e Falhas | ⏳ Pendente | init supervisiona serviços, IPC autorizado/recusado, reinicialização de serviço |
+| M006 | Regressão e Conclusão | ⏳ Pendente | CI automatizada, documentação completa, boot completo com init rodando |
+| M007 | AI Core e AI Gateway | ⏳ Pendente | Implementação real do Gateway, adaptadores OpenAI/Anthropic |
+| M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
+| M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
+| M010 | MCP e Plugin System | ⏳ Pendente | Sistema de plugins, Model Context Protocol |
+| M011 | RDK Server Edition | ⏳ Pendente | Edição Server completa, serviços isolados |
+| M012 | Graphics Foundation and Compositor | ⏳ Pendente | Compositor gráfico, backend de renderização |
+| M013 | RDK Aurora Desktop | ⏳ Pendente | Ambiente desktop com identidade visual RDK Aurora |
+| M014 | RDK Assistant | ⏳ Pendente | Assistente de IA integrado ao desktop |
+| M015 | System Integration and Security Audit | ⏳ Pendente | Integração completa, auditoria de segurança |
+
+---
+
+## 4. Detalhamento por Marco
+
+### Marco 5: Serviços Isolados e Falhas
+
+**Objetivo:** Provar que serviços em espaço de usuário podem ser supervisionados pelo init, com IPC seguro e recuperação de falhas.
+
+**Tarefas:**
+- [ ] Implementar processo init que supervisiona serviços em modo usuário
+- [ ] Implementar endpoints IPC com handles e direitos explícitos
+- [ ] Implementar validação de direitos em cada operação IPC
+- [ ] Implementar delegação e revogação de capacidades
+- [ ] Provar que cliente consegue consultar serviço por IPC
+- [ ] Provar que chamada sem capacidade é recusada
+- [ ] Provar que falha de serviço permite reinicialização
+- [ ] Testar transferência autorizada, acesso negado, handle inválido
+- [ ] Testar encerramento de processo durante comunicação
+
+**Critério de Aceite:**
+- Init supervisiona dois serviços em espaço de usuário
+- Cliente consegue consultar serviço por IPC
+- Chamada sem capacidade é recusada
+- Falha de serviço permite reinicialização automática
+
+**Arquivos a criar/modificar:**
+- `kernel/src/ipc.rs` - Endpoints IPC, handles, direitos
+- `kernel/src/service.rs` - Supervisão de serviços
+- `kernel/src/init.rs` - Processo init supervisor
+
+---
+
+### Marco 6: Regressão e Conclusão
+
+**Objetivo:** Automatizar compilação e testes, documentar tudo, validar boot completo.
+
+**Tarefas:**
+- [ ] GitHub Actions automatizado (build + teste de QEMU)
+- [ ] Capturar UART e preservar log em caso de falha
+- [ ] Documentar boot, ABI, mapa de memória, syscalls, capacidades
+- [ ] Validar boot completo com init rodando
+- [ ] Validar escalonamento de dois processos
+- [ ] Validar contenção de falha de serviço
+
+**Critério de Entrega:**
+- Build limpo inicia em QEMU RV64
+- Init roda em modo usuário
+- Dois processos escalonam
+- IPC autorizado e recusado demonstrados
+- Falha de serviço contida e recuperada
+- Teste automatizado comprova cada etapa
+
+**Arquivos a criar/modificar:**
+- `.github/workflows/full-test.yml` - CI completa
+- `docs/boot.md` - Documentação de boot
+- `docs/abi.md` - Documentação da ABI de syscalls
+- `docs/memory-map.md` - Mapa de memória
+- `docs/capabilities.md` - Documentação de capacidades
+
+---
+
+### Marco 7: AI Core e AI Gateway
+
+**Objetivo:** Implementar o núcleo da plataforma de IA com provedores reais.
+
+**Tarefas:**
+- [ ] Implementar rdk-ai-core (núcleo de IA)
+- [ ] Implementar rdk-ai-gateway (serviço central)
+- [ ] Implementar adaptador OpenAI (rdk-ai-openai)
+- [ ] Implementar adaptador Anthropic (rdk-ai-anthropic)
+- [ ] Implementar model discovery e registry
+- [ ] Implementar model routing e fallback
+- [ ] Implementar request/response normalization
+- [ ] Implementar streaming de respostas
+- [ ] Implementar session management
+- [ ] Implementar context management
+
+**Contratos de Provedor:**
+- Entrada: eventos estruturados (texto, imagem, áudio)
+- Saída: explicação normalizada
+- Contratos independentes do transporte
+
+**Credenciais:**
+- `OPENAI_API_KEY` em `.env` (não versionado)
+- `ANTHROPIC_API_KEY` em `.env` (não versionado)
+- Criptografar credenciais em repouso
+
+**Critério de Entrega:**
+- Gateway consegue rotear para OpenAI e Anthropic
+- Fallback entre provedores funciona
+- Resposta normalizada independentemente do provedor
+
+**Arquivos a criar:**
+- `rdk-ai-core/`
+- `rdk-ai-gateway/`
+- `rdk-ai-openai/`
+- `rdk-ai-anthropic/`
+
+---
+
+### Marco 8: OpenAI e Anthropic Providers
+
+**Objetivo:** Implementar adaptadores reais para os principais provedores de IA.
+
+**Tarefas:**
+- [ ] Implementar rdk-ai-openai (requisições REST para OpenAI API)
+- [ ] Implementar rdk-ai-anthropic (requisições REST para Anthropic API)
+- [ ] Implementar model discovery para cada provedor
+- [ ] Implementar rate limiting por provedor
+- [ ] Implementar usage accounting
+- [ ] Implementar audit de operações de IA
+
+**Configuração:**
+```ini
+# .env (não versionado)
+OPENAI_API_KEY=sk-proj-...
+ANTHROPIC_API_KEY=sk-ant-...
+RDK_AI_PROVIDER=openai  # ou anthropic
+```
+
+**Critério de Entrega:**
+- Gateway consegue chamar OpenAI e Anthropic
+- Credenciais nunca versionadas
+- Log de auditoria de todas as chamadas
+
+---
+
+### Marco 9: AI Security, Policy and Tool Broker
+
+**Objetivo:** Implementar segurança de IA, políticas e broker de ferramentas.
+
+**Tarefas:**
+- [ ] Implementar identity service (identidade de aplicações)
+- [ ] Implementar policy service (autorização de operações)
+- [ ] Implementar tool broker (execução de operações autorizadas)
+- [ ] Implementar capability-based tool authorization
+- [ ] Implementar explicit approval for privileged actions
+- [ ] Implementar sandboxed plugin execution
+- [ ] Implementar configurable data classification
+- [ ] Implementar usage quotas and rate limits
+
+**Critério de Entrega:**
+- Aplicação não pode acessar operação sem capacidade
+- Ação privilegiada requer aprovação explícita
+- Plugin executado em sandbox
+- Quotas e rate limits funcionam
+
+---
+
+### Marco 10: MCP e Plugin System
+
+**Objetivo:** Implementar sistema de plugins e MCP (Model Context Protocol).
+
+**Tarefas:**
+- [ ] Implementar sistema de plugins isolado
+- [ ] Implementar MCP client/servidor
+- [ ] Implementar plugin discovery e registry
+- [ ] Implementar sandboxed plugin execution
+- [ ] Implementar plugin capability negotiation
+
+**Critério de Entrega:**
+- Plugin pode ser carregado e executado isoladamente
+- Plugin não tem acesso irrestrito ao sistema
+- MCP permite comunicação entre aplicações e provedores de IA
+
+---
+
+### Marco 11: RDK Server Edition
+
+**Objetivo:** Edição Server completa para infraestrutura.
+
+**Tarefas:**
+- [ ] Implementar serviços de infraestrutura (rede, storage, cluster)
+- [ ] Implementar remote administration
+- [ ] Implementar workload management
+- [ ] Implementar security and observability
+- [ ] Implementar AI Gateway hosting
+
+**Critério de Entrega:**
+- Edição Server pode ser implantada em infraestrutura
+- Serviços de infraestrutura funcionam isoladamente
+- AI Gateway pode ser hospedado na edição Server
+
+---
+
+### Marco 12: Graphics Foundation and Compositor
+
+**Objetivo:** Fundação gráfica e compositor para edição Desktop.
+
+**Tarefas:**
+- [ ] Definir graphics backend e rendering technology
+- [ ] Implementar rdk-compositor
+- [ ] Implementar rdk-shell
+- [ ] Implementar rdk-launcher
+- [ ] Implementar rdk-dock
+- [ ] Implementar rdk-panel
+
+**Decisão Visual (RDK Aurora):**
+- **Laranja DENCK #FF6A00:** Acento principal
+- **Violeta Aurora #A99BFF:** IA
+- **Vidro fumê espelhado:** Dock e painéis
+- **Ciano #61D9E8:** Acento auxiliar
+
+**Critério de Entrega:**
+- Compositor funcional
+- Janelas podem ser criadas e gerenciadas
+- Dock e painéis com visual RDK Aurora
+
+---
+
+### Marco 13: RDK Aurora Desktop
+
+**Objetivo:** Ambiente desktop completo com identidade visual RDK Aurora.
+
+**Tarefas:**
+- [ ] Implementar rdk-launcher
+- [ ] Implementar rdk-control-center
+- [ ] Implementar rdk-settings
+- [ ] Implementar rdk-window-manager
+- [ ] Implementar rdk-theme-engine
+- [ ] Implementar rdk-ui-kit
+- [ ] Implementar rdk-ai-desktop
+
+**Componentes Desktop:**
+- rdk-compositor
+- rdk-shell
+- rdk-launcher
+- rdk-dock
+- rdk-panel
+- rdk-control-center
+- rdk-settings
+- rdk-window-manager
+- rdk-theme-engine
+- rdk-ui-kit
+- rdk-ai-desktop
+
+**Critério de Entrega:**
+- Desktop gráfico funcional
+- Aplicações podem ser iniciadas e gerenciadas
+- Integração com RDK AI Desktop
+- Visual identity completa (cores, tipografia, componentes)
+
+---
+
+### Marco 14: RDK Assistant
+
+**Objetivo:** Assistente de IA integrado ao desktop.
+
+**Tarefas:**
+- [ ] Implementar rdk-assistant
+- [ ] Integrar com RDK AI Gateway
+- [ ] Implementar interface de chat
+- [ ] Implementar voice input/output (opcional)
+- [ ] Implementar context awareness
+
+**Critério de Entrega:**
+- Usuário pode interagir com assistente de IA
+- Assistente pode acessar contexto do sistema
+- Assistente pode executar ações autorizadas
+
+---
+
+### Marco 15: System Integration and Security Audit
+
+**Objetivo:** Integração completa e auditoria de segurança.
+
+**Tarefas:**
+- [ ] Integração completa de todos os componentes
+- [ ] Auditoria de segurança completa
+- [ ] Teste de penetração
+- [ ] Documentação final
+- ****_release_ da versão 1.0.0**
+
+**Critério de Entrega:**
+- Sistema operacional completo e funcional
+- Auditoria de segurança aprovada
+- Documentação completa
+- Release 1.0.0
+
+---
+
+## 5. Critérios de Entrega
+
+### Critérios Gerais (todos os marcos)
+- [ ] Código original (não cópia de outros sistemas)
+- [ ] Documentação em português claro, sem travessões
+- [ ] Licença MIT preservada
+- ****alterações prontas para revisão local***
+- Push, merge e abertura de PR ficam fora do escopo de cada marco
+- Testes automatizados passando
+- CI verde (quando aplicável)
+
+### Critérios Específicos por Marco
+
+| Marco | Critério Principal |
+|-------|-------------------|
+| M001 | Boot em QEMU RV64 com `RDK:BOOT:OK` |
+| M002 | `rdkctl diagnose boot` funciona com log real |
+| M003 | Alocação física e paginação Sv39 funcionando |
+| M004 | Init em modo usuário, dois processos escalonam |
+| M005 | IPC autorizado/recusado, serviço recupera de falha |
+| M006 | CI automatizada, documentação completa |
+| M007 | AI Gateway com provedores mock |
+| M008 | Provedores OpenAI e Anthropic reais |
+| M009 | Política de IA, tool broker, capacidades |
+| M010 | Sistema de plugins, MCP |
+| M011 | Edição Server completa |
+| M012 | Compositor gráfico, RDK Aurora |
+| M013 | Desktop completo |
+| M014 | RDK Assistant |
+| M015 | Release 1.0.0, auditoria de segurança |
+
+---
+
+## 6. Riscos e Mitigações
+
+| Risco | Probabilidade | Impacto | Mitigação |
+|-------|--------------|---------|-----------|
+| Falha de virtualização aninhada no Proxmox | Média | Alto | Testar QEMU com TCG (sem KVM) |
+| Falha de ferramentas cross-compilation | Baixa | Médio | Usar toolchains Debian estáveis |
+| Falha de integração com provedores IA | Alta | Médio | Usar provedores mock primeiro |
+| Falha de interface gráfica | Alta | Alto | Definir backend gráfico cedo |
+| Falha de segurança (capacidades) | Alta | Alto | Auditoria de segurança no Marco 15 |
+| Falha de desempenho | Média | Médio | Otimizar após funcionalidade completa |
+
+---
+
+## 7. Cronograma Estimado
+
+| Marco | Estimativa | Data Estimada |
+|-------|-----------|---------------|
+| M001 | Concluído | - |
+| M002 | Concluído | - |
+| M003 | Concluído | - |
+| M004 | Concluído | - |
+| M005 | 2-3 semanas | +3 semanas |
+| M006 | 1-2 semanas | +5 semanas |
+| M007 | 2-3 semanas | +8 semanas |
+| M008 | 1-2 semanas | +10 semanas |
+| M009 | 2-3 semanas | +13 semanas |
+| M010 | 2-3 semanas | +16 semanas |
+| M011 | 3-4 semanas | +20 semanas |
+| M012 | 3-4 semanas | +24 semanas |
+| M013 | 3-4 semanas | +28 semanas |
+| M014 | 2-3 semanas | +31 semanas |
+| M015 | 2-3 semanas | +34 semanas |
+
+**Total estimado:** ~8 meses para versão 1.0.0
+
+---
+
+## 8. Referências
+
+- Repositório: https://github.com/rsdenck/rdk-os
+- Licença: MIT
+- Arquitetura: Rust Microkernel / RISC-V 64-bit
+- Emulador: QEMU virt
+- Ambiente: Linux VM on Proxmox VE
+- Visual Identity: RDK Aurora (DENCK #FF6A00, Aurora #A99BFF, Ciano #61D9E8)
+- Criador: rsdenck | piptr@protonmail.com
+
+---
+
+*Documento gerado em: Dezembro 2026*  
+*Versão do documento: 0.4.0-m4*
