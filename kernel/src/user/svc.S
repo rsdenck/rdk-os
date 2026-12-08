@@ -1,0 +1,82 @@
+# svc.S - serviço usuário M5: recebe "ping" no ep_ping, responde "pong" no ep_pong
+# a0 = handle_recv (RECV no endpoint ping)
+# a1 = handle_send (SEND no endpoint pong)
+.section .text
+.globl _start
+_start:
+    mv s0, a0              # h_recv_ping
+    mv s1, a1              # h_send_pong
+1:
+    # recv(handle, buf, 64)
+    mv a0, s0
+    lla a1, buf
+    li a2, 64
+    li a7, 12              # SYSCALL_IPC_RECV
+    ecall
+    bltz a0, 2f            # vazio/erro -> yield
+    # valida "ping" (4 bytes)
+    li t3, 4
+    bne a0, t3, 3f
+    lla t0, buf
+    lbu t1, 0(t0)
+    li t2, 0x70            # 'p'
+    bne t1, t2, 3f
+    lbu t1, 1(t0)
+    li t2, 0x69            # 'i'
+    bne t1, t2, 3f
+    lbu t1, 2(t0)
+    li t2, 0x6e            # 'n'
+    bne t1, t2, 3f
+    lbu t1, 3(t0)
+    li t2, 0x67            # 'g'
+    bne t1, t2, 3f
+
+    # print recv ok
+    lla a0, msg_recv
+    li a1, 22
+    li a7, 1
+    ecall
+
+    # send "pong"
+    mv a0, s1
+    lla a1, msg_pong
+    li a2, 4
+    li a7, 11              # SYSCALL_IPC_SEND
+    ecall
+    bnez a0, 4f
+
+    # print send ok
+    lla a0, msg_send
+    li a1, 22
+    li a7, 1
+    ecall
+
+    li a7, 2               # exit
+    ecall
+2:
+    li a7, 3               # yield
+    ecall
+    j 1b
+3:
+    lla a0, msg_bad
+    li a1, 20
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
+4:
+    lla a0, msg_sfail
+    li a1, 27
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
+
+.balign 8
+msg_recv:  .ascii "RDK:USER:SVC:RECV:OK\r\n"
+msg_send:  .ascii "RDK:USER:SVC:SEND:OK\r\n"
+msg_pong:  .ascii "pong"
+msg_bad:   .ascii "RDK:USER:SVC:BAD\r\n\0\0"
+msg_sfail: .ascii "RDK:USER:SVC:SEND:FAIL\r\n\0"
+.balign 8
+buf: .space 64

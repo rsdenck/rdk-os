@@ -12,6 +12,8 @@ mod paging;
 mod proc;
 mod ipc;
 mod init_bin;
+mod svc_bin;
+mod cli_bin;
 
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
@@ -37,9 +39,13 @@ const SYSCALL_IPC_ENDPOINT_CREATE: usize = 10;
 const SYSCALL_IPC_SEND: usize = 11;
 const SYSCALL_IPC_RECV: usize = 12;
 
-// Endereço onde o init de usuário será carregado (RAM livre após o kernel)
+// Endereços de usuário (RAM livre após o kernel)
 const USER_INIT_ADDR: usize = 0x8040_0000;
-const USER_STACK_TOP: usize = 0x8041_0000;
+const USER_INIT_STACK_TOP: usize = 0x8041_0000;
+const USER_SVC_ADDR: usize = 0x8050_0000;
+const USER_SVC_STACK_TOP: usize = 0x8051_0000;
+const USER_CLI_ADDR: usize = 0x8060_0000;
+const USER_CLI_STACK_TOP: usize = 0x8061_0000;
 
 #[inline(always)]
 fn csrr(csr: usize) -> usize {
@@ -130,48 +136,128 @@ fn m5_selftest() {
     }
 }
 
+fn load_user_image(addr: usize, code: &[u8]) {
+    let dst = addr as *mut u8;
+    unsafe {
+        let mut i: usize = 0;
+        while i < code.len() {
+            dst.add(i).write_volatile(code[i]);
+            i += 1;
+        }
+    }
+}
+
+fn user_range_ok(ptr: usize, len: usize) -> bool {
+    if len == 0 { return true; }
+    let end = match ptr.checked_add(len) {
+        Some(v) => v,
+        None => return false,
+    };
+    // RAM do QEMU virt: 0x80000000 .. 0x90000000 (256MB)
+    ptr >= 0x8000_0000 && end <= 0x9000_0000
+}
+
+fn user_buf_ok(ptr: usize, len: usize, max: usize) -> bool {
+    len <= max && user_range_ok(ptr, len)
+}
+
+fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize) -> TrapFrame {
+    let mut tf = TrapFrame::zeroed();
+    tf.sepc = entry;
+    tf.sstatus = 0x80; // MPIE=1, MPP=U
+    tf.sp = user_sp;
+    tf.a0 = a0;
+    tf.a1 = a1;
+    tf.a2 = a2;
+    tf
+}
+
 #[cfg(not(test))]
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
     mem_init();
     proc::init();
-
-    // Configura PMP para que modo usuário possa acessar RAM.
     setup_pmp_allow_all();
 
-    // Cria processo init
-    let pid = proc_create().expect("falha ao criar init");
-    proc::set_current_pid(pid);
+    // Processo init (modo usuário) - marcador de boot/usuário/exit controlado
+    let init_pid = proc_create().expect("falha ao criar init");
+    proc::set_current_pid(init_pid);
     // M5: selftest de endpoint/capabilities no contexto do processo init
     m5_selftest();
-    let proc_ref = proc_get_mut(pid).expect("init deve existir");
-
-    // Copia código do init para endereço de usuário
-    let src = init_bin::INIT_CODE.as_ptr();
-    let dst = USER_INIT_ADDR as *mut u8;
-    unsafe {
-        for i in 0..init_bin::INIT_CODE_LEN {
-            dst.add(i).write_volatile(src.add(i).read_volatile());
-        }
+    load_user_image(USER_INIT_ADDR, init_bin::INIT_CODE);
+    {
+        let p = proc_get_mut(init_pid).expect("init deve existir");
+        p.tf = make_user_tf(USER_INIT_ADDR, USER_INIT_STACK_TOP, 0, 0, 0);
+        p.state = ProcState::Ready;
     }
 
-    // Configura TrapFrame inicial do init
-    let mut tf = TrapFrame::zeroed();
-    tf.sepc = USER_INIT_ADDR;     // mepc (reaproveitamos campo)
-    tf.sstatus = 0x80;            // mstatus: MPIE=1, MPP=U-mode(0)
-    tf.sp = USER_STACK_TOP;
-    proc_ref.tf = tf;
-    proc_ref.state = ProcState::Running;
-    proc::set_current_pid(pid);
+    // Processo serviço (usuário): recebe ping e responde pong
+    let svc_pid = proc_create().expect("falha ao criar svc");
+    load_user_image(USER_SVC_ADDR, svc_bin::SVC_CODE);
+    // Processo cliente (usuário): envia ping, testa negação, recebe pong
+    let cli_pid = proc_create().expect("falha ao criar cli");
+    load_user_image(USER_CLI_ADDR, cli_bin::CLI_CODE);
+
+    // Endpoints IPC reais usados pelos processos usuário
+    let ep_ping = ipc::create_endpoint("ping", svc_pid, 16).expect("falha ao criar endpoint ping");
+    let ep_pong = ipc::create_endpoint("pong", svc_pid, 16).expect("falha ao criar endpoint pong");
+
+    // Handles do serviço: RECV no ping, SEND no pong
+    let svc_recv_rights = proc::HandleRight::Receive as u8;
+    let svc_send_rights = proc::HandleRight::Send as u8;
+    let (svc_h_recv, svc_h_send) = {
+        let p = proc_get_mut(svc_pid).expect("svc deve existir");
+        let h_recv = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_ping, rights: svc_recv_rights, owner_pid: svc_pid }).expect("svc h_recv");
+        let h_send = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_pong, rights: svc_send_rights, owner_pid: svc_pid }).expect("svc h_send");
+        p.tf = make_user_tf(USER_SVC_ADDR, USER_SVC_STACK_TOP, h_recv as usize, h_send as usize, 0);
+        p.state = ProcState::Ready;
+        (h_recv, h_send)
+    };
+
+    // Handles do cliente: SEND no ping, RECV-only no ping (negação), RECV no pong
+    let cli_send_rights = proc::HandleRight::Send as u8;
+    let cli_recv_rights = proc::HandleRight::Receive as u8;
+    let (cli_h_send, cli_h_nosend, cli_h_recv_pong) = {
+        let p = proc_get_mut(cli_pid).expect("cli deve existir");
+        let h_send = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_ping, rights: cli_send_rights, owner_pid: cli_pid }).expect("cli h_send");
+        let h_nosend = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_ping, rights: cli_recv_rights, owner_pid: cli_pid }).expect("cli h_nosend");
+        let h_recv_pong = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_pong, rights: cli_recv_rights, owner_pid: cli_pid }).expect("cli h_recv_pong");
+        p.tf = make_user_tf(USER_CLI_ADDR, USER_CLI_STACK_TOP, h_send as usize, h_nosend as usize, h_recv_pong as usize);
+        p.state = ProcState::Ready;
+        (h_send, h_nosend, h_recv_pong)
+    };
 
     uart_write_str("RDK:PROC:init pid=");
-    uart_write_hex(pid as usize);
+    uart_write_hex(init_pid as usize);
     uart_write_str(" entry=");
     uart_write_hex(USER_INIT_ADDR);
     uart_write_str("\r\n");
+    uart_write_str("RDK:PROC:svc pid=");
+    uart_write_hex(svc_pid as usize);
+    uart_write_str(" ep_ping=");
+    uart_write_hex(ep_ping as usize);
+    uart_write_str(" h_recv=");
+    uart_write_hex(svc_h_recv as usize);
+    uart_write_str(" h_send=");
+    uart_write_hex(svc_h_send as usize);
+    uart_write_str("\r\n");
+    uart_write_str("RDK:PROC:cli pid=");
+    uart_write_hex(cli_pid as usize);
+    uart_write_str(" h_send=");
+    uart_write_hex(cli_h_send as usize);
+    uart_write_str(" h_nosend=");
+    uart_write_hex(cli_h_nosend as usize);
+    uart_write_str(" h_recv_pong=");
+    uart_write_hex(cli_h_recv_pong as usize);
+    uart_write_str("\r\n");
+
     uart_write_line("RDK:BOOT:OK");
 
-    unsafe { context_restore(&proc_ref.tf as *const TrapFrame) }
+    // Inicia pelo init (primeiro processo usuário)
+    proc::set_current_pid(init_pid);
+    let initp = proc_get_mut(init_pid).expect("init");
+    initp.state = ProcState::Running;
+    unsafe { context_restore(&initp.tf as *const TrapFrame) }
 }
 
 /// Handler de trap chamado pelo vetor em start.S.
@@ -199,29 +285,53 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let buf_ptr = unsafe { (*tf).a0 } as *const u8;
                 let buf_len = unsafe { (*tf).a1 };
                 let mut i: usize = 0;
-                while i < buf_len {
-                    let byte = unsafe { buf_ptr.add(i).read_volatile() };
-                    if byte == b'\n' {
-                        uart_write_str("\r\n");
-                    } else {
-                        let s = [byte];
-                        if let Ok(text) = core::str::from_utf8(&s) {
-                            uart_write_str(text);
+                let max_len = if buf_len > 4096 { 4096 } else { buf_len };
+                if user_range_ok(buf_ptr as usize, max_len) {
+                    while i < max_len {
+                        let byte = unsafe { buf_ptr.add(i).read_volatile() };
+                        if byte == b'\n' {
+                            uart_write_str("\r\n");
                         } else {
-                            uart_write_str("?");
+                            let s = [byte];
+                            if let Ok(text) = core::str::from_utf8(&s) {
+                                uart_write_str(text);
+                            } else {
+                                uart_write_str("?");
+                            }
                         }
+                        i += 1;
                     }
-                    i += 1;
                 }
                 unsafe { (*tf).sepc = epc + 4; }
             }
             SYSCALL_EXIT => {
-                uart_write_str("RDK:PROC:exit\r\n");
-                // Sem scheduler: encerra em WFI.
-                loop { unsafe { core::arch::asm!("wfi"); } }
+                let pid = proc::current_pid();
+                uart_write_str("RDK:PROC:exit pid=");
+                uart_write_hex(pid as usize);
+                uart_write_str("\r\n");
+                proc::proc_set_state(pid, ProcState::Exited);
+                if let Some(next) = proc::schedule_next(pid) {
+                    proc::proc_set_state(next, ProcState::Running);
+                    proc::set_current_pid(next);
+                    let next_tf = &mut proc::proc_get_mut(next).expect("next proc").tf as *mut TrapFrame;
+                    return next_tf;
+                } else {
+                    uart_write_line("RDK:SCHED:HALT");
+                    loop { unsafe { core::arch::asm!("wfi"); } }
+                }
             }
             SYSCALL_YIELD => {
                 unsafe { (*tf).sepc = epc + 4; }
+                let pid = proc::current_pid();
+                proc::proc_set_state(pid, ProcState::Ready);
+                if let Some(next) = proc::schedule_next(pid) {
+                    proc::proc_set_state(next, ProcState::Running);
+                    proc::set_current_pid(next);
+                    let next_tf = &mut proc::proc_get_mut(next).expect("next proc").tf as *mut TrapFrame;
+                    return next_tf;
+                }
+                // nenhum outro pronto: continua no atual
+                proc::proc_set_state(pid, ProcState::Running);
             }
             SYSCALL_IPC_ENDPOINT_CREATE => {
                 // a0=name_ptr, a1=name_len, a2=rights -> a0=handle_id or usize::MAX
@@ -229,18 +339,22 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let name_len = unsafe { (*tf).a1 };
                 let rights = unsafe { (*tf).a2 } as u8;
                 let pid = proc::current_pid();
-                let mut name_buf = [0u8; 32];
-                let n = if name_len > 32 { 32 } else { name_len };
-                let mut i: usize = 0;
-                while i < n {
-                    name_buf[i] = unsafe { name_ptr.add(i).read_volatile() };
-                    i += 1;
+                let mut ret: usize = usize::MAX;
+                if user_buf_ok(name_ptr as usize, name_len, 32) {
+                    let mut name_buf = [0u8; 32];
+                    let n = name_len;
+                    let mut i: usize = 0;
+                    while i < n {
+                        name_buf[i] = unsafe { name_ptr.add(i).read_volatile() };
+                        i += 1;
+                    }
+                    if let Ok(name) = core::str::from_utf8(&name_buf[..n]) {
+                        ret = match ipc::create_endpoint_for_process(name, pid, rights) {
+                            Some((_ep, h)) => h as usize,
+                            None => usize::MAX,
+                        };
+                    }
                 }
-                let name = core::str::from_utf8(&name_buf[..n]).unwrap_or("");
-                let ret = match ipc::create_endpoint_for_process(name, pid, rights) {
-                    Some((_ep, h)) => h as usize,
-                    None => usize::MAX,
-                };
                 unsafe {
                     (*tf).a0 = ret;
                     (*tf).sepc = epc + 4;
@@ -252,19 +366,21 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let msg_ptr = unsafe { (*tf).a1 } as *const u8;
                 let msg_len = unsafe { (*tf).a2 };
                 let pid = proc::current_pid();
-                let mut ret: usize = 0;
-                match proc::proc_handle_rights(pid, handle_id) {
-                    Some((ep_id, rights)) => {
-                        if !proc::has_right(rights, proc::HandleRight::Send) {
-                            ret = ipc::IPCError::NoSendRight as usize;
-                        } else {
-                            match ipc::send(ep_id, pid, msg_ptr, msg_len) {
-                                Ok(()) => ret = 0,
-                                Err(e) => ret = e as usize,
+                let mut ret: usize = ipc::IPCError::InvalidArg as usize;
+                if user_buf_ok(msg_ptr as usize, msg_len, ipc::MAX_MSG_SIZE) {
+                    ret = match proc::proc_handle_rights(pid, handle_id) {
+                        Some((ep_id, rights)) => {
+                            if !proc::has_right(rights, proc::HandleRight::Send) {
+                                ipc::IPCError::NoSendRight as usize
+                            } else {
+                                match ipc::send(ep_id, pid, msg_ptr, msg_len) {
+                                    Ok(()) => 0,
+                                    Err(e) => e as usize,
+                                }
                             }
                         }
-                    }
-                    None => ret = ipc::IPCError::HandleNotFound as usize,
+                        None => ipc::IPCError::HandleNotFound as usize,
+                    };
                 }
                 unsafe {
                     (*tf).a0 = ret;
@@ -277,19 +393,21 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let buf_ptr = unsafe { (*tf).a1 } as *mut u8;
                 let buf_len = unsafe { (*tf).a2 };
                 let pid = proc::current_pid();
-                let ret: usize;
-                match proc::proc_handle_rights(pid, handle_id) {
-                    Some((ep_id, rights)) => {
-                        if !proc::has_right(rights, proc::HandleRight::Receive) {
-                            ret = usize::MAX - (ipc::IPCError::NoReceiveRight as usize);
-                        } else {
-                            match ipc::recv(ep_id, buf_ptr, buf_len) {
-                                Ok(n) => ret = n,
-                                Err(e) => ret = usize::MAX - (e as usize),
+                let mut ret: usize = usize::MAX - (ipc::IPCError::InvalidArg as usize);
+                if user_buf_ok(buf_ptr as usize, buf_len, ipc::MAX_MSG_SIZE) {
+                    ret = match proc::proc_handle_rights(pid, handle_id) {
+                        Some((ep_id, rights)) => {
+                            if !proc::has_right(rights, proc::HandleRight::Receive) {
+                                usize::MAX - (ipc::IPCError::NoReceiveRight as usize)
+                            } else {
+                                match ipc::recv(ep_id, buf_ptr, buf_len) {
+                                    Ok(n) => n,
+                                    Err(e) => usize::MAX - (e as usize),
+                                }
                             }
                         }
-                    }
-                    None => ret = usize::MAX - (ipc::IPCError::HandleNotFound as usize),
+                        None => usize::MAX - (ipc::IPCError::HandleNotFound as usize),
+                    };
                 }
                 unsafe {
                     (*tf).a0 = ret;

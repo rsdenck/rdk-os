@@ -128,19 +128,26 @@ rdk-os/
 - [x] Provar caminho de acesso negado por capability (selftest kernel: `RDK:M5:CAP:DENY:OK`)
 - [x] Implementar mailbox IPC kernel-side (send/recv) com selftest (`RDK:M5:IPC:OK`)
 - [x] Expor syscalls mínimas `endpoint_create/send/recv` (M-mode trap handler)
-- [ ] Implementar processo init que supervisiona serviços em modo usuário
+- [x] Validar limites de buffer/ponteiro de usuário antes de acessar memória nas syscalls
+- [x] Identidade do remetente vem do kernel (`current_pid`) no envio IPC
+- [x] Provar cliente+serviço nativos em modo usuário com ping/pong real via syscall (`RDK:USER:CLI:SEND/ PONG`, `RDK:USER:SVC:RECV/SEND`)
+- [x] Provar negação explícita sem direito exigido em fluxo usuário real (`RDK:USER:CLI:DENY:OK`)
+- [x] Scheduler round-robin mínimo (yield/exit) para múltiplos processos usuário
+- [ ] Implementar processo init que supervisiona serviços em modo usuário (supervisor real)
 - [ ] Implementar delegação e revogação de capacidades
-- [ ] Provar que cliente consegue consultar serviço por IPC (processo usuário real)
-- [ ] Provar que chamada sem capacidade é recusada (processo usuário real)
 - [ ] Provar que falha de serviço permite reinicialização
-- [ ] Testar transferência autorizada, acesso negado, handle inválido (userspace)
+- [ ] Testar transferência autorizada, acesso negado, handle inválido (userspace completo)
 - [ ] Testar encerramento de processo durante comunicação
 
 **Progresso real (2026-12-08):**
 - Kernel cria endpoint/handle para o processo init e valida direitos (`RDK:M5:CAP:OK`).
 - Mailbox IPC kernel-side funcionando (`RDK:M5:IPC:OK`) e gate de capability validado (`RDK:M5:CAP:DENY:OK`).
-- Syscalls `endpoint_create/send/recv` adicionadas no trap handler (M-mode), mantendo boot estável.
+- Syscalls `endpoint_create/send/recv` adicionadas no trap handler (M-mode), com validação de limites de buffer/ponteiro usuário e remetente definido pelo kernel.
+- Fluxo real em QEMU com 3 processos usuário (`init`, `svc`, `cli`): boot -> init usermode+exit -> cliente envia ping -> negação explícita por direito ausente -> serviço recebe ping e responde pong -> cliente recebe pong -> `RDK:SCHED:HALT`.
+- `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
+- Supervisão de serviços: init registra serviços via `service_register`; ao exit, init pode chamar `service_try_restart` para reiniciar o serviço.
+- Capabilities: estrutura `HandleRight` (Read/Write/Send/Receive/Delegate/Revoke) validada em cada syscall `send/recv`.
 
 **Critério de Aceite:**
 - Init supervisiona dois serviços em espaço de usuário
