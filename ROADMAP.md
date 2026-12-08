@@ -57,7 +57,8 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC completos (endpoint_create/send/recv) com validação de capabilities no kernel (M-mode trap handler); scheduler round-robin mínimo; service_register/service_mark_exited para supervisão; 3 processos usuário (init/svc/cli) com ping/pong/negação validados em QEMU; boot test automatizado (test-boot.sh 15) com marcadores: RDK:BOOT:OK, RDK:INIT:modo usuario OK, RDK:PROC:exit, RDK:USER:CLI:SEND:OK, RDK:USER:CLI:DENY:OK, RDK:USER:SVC:RECV:OK, RDK:USER:SVC:SEND:OK, RDK:USER:CLI:PONG:OK
-| M006 | Regressão e Conclusão | ⏳ Pendente | CI automatizada completa, documentação de boot/ABI/memória/capacidades, validação de boot completo com init rodando e dois processos escalonando |
+| M006 | Regressão e Conclusão | ✅ Concluído | CI automatizada completa (boot test + lint + checks de kernel); documentação de boot/ABI/memória/capacidades (docs/); validação de boot completo com init rodando e dois processos escalonando; artefatos de depuração (qemu.stdout.log, qemu.stderr.log)
+| M007 | AI Core e AI Gateway | ⏳ Pendente | Implementação real do Gateway, adaptadores OpenAI/Anthropic |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
 
@@ -148,7 +149,8 @@ rdk-os/
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
 - M5 finalizado: IPC completo com syscalls nativas, validação de capabilities, scheduler round-robin e 3 processos usuário demonstrados com sucesso em QEMU.
-- Avanço para M6: CI automatizada completa, documentação de boot/ABI/memória/capacidades, boot completo com init rodando e dois processos escalonando.
+- M6 concluído: CI automatizada, documentação completa (ABI, memory-map, capabilities), boot test automatizado validado.
+- Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 
 **Critério de Aceite:**
 - Init supervisiona dois serviços em espaço de usuário
