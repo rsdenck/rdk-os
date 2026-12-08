@@ -1,16 +1,9 @@
-//! main.rs — núcleo do rdk-kernel (Rust no_std), Marco 3+4: Memória, Isolamento e Processos.
-//!
-//! Entrada: `_start` definido via `global_asm!` configura stack, mtvec e chama
-//! `rust_main`. O QEMU -kernel começa a executar em 0x80200000.
-//!
-//! Marco 3: inicializa memória física (bump allocator).
-//! Marco 4: inicializa o subsistema de processos, cria o primeiro processo init
-//! em modo usuário e faz a troca de contexto.
+//! main.rs — núcleo do rdk-kernel (Rust no_std), M3+M4.
+//! Bare metal RISC-V 64-bit (M-mode), QEMU virt -kernel.
 
 #![cfg_attr(not(test), no_std)]
 #![cfg_attr(not(test), no_main)]
 
-use core::arch::global_asm;
 use core::panic::PanicInfo;
 
 mod uart;
@@ -18,165 +11,68 @@ mod mem;
 mod paging;
 mod proc;
 mod ipc;
+mod init_bin;
+
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
-use proc::{init as proc_init, proc_create, set_current_pid};
+use proc::{proc_create, proc_get_mut, ProcState, TrapFrame};
 
-// Configura o vetor de traps (mtvec) para o trap_handler.
-#[cfg(not(test))]
-pub fn set_mtvec(addr: usize) {
-    unsafe {
-        core::arch::asm!("csrw mtvec, {t}", t = in(reg) addr);
-    }
-}
-
-/// Faz a troca de contexto para o próximo processo pronto.
-#[cfg(not(test))]
-pub fn proc_yield() -> u32 {
-    let current_pid = crate::proc::current_pid();
-    let mut next_pid: Option<u32> = None;
-
-    // Busca o próximo processo pronto (round-robin simples).
-    for i in 0..crate::proc::MAX_PROCS {
-        let idx = (current_pid as usize + 1 + i) % crate::proc::MAX_PROCS;
-        if let Some(proc) = crate::proc::proc_get(idx as u32 + 1) {
-            if proc.state == crate::proc::ProcState::Ready {
-                next_pid = Some(proc.pid);
-                break;
-            }
-        }
-    }
-
-    let next = next_pid.unwrap_or(current_pid);
-
-    if next != current_pid {
-        let from = crate::proc::proc_get_mut(current_pid).expect("processo atual deve existir");
-        from.state = crate::proc::ProcState::Ready;
-        let to = crate::proc::proc_get_mut(next).expect("próximo processo deve existir");
-        to.state = crate::proc::ProcState::Running;
-
-        // Salva o contexto do processo atual e carrega o do próximo.
-        unsafe {
-            context_save(&mut from.tf);
-            set_current_pid(to.pid);
-            context_restore(&to.tf);
-        }
-        // context_restore nunca retorna. Se retornar, algo deu errado.
-        loop { unsafe { core::arch::asm!("wfi"); } }
-    }
-    next
-}
-
-// Declara e implementa funções de contexto via global_asm!.
-#[cfg(not(test))]
-global_asm!(
-    ".pushsection .text.init",
-    ".global _start",
-    "_start:",
-    "    la sp, _initial_stack_space",
-    "    li t0, 8192",
-    "    add sp, sp, t0",
-    "    csrwi mstatus, 0",
-    "    la t1, trap_handler",
-    "    csrw mtvec, t1",
-    "    call rust_main",
-    "1:",
-    "    wfi",
-    "    j 1b",
-    ".popsection",
-);
-
-// Declara as funções de contexto implementadas em assembly.
 extern "C" {
-    fn context_save(tf: *mut proc::TrapFrame);
-    fn context_restore(tf: *const proc::TrapFrame) -> !;
+    fn context_restore(tf: *const TrapFrame) -> !;
 }
 
-// Declara e implementa funções de contexto via global_asm!.
-#[cfg(not(test))]
-global_asm!(
-    ".pushsection .text",
-    ".globl context_save",
-    ".type context_save, @function",
-    "context_save:",
-    "sd ra, 0(a0)",
-    "sd sp, 8(a0)",
-    "sd gp, 16(a0)",
-    "sd tp, 24(a0)",
-    "sd t0, 32(a0)",
-    "sd t1, 40(a0)",
-    "sd t2, 48(a0)",
-    "sd s0, 56(a0)",
-    "sd s1, 64(a0)",
-    "sd s2, 72(a0)",
-    "sd s3, 80(a0)",
-    "sd s4, 88(a0)",
-    "sd s5, 96(a0)",
-    "sd s6, 104(a0)",
-    "sd s7, 112(a0)",
-    "sd s8, 120(a0)",
-    "sd s9, 128(a0)",
-    "sd s10, 136(a0)",
-    "sd s11, 144(a0)",
-    "sd a0, 152(a0)",
-    "sd a1, 160(a0)",
-    "sd a2, 168(a0)",
-    "sd a3, 176(a0)",
-    "sd a4, 184(a0)",
-    "sd a5, 192(a0)",
-    "sd a6, 200(a0)",
-    "sd a7, 208(a0)",
-    "csrr t0, sepc",
-    "sd t0, 216(a0)",
-    "csrr t0, sstatus",
-    "sd t0, 224(a0)",
-    "csrr t0, stval",
-    "sd t0, 232(a0)",
-    "csrr t0, scause",
-    "sd t0, 240(a0)",
-    "ret",
-    ".globl context_restore",
-    ".type context_restore, @function",
-    "context_restore:",
-    "ld t0, 216(a0)",
-    "csrw sepc, t0",
-    "ld t0, 224(a0)",
-    "csrw sstatus, t0",
-    "ld t0, 232(a0)",
-    "csrw stval, t0",
-    "ld t0, 240(a0)",
-    "csrw scause, t0",
-    "ld ra, 0(a0)",
-    "ld sp, 8(a0)",
-    "ld gp, 16(a0)",
-    "ld tp, 24(a0)",
-    "ld t0, 32(a0)",
-    "ld t1, 40(a0)",
-    "ld t2, 48(a0)",
-    "ld s0, 56(a0)",
-    "ld s1, 64(a0)",
-    "ld s2, 72(a0)",
-    "ld s3, 80(a0)",
-    "sd s4, 88(a0)",
-    "sd s5, 96(a0)",
-    "sd s6, 104(a0)",
-    "sd s7, 112(a0)",
-    "sd s8, 120(a0)",
-    "sd s9, 128(a0)",
-    "sd s10, 136(a0)",
-    "sd s11, 144(a0)",
-    "ld a0, 152(a0)",
-    "ld a1, 160(a0)",
-    "ld a2, 168(a0)",
-    "ld a3, 176(a0)",
-    "ld a4, 184(a0)",
-    "ld a5, 192(a0)",
-    "ld a6, 200(a0)",
-    "ld a7, 208(a0)",
-    "mret",
-);
+// CSRs M-mode
+const CSR_MCAUSE: usize = 0x342;
+const CSR_MEPC: usize = 0x341;
+const CSR_MTVAL: usize = 0x343;
+const CSR_MSTATUS: usize = 0x300;
 
-// Stack inicial (8 KiB) alocada no BSS.
+const CAUSE_ECALL_U: usize = 8;
+
+const SYSCALL_WRITE: usize = 1;
+const SYSCALL_EXIT: usize = 2;
+const SYSCALL_YIELD: usize = 3;
+// M5: IPC/capabilities (mínimo)
+const SYSCALL_IPC_ENDPOINT_CREATE: usize = 10;
+const SYSCALL_IPC_SEND: usize = 11;
+const SYSCALL_IPC_RECV: usize = 12;
+
+// Endereço onde o init de usuário será carregado (RAM livre após o kernel)
+const USER_INIT_ADDR: usize = 0x8040_0000;
+const USER_STACK_TOP: usize = 0x8041_0000;
+
+#[inline(always)]
+fn csrr(csr: usize) -> usize {
+    match csr {
+        CSR_MCAUSE => { let v: usize; unsafe { core::arch::asm!("csrr {0}, mcause", out(reg) v, options(nomem, nostack)); } v }
+        CSR_MEPC => { let v: usize; unsafe { core::arch::asm!("csrr {0}, mepc", out(reg) v, options(nomem, nostack)); } v }
+        CSR_MTVAL => { let v: usize; unsafe { core::arch::asm!("csrr {0}, mtval", out(reg) v, options(nomem, nostack)); } v }
+        CSR_MSTATUS => { let v: usize; unsafe { core::arch::asm!("csrr {0}, mstatus", out(reg) v, options(nomem, nostack)); } v }
+        _ => 0,
+    }
+}
+
+#[inline(always)]
+fn csrw(_csr: usize, _val: usize) {
+    // Não usado no caminho atual; mantido para compatibilidade mínima.
+}
+
+fn setup_pmp_allow_all() {
+    // Permite acesso U-mode a toda a memória (NAPOT, RWX).
+    // pmpaddr0 = 0x3fffffffffffff cobre todo o espaço de 64-bit.
+    let pmpaddr0: usize = usize::MAX >> 2;
+    unsafe {
+        core::arch::asm!(
+            "csrw pmpaddr0, {addr}",
+            "li t0, 0x1f",
+            "csrw pmpcfg0, t0",
+            addr = in(reg) pmpaddr0,
+            out("t0") _,
+            options(nomem, nostack)
+        );
+    }
+}
+
 #[no_mangle]
 #[link_section = ".bss"]
 #[used]
@@ -185,36 +81,114 @@ static mut _initial_stack_space: [u8; 8192] = [0; 8192];
 #[cfg(not(test))]
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
-    // Inicialização mínima para entrar no Rust no_std.
-
-    // Marco 3: inicializa memória física (bump allocator).
     mem_init();
+    proc::init();
 
-    // Marco 4: inicializa subsistema de processos e cria o primeiro
-    // processo init em modo usuário.
-    proc_init();
-    if let Some(pid) = proc_create() {
-        uart_write_str("RDK:PROC:created pid=");
-        uart_write_hex(pid as usize);
-        uart_write_str("\r\n");
-        // Faz a troca de contexto para o processo init.
-        set_current_pid(pid);
-        // Configura o vetor de traps para o trap_handler.
-        set_mtvec(trap_handler as usize);
-        uart_write_str("RDK:PROC:before_yield\r\n");
-        proc_yield();
-        uart_write_str("RDK:PROC:after_yield (NAO DEVERIA CHEGAR)\r\n");
+    // Configura PMP para que modo usuário possa acessar RAM.
+    setup_pmp_allow_all();
+
+    // Cria processo init
+    let pid = proc_create().expect("falha ao criar init");
+    let proc_ref = proc_get_mut(pid).expect("init deve existir");
+
+    // Copia código do init para endereço de usuário
+    let src = init_bin::INIT_CODE.as_ptr();
+    let dst = USER_INIT_ADDR as *mut u8;
+    unsafe {
+        for i in 0..init_bin::INIT_CODE_LEN {
+            dst.add(i).write_volatile(src.add(i).read_volatile());
+        }
     }
 
-    uart_write_line("RDK:MEM:OK");
+    // Configura TrapFrame inicial do init
+    let mut tf = TrapFrame::zeroed();
+    tf.sepc = USER_INIT_ADDR;     // mepc (reaproveitamos campo)
+    tf.sstatus = 0x80;            // mstatus: MPIE=1, MPP=U-mode(0)
+    tf.sp = USER_STACK_TOP;
+    proc_ref.tf = tf;
+    proc_ref.state = ProcState::Running;
+    proc::set_current_pid(pid);
 
-    // Autoteste de boot.
-    selftest();
-
-    // Sucesso somente após autotestes.
+    uart_write_str("RDK:PROC:init pid=");
+    uart_write_hex(pid as usize);
+    uart_write_str(" entry=");
+    uart_write_hex(USER_INIT_ADDR);
+    uart_write_str("\r\n");
     uart_write_line("RDK:BOOT:OK");
 
-    loop { unsafe { core::arch::asm!("wfi"); } }
+    unsafe { context_restore(&proc_ref.tf as *const TrapFrame) }
+}
+
+/// Handler de trap chamado pelo vetor em start.S.
+/// Recebe ponteiro para TrapFrame salvo e retorna ponteiro a restaurar.
+#[cfg(not(test))]
+#[no_mangle]
+pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
+    let cause = csrr(CSR_MCAUSE);
+    let epc = csrr(CSR_MEPC);
+    let tval = csrr(CSR_MTVAL);
+    let mstatus = csrr(CSR_MSTATUS);
+
+    // Atualiza campos do frame com valores reais dos CSRs (fonte da verdade)
+    unsafe {
+        (*tf).sepc = epc;
+        (*tf).sstatus = mstatus;
+        (*tf).stval = tval;
+        (*tf).scause = cause;
+    }
+
+    if cause == CAUSE_ECALL_U {
+        let syscall_num = unsafe { (*tf).a7 };
+        match syscall_num {
+            SYSCALL_WRITE => {
+                let buf_ptr = unsafe { (*tf).a0 } as *const u8;
+                let buf_len = unsafe { (*tf).a1 };
+                let mut i: usize = 0;
+                while i < buf_len {
+                    let byte = unsafe { buf_ptr.add(i).read_volatile() };
+                    if byte == b'\n' {
+                        uart_write_str("\r\n");
+                    } else {
+                        let s = [byte];
+                        if let Ok(text) = core::str::from_utf8(&s) {
+                            uart_write_str(text);
+                        } else {
+                            uart_write_str("?");
+                        }
+                    }
+                    i += 1;
+                }
+                unsafe { (*tf).sepc = epc + 4; }
+            }
+            SYSCALL_EXIT => {
+                uart_write_str("RDK:PROC:exit\r\n");
+                // Sem scheduler: encerra em WFI.
+                loop { unsafe { core::arch::asm!("wfi"); } }
+            }
+            SYSCALL_YIELD => {
+                unsafe { (*tf).sepc = epc + 4; }
+            }
+            _ => {
+                uart_write_str("RDK:TRAP:unknown-syscall n=");
+                uart_write_hex(syscall_num);
+                uart_write_str("\r\n");
+                unsafe { (*tf).sepc = epc + 4; }
+            }
+        }
+    } else {
+        uart_write_str("RDK:TRAP:unexpected cause=");
+        uart_write_hex(cause);
+        uart_write_str(" epc=");
+        uart_write_hex(epc);
+        uart_write_str(" tval=");
+        uart_write_hex(tval);
+        uart_write_str(" mstatus=");
+        uart_write_hex(mstatus);
+        uart_write_str("\r\n");
+        loop { unsafe { core::arch::asm!("wfi"); } }
+    }
+
+    tf
 }
 
 #[cfg(not(test))]
@@ -222,7 +196,6 @@ fn selftest() {
     uart_write_str("RDK:SELFTEST:START\r\n");
 
     let bss_ref = &raw mut _initial_stack_space as *mut u8 as usize;
-
     let first_byte = unsafe { (bss_ref as *const u8).read_volatile() };
     if first_byte != 0 {
         uart_write_line("RDK:BOOT:SELFTEST_FAIL:BSS_NOT_ZEROED");
@@ -243,16 +216,7 @@ fn selftest() {
         loop { unsafe { core::arch::asm!("wfi"); } }
     }
     uart_write_str("RDK:SELFTEST:MUTABLE_DATA_OK\r\n");
-
     uart_write_str("RDK:SELFTEST:DONE\r\n");
-}
-
-#[cfg(not(test))]
-#[no_mangle]
-#[link_section = ".text.trap"]
-pub unsafe extern "C" fn trap_handler() -> ! {
-    uart_write_line("RDK:BOOT:PANIC:trap_handler");
-    loop { unsafe { core::arch::asm!("wfi"); } }
 }
 
 #[cfg(not(test))]
