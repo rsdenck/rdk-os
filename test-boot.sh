@@ -13,6 +13,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 QEMU="${QEMU_BIN:-qemu-system-riscv64}"
+if ! command -v "$QEMU" >/dev/null 2>&1; then
+  for p in /usr/bin/qemu-system-riscv64 /usr/local/bin/qemu-system-riscv64; do
+    if [ -x "$p" ]; then QEMU="$p"; break; fi
+  done
+fi
 KERNEL="${KERNEL_BIN:-kernel.bin}"
 TIMEOUT="${1:-30}"
 LOG_FILE="${LOG_FILE:-boot.log}"
