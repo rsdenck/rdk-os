@@ -14,6 +14,9 @@ jobs:
     steps:
       - name: Checkout do repositorio
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
 
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@stable
@@ -39,3 +42,4 @@ jobs:
         with:
           name: serial-log
           path: boot.log
+          if-no-files-found: ignore
