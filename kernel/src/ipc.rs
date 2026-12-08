@@ -15,14 +15,6 @@ pub fn has_right(rights: u8, right: HandleRight) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// Inicialização do sistema IPC
-// ---------------------------------------------------------------------------
-
-pub fn init() {
-    // Nada a inicializar inicialmente
-}
-
-// ---------------------------------------------------------------------------
 // Endpoint IPC
 // ---------------------------------------------------------------------------
 
@@ -135,6 +127,6 @@ mod tests {
 
         create_endpoint("my_endpoint", pid, 10).unwrap();
         let ep = find_endpoint_by_name("my_endpoint").unwrap();
-        assert_eq!(ep.name, [b'm', b'y', b'_', b'e', b'n', b'd', b'p', b'o', b'i', b'n', b't', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(ep.name, [b'm', b'y', b'_', b'e', b'n', b'd', b'p', b'o', b'i', b'n', b't', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     }
 }

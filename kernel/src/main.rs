@@ -20,7 +20,77 @@ mod proc;
 mod ipc;
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
-use proc::{init as proc_init};
+use proc::{init as proc_init, proc_create, set_current_pid};
+
+// Configura o vetor de traps (mtvec) para o trap_handler.
+#[cfg(not(test))]
+pub fn set_mtvec(addr: usize) {
+    unsafe {
+        core::arch::asm!("csrw mtvec, {t}", t = in(reg) addr);
+    }
+}
+
+/// Faz a troca de contexto para o próximo processo pronto.
+#[cfg(not(test))]
+pub fn proc_yield() -> u32 {
+    let current_pid = crate::proc::current_pid();
+    let mut next_pid: Option<u32> = None;
+
+    // Busca o próximo processo pronto (round-robin simples).
+    for i in 0..crate::proc::MAX_PROCS {
+        let idx = (current_pid as usize + 1 + i) % crate::proc::MAX_PROCS;
+        if let Some(proc) = crate::proc::proc_get(idx as u32 + 1) {
+            if proc.state == crate::proc::ProcState::Ready {
+                next_pid = Some(proc.pid);
+                break;
+            }
+        }
+    }
+
+    let next = next_pid.unwrap_or(current_pid);
+
+    if next != current_pid {
+        let from = crate::proc::proc_get_mut(current_pid).expect("processo atual deve existir");
+        from.state = crate::proc::ProcState::Ready;
+        let to = crate::proc::proc_get_mut(next).expect("próximo processo deve existir");
+        to.state = crate::proc::ProcState::Running;
+
+        // Salva o contexto do processo atual e carrega o do próximo.
+        unsafe {
+            context_save(&mut from.tf);
+            set_current_pid(to.pid);
+            context_restore(&to.tf);
+        }
+        // context_restore nunca retorna. Se retornar, algo deu errado.
+        loop { unsafe { core::arch::asm!("wfi"); } }
+    }
+    next
+}
+
+// Declara e implementa funções de contexto via global_asm!.
+#[cfg(not(test))]
+global_asm!(
+    ".pushsection .text.init",
+    ".global _start",
+    "_start:",
+    "    la sp, _initial_stack_space",
+    "    li t0, 8192",
+    "    add sp, sp, t0",
+    "    csrwi mstatus, 0",
+    "    la t1, trap_handler",
+    "    csrw mtvec, t1",
+    "    call rust_main",
+    "1:",
+    "    wfi",
+    "    j 1b",
+    ".popsection",
+);
+
+// Declara as funções de contexto implementadas em assembly.
+extern "C" {
+    fn context_save(tf: *mut proc::TrapFrame);
+    fn context_restore(tf: *const proc::TrapFrame) -> !;
+}
 
 // Declara e implementa funções de contexto via global_asm!.
 #[cfg(not(test))]
@@ -87,6 +157,7 @@ global_asm!(
     "ld s1, 64(a0)",
     "ld s2, 72(a0)",
     "ld s3, 80(a0)",
+    "sd s4, 88(a0)",
     "sd s5, 96(a0)",
     "sd s6, 104(a0)",
     "sd s7, 112(a0)",
@@ -102,93 +173,7 @@ global_asm!(
     "ld a5, 192(a0)",
     "ld a6, 200(a0)",
     "ld a7, 208(a0)",
-    "li t0, 0x80000000",
-    "csrw mtvec, t0",
     "mret",
-);
-
-// Declara as funções implementadas via global_asm!.
-extern "C" {
-    fn context_save(tf: *mut proc::TrapFrame);
-    fn context_restore(tf: *const proc::TrapFrame) -> !;
-}
-
-/// Faz a troca de contexto para o próximo processo pronto.
-///! Variável global para o PID do processo atual.
-static mut CURRENT_PID: u32 = u32::MAX;
-
-pub fn current_pid() -> u32 {
-    unsafe { CURRENT_PID }
-}
-
-pub fn set_current_pid(pid: u32) {
-    unsafe { CURRENT_PID = pid; }
-}
-
-/// Configura o vetor de traps (mtvec) para o trap_handler.
-pub fn set_mtvec(addr: usize) {
-    unsafe {
-        core::arch::asm!("csrw mtvec, {t}", t = in(reg) addr);
-    }
-}
-
-/// Encontra o próximo processo pronto e faz a troca de contexto.
-#[cfg(not(test))]
-pub fn proc_yield() -> u32 {
-    let current_pid = unsafe { CURRENT_PID };
-    let mut next_pid: Option<u32> = None;
-
-    // Busca o próximo processo pronto (round-robin simples).
-    for i in 0..proc::MAX_PROCS {
-        let idx = (current_pid as usize + 1 + i) % proc::MAX_PROCS;
-        if let Some(proc) = unsafe { proc::PROC_TABLE[idx].as_ref() } {
-            if proc.state == proc::ProcState::Ready {
-                next_pid = Some(proc.pid);
-                break;
-            }
-        }
-    }
-
-    let next = next_pid.unwrap_or(current_pid);
-
-    if next != current_pid {
-        let from = unsafe { proc::proc_get_mut(current_pid).expect("processo atual deve existir") };
-        from.state = proc::ProcState::Ready;
-        let to = unsafe { proc::proc_get_mut(next).expect("próximo processo deve existir") };
-        to.state = proc::ProcState::Running;
-
-        // Salva o contexto do processo atual e carrega o do próximo.
-        unsafe {
-            context_save(&mut from.tf);
-            set_current_pid(to.pid);
-            context_restore(&to.tf);
-        }
-        // context_restore nunca retorna. Se retornar, algo deu errado.
-        loop { unsafe { core::arch::asm!("wfi"); } }
-    }
-    next
-}
-
-// ============================================================================
-// Entrada do kernel.
-// ============================================================================
-
-#[cfg(not(test))]
-global_asm!(
-    ".pushsection .text.init",
-    ".global _start",
-    "_start:",
-    "    la sp, _initial_stack_space",
-    "    li t0, 8192",
-    "    add sp, sp, t0",
-    "    csrwi mstatus, 0",
-    "    la t1, trap_handler",
-    "    csrw mtvec, t1",
-    "    call rust_main",
-    "1:",
-    "    wfi",
-    "    j 1b",
-    ".popsection",
 );
 
 // Stack inicial (8 KiB) alocada no BSS.
@@ -205,12 +190,10 @@ pub extern "C" fn rust_main() -> ! {
     // Marco 3: inicializa memória física (bump allocator).
     mem_init();
 
-    // Marco 4: inicializa IPC.
-    ipc::init();
-
-    // Marco 4: inicializa subsistema de processos e cria init.
+    // Marco 4: inicializa subsistema de processos e cria o primeiro
+    // processo init em modo usuário.
     proc_init();
-    if let Some(pid) = proc::create_init_process() {
+    if let Some(pid) = proc_create() {
         uart_write_str("RDK:PROC:created pid=");
         uart_write_hex(pid as usize);
         uart_write_str("\r\n");
