@@ -1,6 +1,8 @@
 //! proc.rs — Gerenciamento de processos (Marco 4).
 //! Estruturas de controle de processo (PCB) e alocação de PID.
 
+use crate::uart::{uart_write_str, uart_write_hex};
+
 /// Estados de processo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcState {
@@ -375,4 +377,18 @@ pub fn proc_get_mut(pid: u32) -> Option<&'static mut Process> {
 
 pub fn proc_count() -> usize {
     PROCS.iter().filter(|p| p.load(core::sync::atomic::Ordering::SeqCst) != 0).count()
+}
+
+/// Cria o primeiro processo init em modo usuário.
+pub fn create_init_process() -> Option<u32> {
+    let pid = proc_create()?;
+    let proc = proc_get_mut(pid)?;
+    
+    proc.state = ProcState::Ready;
+    
+    uart_write_str("RDK:PROC:INIT pid=");
+    uart_write_hex(pid as usize);
+    uart_write_str("\r\n");
+    
+    Some(pid)
 }
