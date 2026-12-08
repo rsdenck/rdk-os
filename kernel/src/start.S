@@ -7,7 +7,7 @@
 _start:
     # Stack inicial do kernel
     la sp, _initial_stack_space
-    li t0, 8192
+    li t0, 32768
     add sp, sp, t0
 
     # Modo máquina, interrupts desabilitados durante boot
@@ -90,7 +90,7 @@ trap_vector:
     # Guarda ponteiro do frame em s0 (callee-saved) e configura stack do kernel
     mv s0, a0
     la sp, _initial_stack_space
-    li t0, 8192
+    li t0, 32768
     add sp, sp, t0
 
     # mscratch = ponteiro do frame atual (para próximo trap)

@@ -76,7 +76,7 @@ fn setup_pmp_allow_all() {
 #[no_mangle]
 #[link_section = ".bss"]
 #[used]
-static mut _initial_stack_space: [u8; 8192] = [0; 8192];
+static mut _initial_stack_space: [u8; 32768] = [0; 32768];
 
 #[cfg(not(test))]
 #[no_mangle]

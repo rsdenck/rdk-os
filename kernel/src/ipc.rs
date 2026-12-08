@@ -79,8 +79,29 @@ pub fn find_endpoint_by_name(name: &str) -> Option<Endpoint> {
 /// Encontra um endpoint por ID.
 pub fn get_endpoint(id: u32) -> Option<Endpoint> {
     unsafe {
-        ENDPOINTS[id as usize % MAX_ENDPOINTS].as_ref().map(|e| e.clone())
+        for i in 0..MAX_ENDPOINTS {
+            if let Some(ep) = &ENDPOINTS[i] {
+                if ep.id == id {
+                    return Some(ep.clone());
+                }
+            }
+        }
+        None
     }
+}
+
+/// Cria endpoint e concede handle ao processo dono com os direitos informados.
+pub fn create_endpoint_for_process(name: &str, owner_pid: u32, rights: u8) -> Option<(u32, u32)> {
+    let endpoint_id = create_endpoint(name, owner_pid, 16)?;
+    let proc_ref = crate::proc::proc_get_mut(owner_pid)?;
+    let handle = crate::proc::Handle {
+        id: 0,
+        endpoint_id,
+        rights,
+        owner_pid,
+    };
+    let handle_id = proc_ref.handle_table.add(handle)?;
+    Some((endpoint_id, handle_id))
 }
 
 // ---------------------------------------------------------------------------
