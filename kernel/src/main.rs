@@ -79,6 +79,33 @@ fn setup_pmp_allow_all() {
 static mut _initial_stack_space: [u8; 32768] = [0; 32768];
 
 #[cfg(not(test))]
+fn m5_selftest() {
+    let pid = proc::current_pid();
+    // cria endpoint e handle com direitos completos
+    let r = ipc::create_endpoint_for_process("console", pid, proc::HandleRight::all());
+    match r {
+        Some((ep, h)) => {
+            uart_write_str("RDK:M5:ep=");
+            uart_write_hex(ep as usize);
+            uart_write_str(" handle=");
+            uart_write_hex(h as usize);
+            uart_write_str("\r\n");
+            // checa direito SEND
+            if let Some((_ep2, rights)) = proc::proc_handle_rights(pid, h) {
+                if proc::has_right(rights, proc::HandleRight::Send) {
+                    uart_write_line("RDK:M5:CAP:OK");
+                } else {
+                    uart_write_line("RDK:M5:CAP:FAIL");
+                }
+            }
+        }
+        None => {
+            uart_write_line("RDK:M5:CAP:FAIL");
+        }
+    }
+}
+
+#[cfg(not(test))]
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
     mem_init();
@@ -89,6 +116,9 @@ pub extern "C" fn rust_main() -> ! {
 
     // Cria processo init
     let pid = proc_create().expect("falha ao criar init");
+    proc::set_current_pid(pid);
+    // M5: selftest de endpoint/capabilities no contexto do processo init
+    m5_selftest();
     let proc_ref = proc_get_mut(pid).expect("init deve existir");
 
     // Copia código do init para endereço de usuário

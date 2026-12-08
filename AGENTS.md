@@ -1,9 +1,9 @@
 # RDK OS - Contexto para agentes
 
 ## Estado atual (2026-12-08)
-- **Marco atual:** M4 concluído (init em modo usuário + syscalls write/exit funcionando). M5 pendente.
+- **Marco atual:** M4 concluído e estável. M5 em andamento (base de capabilities no kernel OK; wiring de syscalls IPC no trap pendente/debug).
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
-- **Último commit relevante:** `6ab12a0 M4: init em modo usuário com syscall write/exit funcionando`
+- **Validação atual:** `./test-boot.sh 10` passa; log mostra `RDK:M5:CAP:OK`, `RDK:BOOT:OK`, `RDK:INIT:modo usuario OK`, `RDK:PROC:exit`.
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).
@@ -32,3 +32,7 @@
 3. Criar processo/serviço de usuário mínimo (ou segundo init) para demonstrar IPC autorizado vs recusado.
 4. Supervisionamento pelo init: detectar falha/exit de serviço e reiniciar.
 5. Atualizar `ROADMAP.md` e commitar/push/tag quando o marco fechar.
+
+## Bloqueio conhecido (M5 syscall wiring)
+- Ao mover o despacho de syscall para função separada que chama `ipc/proc`, o boot quebra com `cause=0x2 illegal instruction` e `tf=0x800021e0` (deveria ser `0x802021e0`) / instrução zerada em `.text` (`epc=0x80200062`, `insn=0x00000000`).
+- Indica corrupção por ponteiro/endereço errado no caminho de trap (possível truncamento/offset de endereço ou save em frame pointer incorreto). Depurar com QEMU `-s -S` + GDB, inspecionando `mscratch`/`a0` no `trap_vector`.
