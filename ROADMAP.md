@@ -512,5 +512,40 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 
 ---
 
+## Release 1.0.0 Preparado
+
+### Componentes Incluídos:
+- **Microkernel Rust**: Boot verificado em QEMU RV64 (`RDK:BOOT:OK`)
+- **IPC e Processos**: Mailbox IPC, validação de capabilities, 3 processos usuário (init/svc/cli)
+- **Policy Engine**: 3 regras (ai.query, service.restart, default.deny)
+- **AI Gateway**: Roteamento PQC-only, Ollama local, TLS dev opt-in
+- **Qt Integration**: Host QML+Qt+Rust bridge (headless proof)
+- **Guest Evidence**: QEMU RV64 nativo via UART (2 estados: PENDENTE → OK)
+- **Framebuffer**: Groundwork documentado (`kernel/src/fb.rs`); bloqueado em QEMU 7.2.22
+
+### Critérios de Aceite M001-M015:
+- Boot em QEMU com `RDK:BOOT:OK`
+- IPC autorizado/recusado com validação de capabilities
+- Policy engine com 3 regras funcionando
+- Gateway PQC-only operacional (túnel/Ollama/simulate/ dev-TLS)
+- Interface host Qt+Rust validada headless
+- Evidência nativa guest QEMU RV64 via UART
+- Documentação completa em português
+
+### Variáveis de Ambiente Principais:
+- `RDK_AI_PQC_TUNNEL_URL` - Túnel PQC (obrigatório em produção)
+- `RDK_AI_SIMULATE=1` - Modo debug/resposta simulada
+- `RDK_AI_DEV_INSECURE_CLASSICAL_TLS=1` - TLS clássico opt-in (produção NÃO usa)
+
+### Comandos de Verificação Rápida:
+```bash
+./build.sh                    # Build do kernel
+./test-boot.sh 15            # Teste de boot QEMU
+RDK_AI_SIMULATE=1 cargo run -p rdk-ai-gateway -- openai "test"  # Simulate mode
+cargo run -p rdk-ai-gateway -- ollama "test"  # Ollama local
+cargo run -p rdk-ai-gateway -- openai "test"  # PQC obrigatório (sem config)
+```
+
+*Documento gerado: Dezembro 2026 - Versão 0.5.0-dev*
 *Documento gerado em: Dezembro 2026*  
 *Versão do documento: 0.4.0-m4*

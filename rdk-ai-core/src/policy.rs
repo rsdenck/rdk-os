@@ -347,7 +347,8 @@ impl ToolBroker {
 /// Supervisor de execução que converte ações políticas em operações reais
 pub struct ExecutionSupervisor {
     /// Tool broker para validação
-    broker: ToolBroker,
+    /// Tool broker para validação (público para gateway)
+    pub broker: ToolBroker,
     /// Histórico de execuções
     execution_history: Vec<ExecutionEntry>,
 }
