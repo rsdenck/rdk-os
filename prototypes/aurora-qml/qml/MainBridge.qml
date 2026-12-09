@@ -20,6 +20,12 @@ ApplicationWindow {
     property string serviceMessage: bridge ? bridge.serviceMessage : "Aguardando verificação."
     property bool reducedMotion: false
 
+    // Estados das janelas
+    property bool visaoGeralMaximizada: false
+    property bool visaoGeralMinimizada: false
+    property bool mousMaximizada: false
+    property bool mousMinimizada: false
+
     // ========================================================================
     // FUNDO ESCURO COM ONDAS FLUIDAS (branco-cinza + laranja DENCK)
     // ========================================================================
@@ -146,18 +152,97 @@ ApplicationWindow {
         // ---- VISÃO GERAL (esquerda, ~49% da largura) ----
         Rectangle {
             id: visaoGeral
-            Layout.preferredWidth: 560
-            Layout.preferredHeight: 400
+            visible: !visaoGeralMinimizada
+            Layout.preferredWidth: visaoGeralMaximizada ? parent.width : 560
+            Layout.preferredHeight: visaoGeralMaximizada ? parent.height - 170 : 400
             Layout.alignment: Qt.AlignTop
             color: "#1A1F28"
-            border.color: "#445566"
-            border.width: 1
-            radius: 12
+            border.color: visaoGeralMaximizada ? "#FF6A00" : "#445566"
+            border.width: visaoGeralMaximizada ? 2 : 1
+            radius: visaoGeralMaximizada ? 0 : 12
             clip: true
 
+            // Barra de título da Visão Geral
+            Rectangle {
+                id: barraTituloVisao
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 32
+                color: "#2A333F"
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 8
+
+                    Text {
+                        text: "Visão geral"
+                        color: "#F3F7FC"
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        Layout.fillWidth: true
+                    }
+
+                    // Botão Minimizar
+                    Rectangle {
+                        id: btnMinVisao
+                        width: 24; height: 24; radius: 12
+                        color: "#334455"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "─"
+                            color: "#F3F7FC"
+                            font.pixelSize: 16
+                            font.weight: Font.Bold
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: visaoGeralMinimizada = true
+                        }
+                    }
+
+                    // Botão Maximizar/Restaurar
+                    Rectangle {
+                        id: btnMaxVisao
+                        width: 24; height: 24; radius: 12
+                        color: "#334455"
+                        Text {
+                            anchors.centerIn: parent
+                            text: visaoGeralMaximizada ? "❐" : "□"
+                            color: "#F3F7FC"
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: visaoGeralMaximizada = !visaoGeralMaximizada
+                        }
+                    }
+
+                    // Botão Fechar
+                    Rectangle {
+                        id: btnCloseVisao
+                        width: 24; height: 24; radius: 12
+                        color: "#FF4444"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "×"
+                            color: "#FFFFFF"
+                            font.pixelSize: 16
+                            font.weight: Font.Bold
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: visaoGeralMinimizada = true
+                        }
+                    }
+                }
+            }
+
             ColumnLayout {
+                anchors.top: barraTituloVisao.bottom
                 anchors.fill: parent
-                anchors.margins: 28
+                anchors.margins: 20
                 spacing: 20
 
                 // Título
@@ -166,6 +251,7 @@ ApplicationWindow {
                     color: "#F3F7FC"
                     font.pixelSize: 20
                     font.weight: Font.DemiBold
+                    visible: !visaoGeralMaximizada
                 }
 
                 // Linha separadora
@@ -173,6 +259,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: "#334455"
+                    visible: !visaoGeralMaximizada
                 }
 
                 // Item: Sistema
@@ -223,6 +310,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: "#223344"
+                    visible: !visaoGeralMaximizada
                 }
 
                 // Item: Memória
@@ -273,6 +361,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: "#223344"
+                    visible: !visaoGeralMaximizada
                 }
 
                 // Item: Serviços
@@ -326,26 +415,106 @@ ApplicationWindow {
         // ---- MOUS (direita, ~22% da largura) ----
         Rectangle {
             id: painelMOUS
-            Layout.preferredWidth: 260
-            Layout.preferredHeight: 380
+            visible: !mousMinimizada
+            Layout.preferredWidth: mousMaximizada ? parent.width : 260
+            Layout.preferredHeight: mousMaximizada ? parent.height - 170 : 380
             Layout.alignment: Qt.AlignTop
             color: "#1A1F28"
-            border.color: "#44A99BFF"
-            border.width: 1
-            radius: 16
+            border.color: mousMaximizada ? "#A99BFF" : "#44A99BFF"
+            border.width: mousMaximizada ? 2 : 1
+            radius: mousMaximizada ? 0 : 16
             clip: true
 
+            // Barra de título do MOUS
+            Rectangle {
+                id: barraTituloMOUS
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 32
+                color: "#2A333F"
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 8
+
+                    Text {
+                        text: "MOUS"
+                        color: "#A99BFF"
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        Layout.fillWidth: true
+                    }
+
+                    // Botão Minimizar
+                    Rectangle {
+                        id: btnMinMOUS
+                        width: 24; height: 24; radius: 12
+                        color: "#334455"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "─"
+                            color: "#F3F7FC"
+                            font.pixelSize: 16
+                            font.weight: Font.Bold
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: mousMinimizada = true
+                        }
+                    }
+
+                    // Botão Maximizar/Restaurar
+                    Rectangle {
+                        id: btnMaxMOUS
+                        width: 24; height: 24; radius: 12
+                        color: "#334455"
+                        Text {
+                            anchors.centerIn: parent
+                            text: mousMaximizada ? "❐" : "□"
+                            color: "#F3F7FC"
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: mousMaximizada = !mousMaximizada
+                        }
+                    }
+
+                    // Botão Fechar
+                    Rectangle {
+                        id: btnCloseMOUS
+                        width: 24; height: 24; radius: 12
+                        color: "#FF4444"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "×"
+                            color: "#FFFFFF"
+                            font.pixelSize: 16
+                            font.weight: Font.Bold
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: mousMinimizada = true
+                        }
+                    }
+                }
+            }
+
             ColumnLayout {
+                anchors.top: barraTituloMOUS.bottom
                 anchors.fill: parent
-                anchors.margins: 24
+                anchors.margins: 20
                 spacing: 16
 
-                // Título MOUS
+                // Título MOUS (visível apenas quando não maximizado)
                 Text {
                     text: "MOUS"
                     color: "#A99BFF"
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
+                    visible: !mousMaximizada
                 }
 
                 // Espaço para orb brilhante (violeta com ondas dentro do círculo)
@@ -443,6 +612,169 @@ ApplicationWindow {
                                 text: "✈️"
                                 color: "#AAB4C0"
                                 font.pixelSize: 14
+                            }
+                        }
+                    }
+                }
+
+                // Controles de programa do MOUS
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 120
+                    color: "#0F141B"
+                    border.color: "#334455"
+                    border.width: 1
+                    radius: 8
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 10
+
+                        Text {
+                            text: "Gerenciador de Programas (MOUS)"
+                            color: "#A99BFF"
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+
+                        RowLayout {
+                            spacing: 10
+
+                            // Botão Abrir programa
+                            Rectangle {
+                                width: 60; height: 32; radius: 6
+                                color: "#334455"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Abrir"
+                                    color: "#F3F7FC"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        if (root.bridge) {
+                                            root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "launcher"}))
+                                            root.activeDockItem = "launcher"
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Botão Encerrar programa
+                            Rectangle {
+                                width: 60; height: 32; radius: 6
+                                color: "#334455"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Encerrar"
+                                    color: "#F3F7FC"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        console.log("mous.encerrar_programa")
+                                        if (root.bridge) {
+                                            root.serviceMessage = "Programa encerrado via MOUS"
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Botão Executar dentro
+                            Rectangle {
+                                width: 60; height: 32; radius: 6
+                                color: "#334455"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Executar"
+                                    color: "#F3F7FC"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        console.log("mous.executar_dentro")
+                                        if (root.bridge) {
+                                            root.serviceMessage = "Executando dentro via MOUS"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            spacing: 10
+
+                            // Botão Fechar programa
+                            Rectangle {
+                                width: 60; height: 32; radius: 6
+                                color: "#FF4444"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Fechar"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        mousMinimizada = true
+                                        if (root.bridge) {
+                                            root.serviceMessage = "Programa fechado via MOUS"
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Botão Minimizar programa
+                            Rectangle {
+                                width: 60; height: 32; radius: 6
+                                color: "#334455"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Minimizar"
+                                    color: "#F3F7FC"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        mousMinimizada = true
+                                        if (root.bridge) {
+                                            root.serviceMessage = "Programa minimizado via MOUS"
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Botão Maximizar programa
+                            Rectangle {
+                                width: 60; height: 32; radius: 6
+                                color: "#334455"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Maximizar"
+                                    color: "#F3F7FC"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        mousMaximizada = !mousMaximizada
+                                        if (root.bridge) {
+                                            root.serviceMessage = mousMaximizada ? "Programa maximizado via MOUS" : "Programa restaurado via MOUS"
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
