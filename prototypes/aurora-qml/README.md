@@ -3,9 +3,9 @@
 Primeiro incremento do RDK Aurora com **QML para UI** e **Rust para lógica/estado**.
 
 ## Estrutura
-- `core/` — crate Rust `aurora-core` (estado da sessão, transições, validação). Compila e testa sem Qt.
-- `qml/` — interface Qt Quick (`Main.qml`, `Dock.qml`, `LauncherIcon.qml`, `AutonomousPanel.qml`).
-- `bridge/` — notas de integração (ponte QML<->Rust).
+- `core/`: crate Rust `aurora-core` (estado da sessão, transições, validação). Compila e testa sem Qt.
+- `qml/`: interface Qt Quick (`Main.qml`, `Dock.qml`, `LauncherIcon.qml`, `AutonomousPanel.qml`).
+- `bridge/`: notas de integração (ponte QML<->Rust).
 
 ## O que foi validado (host)
 - Núcleo Rust: transições de estado AUTONOMOUS, reflexo do launcher (uma vez ao foco), pausa por invisível/reduced-motion, fluxo "Verificar serviços" com estado `Checking -> Ok/Unavailable`.

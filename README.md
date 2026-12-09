@@ -353,8 +353,8 @@ As chaves de API dos provedores sao credenciais sensiveis e NUNCA devem ser
 versionadas no Git. Elas ficam exclusivamente no arquivo `.env` local do host
 desenvolvimento, protegido pelo `.gitignore`:
 
-- `.env` — credenciais reais (NAO versionado, apenas local)
-- `.env.example` — exemplo seguro (versionado, sem chaves reais)
+- `.env`: credenciais reais (NAO versionado, apenas local)
+- `.env.example`: exemplo seguro (versionado, sem chaves reais)
 
 Exemplo de fluxo para testar a integracao OpenAI no futuro:
 

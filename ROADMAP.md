@@ -1,6 +1,6 @@
-# RDK-OS — Roadmap de Desenvolvimento
+# RDK-OS: Roadmap de Desenvolvimento
 
-**Projeto:** RDK OS — Sistema Operacional AI-First Completo  
+**Projeto:** RDK OS: Sistema Operacional AI-First Completo  
 **Repositório:** https://github.com/rsdenck/rdk-os  
 **Arquitetura:** Rust Microkernel / RISC-V 64-bit  
 **Emulador:** QEMU virt  

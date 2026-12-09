@@ -1,4 +1,4 @@
-# issues.md — Relatório de Bugs, Falhas e Problemas Encontrados (Análise Ampla)
+# issues.md: Relatório de Bugs, Falhas e Problemas Encontrados (Análise Ampla)
 
 **Data da análise:** 2026-12-09  
 **Repositório analisado:** `rsdenck/rdk-os` (clone em `/home/rsdenck/rdkos/rdk-os`)  
@@ -27,7 +27,7 @@
 
 ---
 
-## ISSUE-001 — Build do kernel falha sem `riscv64-linux-gnu-as` (build.rs) / dependência não documentada claramente para este caminho
+## ISSUE-001: Build do kernel falha sem `riscv64-linux-gnu-as` (build.rs) / dependência não documentada claramente para este caminho
 
 **Severidade:** Alta (impede build/test do kernel neste ambiente; pode quebrar fluxo `cargo build --workspace`)  
 **Onde:**
@@ -53,7 +53,7 @@
 
 ---
 
-## ISSUE-002 — `policy-test` não compila (módulo/política não exportados do `rdk-ai-core`)
+## ISSUE-002: `policy-test` não compila (módulo/política não exportados do `rdk-ai-core`)
 
 **Severidade:** Alta (quebra de build de um crate de teste/validação presente no workspace)  
 **Onde:**
@@ -76,20 +76,20 @@
 
 ---
 
-## ISSUE-003 — Inconsistência grave: documentação afirma funcionalidades do `rdk-ai-gateway` que não existem no código
+## ISSUE-003: Inconsistência grave: documentação afirma funcionalidades do `rdk-ai-gateway` que não existem no código
 
 **Severidade:** Média/Alta (risco de falso entendimento de estado do produto; docs enganam QA/usuários)  
 **Onde (docs):**
 - `DEVELOPMENT_STATUS.md`: afirma “rdk-ai-gateway v0.2.0 ✅ POST /v1/chat - rota..., GET / - health..., rate limiting..., session management via X-Session-Id...”
 - `qa_report.md`: descreve endpoints, rate limiting, session management, políticas de chave, etc., como implementados/validados no contexto do gateway.
-- `README.md`: menciona `RDK AI Gateway` com responsabilidades (roteamento, providers, etc.) em nível de arquitetura — mas pode dar impressão de implementação existente além do escopo descrito.
+- `README.md`: menciona `RDK AI Gateway` com responsabilidades (roteamento, providers, etc.) em nível de arquitetura: mas pode dar impressão de implementação existente além do escopo descrito.
 
 **Onde (código):**
 - `rdk-ai-gateway/src/main.rs`: contém apenas comentários, constantes `VERSION = "0.1.0"`, `NAME = "RDK AI Gateway"` e `fn main()` vazio com placeholder. **Nenhum servidor HTTP**, nenhuma rota, nenhum rate limiter, nenhum gerenciamento de sessão implementado neste arquivo.
 
 **Como foi encontrado/testado:**
 1. Leitura direta de `rdk-ai-gateway/src/main.rs`.
-2. Busca por termos como `axum`, `hyper`, `router`, `POST`, `chat`, `rate_limit`, `session` no diretório `rdk-ai-gateway` (inspeção) — não há implementação correspondente ao descrito nos docs (conforme conteúdo observado).
+2. Busca por termos como `axum`, `hyper`, `router`, `POST`, `chat`, `rate_limit`, `session` no diretório `rdk-ai-gateway` (inspeção): não há implementação correspondente ao descrito nos docs (conforme conteúdo observado).
 
 **Impacto:**
 - Documentação superestima o estado (“✅ Compila” é verdade, mas “funcionalidades v0.2.0” descritas não estão no código-fonte atual).
@@ -97,7 +97,7 @@
 
 ---
 
-## ISSUE-004 — API de política do `rdk-ai-core` não é utilizável externamente como sugerido (módulo privado + design fragmentado)
+## ISSUE-004: API de política do `rdk-ai-core` não é utilizável externamente como sugerido (módulo privado + design fragmentado)
 
 **Severidade:** Média  
 **Onde:**
@@ -114,7 +114,7 @@
 
 ---
 
-## ISSUE-005 — Grande volume de código morto / warnings em `rdk-ai-core` (indício de implementação não integrada)
+## ISSUE-005: Grande volume de código morto / warnings em `rdk-ai-core` (indício de implementação não integrada)
 
 **Severidade:** Baixa/Média (qualidade e manutenção)  
 **Onde:** `rdk-ai-core/src/policy.rs` (e possivelmente outros pontos).
@@ -127,7 +127,7 @@
 
 ---
 
-## ISSUE-006 — Código morto no kernel: `POLICY_ENGINE_INIT` declarado e nunca usado
+## ISSUE-006: Código morto no kernel: `POLICY_ENGINE_INIT` declarado e nunca usado
 
 **Severidade:** Baixa  
 **Onde:** `kernel/src/main.rs` (em `rust_main`, próximo ao bloco comentado “M014: Integrar policy engine…”):  
@@ -143,7 +143,7 @@
 
 ---
 
-## ISSUE-007 — Suspeita de lógica de escalonamento em `proc::schedule_next` (revisão de código)
+## ISSUE-007: Suspeita de lógica de escalonamento em `proc::schedule_next` (revisão de código)
 
 **Severidade:** Média (potencial bug de agendamento; requer teste em execução)  
 **Onde:** `kernel/src/proc.rs`, função `schedule_next(after_pid: u32)`.
@@ -161,14 +161,14 @@
 
 ---
 
-## ISSUE-008 — API/implementação de IPC com parâmetros ignorados e cópia de estrutura (revisão)
+## ISSUE-008: API/implementação de IPC com parâmetros ignorados e cópia de estrutura (revisão)
 
 **Severidade:** Baixa/Média  
 **Onde:** `kernel/src/ipc.rs`.
 
 **Observações (estáticas):**
 - `create_endpoint(name: &str, owner_pid: u32, _max_queue_size: usize) -> Option<u32>` ignora `_max_queue_size` e sempre usa fila fixa (`QUEUE_SLOTS`). A API pública é enganosa.
-- `get_endpoint(id: u32) -> Option<Endpoint>` retorna uma **cópia** (`Endpoint` implementa `Clone/Copy` em prática via campos) — pode esconder estado mutável se usado de forma errada; porém o uso interno parece ser via índices. Ainda assim, é fácil usar mal.
+- `get_endpoint(id: u32) -> Option<Endpoint>` retorna uma **cópia** (`Endpoint` implementa `Clone/Copy` em prática via campos): pode esconder estado mutável se usado de forma errada; porém o uso interno parece ser via índices. Ainda assim, é fácil usar mal.
 - Sem sincronização: assumido single-hart; comentários/código não deixam isso explícito em todos os pontos.
 
 **Como foi encontrado/testado:**
@@ -179,7 +179,7 @@
 
 ---
 
-## ISSUE-009 — Isolamento/memória: PMP permissivo e paginação não efetiva (gap de segurança/documentado como futuro, mas presente)
+## ISSUE-009: Isolamento/memória: PMP permissivo e paginação não efetiva (gap de segurança/documentado como futuro, mas presente)
 
 **Severidade:** Média (risco de segurança/isolamento; já reconhecido em docs, mas vale registrar como achado)  
 **Onde:**
@@ -195,7 +195,7 @@
 
 ---
 
-## ISSUE-010 — Warnings de configuração Cargo (“profiles for the non root package will be ignored”)
+## ISSUE-010: Warnings de configuração Cargo (“profiles for the non root package will be ignored”)
 
 **Severidade:** Baixa  
 **Onde:** múltiplos `Cargo.toml` de pacotes dentro do workspace (ex.: `rdkctl/Cargo.toml` mencionado nos warnings), workspace root `Cargo.toml`.
@@ -208,7 +208,7 @@
 
 ---
 
-## ISSUE-011 — Verificação de boot/kernel indisponível localmente (ambiente sem assembler cruzado)
+## ISSUE-011: Verificação de boot/kernel indisponível localmente (ambiente sem assembler cruzado)
 
 **Severidade:** Informativa/Alta para confiabilidade do release local  
 **Onde:** fluxo `./build.sh`, `./test-boot.sh`, `kernel/build.rs`.
@@ -223,9 +223,9 @@
 
 ## Observações adicionais (não classificadas como “bug” único, mas relevantes)
 
-1. **`rdk-ai-ollama` / `rdk-ai-nvidia`:** compilam; `rdk-ai-ollama` tem `main` de demonstração e implementação de chamada “simulada” em parte do código (conforme leitura anterior) — coerente com marcos iniciais, mas docs às vezes podem soar mais completos. Não há falha de compilação observada.
+1. **`rdk-ai-ollama` / `rdk-ai-nvidia`:** compilam; `rdk-ai-ollama` tem `main` de demonstração e implementação de chamada “simulada” em parte do código (conforme leitura anterior): coerente com marcos iniciais, mas docs às vezes podem soar mais completos. Não há falha de compilação observada.
 2. **`rdkctl`:** suíte de testes (unit + integration) passou integralmente no ambiente host. Comportamento de diagnóstico alinhado aos testes presentes.
-3. **`rdk-ai-core` bin (`src/main.rs`) testes:** 3 testes passaram (snapshot donowise, dispatch/validação de providers no escopo testado) — funcionalidade limitada ao que os testes cobrem.
+3. **`rdk-ai-core` bin (`src/main.rs`) testes:** 3 testes passaram (snapshot donowise, dispatch/validação de providers no escopo testado): funcionalidade limitada ao que os testes cobrem.
 
 ---
 

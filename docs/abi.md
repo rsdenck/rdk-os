@@ -24,8 +24,8 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | Número | Nome | Descrição | Argumentos |
 |--------|------|-----------|------------|
 | `1` | `SYSCALL_WRITE` | Escreve bytes na UART | `a0`=ptr, `a1`=len |
-| `2` | `SYSCALL_EXIT` |encerra o processo corrente | — |
-| `3` | `SYSCALL_YIELD` | Cede a CPU (round-robin) | — |
+| `2` | `SYSCALL_EXIT` |encerra o processo corrente |: |
+| `3` | `SYSCALL_YIELD` | Cede a CPU (round-robin) |: |
 | `10` | `SYSCALL_IPC_ENDPOINT_CREATE` | Cria endpoint IPC | `a0`=nome_ptr, `a1`=nome_len, `a2`=rights |
 | `11` | `SYSCALL_IPC_SEND` | Envia mensagem para endpoint | `a0`=handle_id, `a1`=msg_ptr, `a2`=msg_len |
 | `12` | `SYSCALL_IPC_RECV` | Recebe mensagem do endpoint | `a0`=handle_id, `a1`=buf_ptr, `a2`=buf_len |
