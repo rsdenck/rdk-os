@@ -129,7 +129,7 @@ rdk-os/
 | M012 | Graphics Foundation and Compositor | ⏳ Pendente | Compositor gráfico, backend de renderização |
 | M013 | RDK Aurora Desktop | ⏳ Pendente | Ambiente desktop com identidade visual RDK Aurora; referência em docs/desktop.md |
 | M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query.|c"
-| M015 | RDK OS Autonomous | 🔄 Em andamento | Implementando policy engine, tool broker e execution supervisor em Rust; crates compilam com schema unificado. QA: policy engine 3 regras, tool broker flow, execution supervisor pipeline. Evidência em qa_report.md.|c"
+| M015 | RDK OS Autonomous | 🔄 Em andamento | Implementando integração de provedores de IA (OpenAI/Anthropic/Gemini/NVIDIA/Ollama) com validação de chaves .env, policy engine com 3 regras, tool broker com fluxo evaluate→execute→register, execution supervisor pipeline. Suporte nativo a Ollama no RDK OS (serviço integrado ou compilado para RISC-V). Infraestrutura de 5 provedores compilando (rdk-ai-core, rdk-ai-gateway, rdk-ai-ollama). QA: policy engine 3 regras, tool broker flow, evidência em qa_report.md. |
 | M015 | System Integration and Security Audit | ⏳ Pendente | Integração completa, auditoria de segurança |
 
 ---
