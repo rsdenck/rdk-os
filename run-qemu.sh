@@ -2,6 +2,7 @@
 # run-qemu.sh — Inicia o kernel RDK OS no QEMU virt (sem interface gráfica).
 #
 # Uso: ./run-qemu.sh [argumentos extras do qemu]
+#       ./run-qemu.sh --network      (habilir interface user-mode do QEMU)
 #
 # O kernel é carregado em 0x80200000 (endereço de carga do QEMU virt) e a
 # saída da UART é redirecionada para o stdio (-nographic -serial stdio).
@@ -22,6 +23,13 @@ echo "[run-qemu] Kernel: $KERNEL"
 echo "[run-qemu] Pressione Ctrl+A, X para sair do QEMU."
 echo "------------------------------------------------------------"
 
+# Verificar se rede foi solicitada
+NETWORK_MODE=""
+if [[ "${1:-}" == "--network" ]]; then
+  NETWORK_MODE="-net user"
+  shift
+fi
+
 exec "$QEMU" \
   -machine virt \
   -m 256M \
@@ -31,4 +39,5 @@ exec "$QEMU" \
   -kernel "$KERNEL" \
   -nographic \
   -serial stdio \
+  $NETWORK_MODE \
   "$@"

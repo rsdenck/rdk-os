@@ -10,6 +10,7 @@
 
 ---
 - ✅ Implementar fundos animados RDK Aurora com camadas de ondas sinusoidais na metade inferior da tela
+- ✅ Implementir acesso remoto via IP:PORTA (network stack QEMU + forward de portas)
 - ✅ Estrutura de fundação: camada base grafite + gradiente suave, pronta para animação futura de ondas
 
 ## Índice
