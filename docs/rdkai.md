@@ -2,13 +2,13 @@
 
 ## Critical Testing Task: Real Provider Integration
 
-**Status**: 🟡 Em andamento - OpenAI test iniciado, Anthropic/Gemini/NVIDIA/Ollama pending
+**Status**: 🟡 Em andamento - Testes de provedores em andamento
 
-**Objective**: Test all 5 AI providers (OpenAI, Anthropic, Gemini, NVIDIA, Ollama) with real API keys for M015/M016 validation.
+**Objective**: Test all AI providers (OpenAI, Anthropic, Gemini, NVIDIA, Ollama) with real API keys for M015/M016 validation.
 
 ---
 
-## 1. OpenAI Testing ✅ Validado
+## 1. OpenAI Testing
 
 ### Configuração
 ```bash
@@ -18,33 +18,19 @@ RDK_AI_PROVIDER=openai
 ```
 
 ### Validação de Formato
-- Chave deve iniciar com `sk-` ✅
-- Comprimento: `sk-proj-` seguido de caracteres (validado com sucesso na API OpenAI)
+- Chave deve iniciar com `sk-`
+- Comprimento esperado: variável dependendo do tipo de chave
 - Formato inválido: chaves vazias são rejeitadas pelo `validate_key()`
-- **Status**: ✅ **Chave validada com sucesso via API OpenAI** (retrieved models list successfully)
-
-### Código de Validação (rdk-ai-core/src/main.rs)
-```rust
-impl Provider for OpenAIProvider {
-    fn validate_key(&self, key: &str) -> Result<(), AiError> {
-        if key.is_empty() || !key.starts_with("sk-") {
-            Err(AiError::InvalidApiKey)
-        } else { Ok(()) }
-    }
-    fn name(&self) -> &str { "openai" }
-    fn default_model(&self) -> &str { "gpt-4o" }
-}
-```
 
 ### Próximos Passos OpenAI
-- [x] **Validar chave via API OpenAI** - ✅ **Concluído** (chave `sk-proj-REDACTED` aceita e retorna modelos disponíveis)
+- [ ] Substituir `send_request()` por chamada HTTP real para `api.openai.com/v1/chat/completions`
 - [ ] Testar endpoint `/v1/chat` com modelo `gpt-4o`
 - [ ] Validar response format e tokens usage
 - [ ] Medir latência e taxa de erro
 
 ---
 
-## 2. Anthropic Testing 🟡 Pendente
+## 2. Anthropic Testing
 
 ### Configuração
 ```bash
@@ -74,7 +60,7 @@ impl Provider for AnthropicProvider {
 
 ---
 
-## 3. Gemini Testing 🟡 Pendente
+## 3. Gemini Testing
 
 ### Configuração
 ```bash
@@ -85,7 +71,7 @@ RDK_AI_PROVIDER=gemini
 
 ### Formato da Chave
 - Deve iniciar com `AIza`
-- Comprimento: 39 caracteres após `AIza`
+- Comprimento: variável dependendo do modelo
 
 ### Provider Implementation
 ```rust
@@ -104,11 +90,10 @@ impl Provider for GeminiProvider {
 
 ---
 
-## 4. NVIDIA Testing 🟡 Novo
+## 4. NVIDIA Testing
 
 ### Visão Geral
 O provedor NVIDIA acessa a plataforma de IA da NVIDIA em https://build.nvidia.com/.
-Esta é uma adição crítica para suporte de hardware acelerado NVIDIA no RDK OS.
 
 ### Configuração
 ```bash
@@ -120,7 +105,6 @@ RDK_AI_PROVIDER=nvidia
 ### Formato da Chave
 - Deve iniciar com `nvapi-`
 - TOKEN fornecido: `nvapi-REDACTED`
-- Usado para autenticação nos endpoints da NVIDIA
 
 ### Provider Implementation (rdk-ai-core/src/main.rs)
 ```rust
@@ -162,7 +146,7 @@ impl Provider for NVIDIAProvider {
 
 ---
 
-## 5. Ollama Testing 🟢 Local (Sem Chave)
+## 5. Ollama Testing
 
 ### Configuração
 ```bash
@@ -224,34 +208,23 @@ curl -X POST http://localhost:11434/api/chat \
 # ou construir a partir do source: https://github.com/ollama/ollama
 ```
 
-### Matriz de Testes Atualizada
-
-| Provedor | Chave | .env | Status | Próximo Passo |
-|----------|-------|------|--------|--------------|
-| OpenAI | `sk-proj-REDACTED` | ✅ criado | 🟢 **Validado** | Testar endpoint `/v1/chat` |
-| Anthropic | `sk-ant-REDACTED` | ❌ Pendente | ⏳ Aguardar | Adicionar ao .env |
-| Gemini | `AIza-REDACTED` | ❌ Pendente | ⏳ Aguardar | Adicionar ao .env |
-| NVIDIA | `nvapi-REDACTED...` | ⚠️ Novo | 🟡 Config. parcial | Testar endpoint build.nvidia.com |
-| Ollama | Nenhuma | ✅ configurado | 🟢 Pronto | Testar server local/nativo |
-
 ---
 
-## 7. Checklist de Validação
+## 6. Checklist de Validação
 
 - [ ] `.env` file criado com chave válida
 - [ ] `RDK_AI_PROVIDER` configurado (`openai`, `anthropic`, `gemini`, `nvidia`, `ollama`)
 - [ ] `cargo build -p rdk-ai-core` passa sem erros
 - [ ] `cargo build -p rdk-ai-gateway` passa sem erros
 - [ ] `validate_key()` aceita a chave fornecida
-- [ ] Chamada HTTP real testada (pelo menos OpenAI - ✅ validado)
+- [ ] Chamada HTTP real testada (pelo menos OpenAI)
 - [ ] Response format validado
 - [ ] Latência medida (objetivo: < 10s por request)
 - [ ] Erros tratados (invalid key, rate limit, network error)
-- [ ] ✅ Ollama testado localmente ou nativamente no RDK OS
 
 ---
 
-## 8. Integração com o Sistema RDK
+## 7. Integração com o Sistema RDK
 
 ### Flow Completo (Multi-Provider)
 1. Usuário/envia request via HTTP POST `/v1/chat`
