@@ -2,7 +2,7 @@
 
 ## Critical Testing Task: Real Provider Integration
 
-**Status**: 🟡 Em andamento - OpenAI validado com sucesso, Anthropic/Gemini/NVIDIA/Ollama pending
+**Status**: 🟡 Em andamento - OpenAI test iniciado, Anthropic/Gemini/NVIDIA/Ollama pending
 
 **Objective**: Test all 5 AI providers (OpenAI, Anthropic, Gemini, NVIDIA, Ollama) with real API keys for M015/M016 validation.
 
@@ -38,7 +38,7 @@ impl Provider for OpenAIProvider {
 
 ### Próximos Passos OpenAI
 - [x] **Validar chave via API OpenAI** - ✅ **Concluído** (chave `sk-proj-REDACTED` aceita e retorna modelos disponíveis)
-- [ ] Testar endpoint `/v1/chat` com modelo `gpt-5.4-mini-2026-03-17`
+- [ ] Testar endpoint `/v1/chat` com modelo `gpt-4o`
 - [ ] Validar response format e tokens usage
 - [ ] Medir latência e taxa de erro
 
@@ -228,9 +228,9 @@ curl -X POST http://localhost:11434/api/chat \
 
 | Provedor | Chave | .env | Status | Próximo Passo |
 |----------|-------|------|--------|--------------|
-| OpenAI | `sk-proj-...` | ✅ criado | 🟢 **Validado** | Testar endpoint `/v1/chat` |
-| Anthropic | `sk-ant-...` | ❌ Pendente | ⏳ Aguardar | Adicionar ao .env |
-| Gemini | `AIza...` | ❌ Pendente | ⏳ Aguardar | Adicionar ao .env |
+| OpenAI | `sk-proj-REDACTED` | ✅ criado | 🟢 **Validado** | Testar endpoint `/v1/chat` |
+| Anthropic | `sk-ant-REDACTED` | ❌ Pendente | ⏳ Aguardar | Adicionar ao .env |
+| Gemini | `AIza-REDACTED` | ❌ Pendente | ⏳ Aguardar | Adicionar ao .env |
 | NVIDIA | `nvapi-REDACTED...` | ⚠️ Novo | 🟡 Config. parcial | Testar endpoint build.nvidia.com |
 | Ollama | Nenhuma | ✅ configurado | 🟢 Pronto | Testar server local/nativo |
 
