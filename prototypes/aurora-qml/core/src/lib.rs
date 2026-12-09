@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod ffi;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AutonomousState {
     Repouso,
@@ -189,12 +191,35 @@ impl Default for AuroraCore {
 }
 
 /// Fonte de demonstração explicitamente identificada (host/protótipo).
-/// Na integração nativa, substituir por chamada IPC `service.status`.
 pub fn demo_check_services() -> ServiceCheckResult {
     ServiceCheckResult {
         status: ServiceStatus::Ok,
         message: "DEMO: init=ok, rdk-ai-gateway=ok, rdk-ai-core=ok (service.status real pendente no guest)".to_string(),
     }
+}
+
+/// Tenta obter status real via contrato `service.status`.
+/// Ordem: arquivo JSON (RDK_SERVICE_STATUS_FILE ou /run/rdk/service.status.json) -> fallback DEMO explícito.
+pub fn check_services() -> ServiceCheckResult {
+    let path = std::env::var("RDK_SERVICE_STATUS_FILE")
+        .unwrap_or_else(|_| "/run/rdk/service.status.json".to_string());
+    if let Ok(body) = std::fs::read_to_string(&path) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&body) {
+            let status = match v.get("status").and_then(|s| s.as_str()).unwrap_or("unknown") {
+                "ok" => ServiceStatus::Ok,
+                "unavailable" => ServiceStatus::Unavailable(v.get("message").and_then(|m| m.as_str()).unwrap_or("indisponível").to_string()),
+                "checking" => ServiceStatus::Checking,
+                _ => ServiceStatus::Unknown,
+            };
+            let message = v.get("message").and_then(|m| m.as_str()).unwrap_or("service.status").to_string();
+            return ServiceCheckResult { status, message: format!("service.status: {message}") };
+        }
+        return ServiceCheckResult {
+            status: ServiceStatus::Unavailable("JSON inválido em service.status".to_string()),
+            message: format!("service.status: falha ao parsear {path}"),
+        };
+    }
+    demo_check_services()
 }
 
 /// Ponte simples JSON (para C++/Qt bridge ou CLI). Entrada: comando tipado JSON. Saída: estado JSON.
@@ -208,12 +233,18 @@ pub fn apply_json(core: &mut AuroraCore, cmd_json: &str) -> Result<String, Strin
     serde_json::to_string(&out).map_err(|e| e.to_string())
 }
 
-/// Simula integração completa: "Verificar serviços" -> Rust -> resultado.
-pub fn demo_check_services_flow(core: &mut AuroraCore) -> String {
+/// Fluxo completo: "Verificar serviços" -> Rust -> resultado.
+/// Usa service.status real (arquivo/contrato) quando disponível; fallback DEMO explícito.
+pub fn check_services_flow(core: &mut AuroraCore) -> String {
     let _ = core.apply(UiCommand::CheckServices);
-    // Em nativo: chamar service.status via IPC. Aqui: fonte DEMO explícita.
-    core.apply_service_result(demo_check_services());
+    let result = check_services();
+    core.apply_service_result(result);
     serde_json::to_string(core.state()).unwrap_or_else(|_| "{}".into())
+}
+
+/// Alias compatível para protótipo.
+pub fn demo_check_services_flow(core: &mut AuroraCore) -> String {
+    check_services_flow(core)
 }
 
 

@@ -1,0 +1,41 @@
+import QtQuick 2.15
+import QtQuick.Controls 2.15
+import QtQuick.Layouts 1.15
+
+ApplicationWindow {
+    id: root
+    width: 1280
+    height: 720
+    visible: true
+    color: "#0B0B0D"
+    title: "RDK Aurora Prototype (Bridge)"
+
+    // auroraBridge é exposto pelo C++ (context property). Fallback para demo local.
+    property var bridge: (typeof auroraBridge !== "undefined") ? auroraBridge : null
+
+    Rectangle { anchors.fill: parent; gradient: Gradient {
+        GradientStop { position: 0.0; color: "#0B0B0D" }
+        GradientStop { position: 1.0; color: "#16213E" }
+    }}
+
+    RowLayout {
+        anchors.fill: parent; anchors.margins: 24; spacing: 24
+        Dock {
+            Layout.preferredWidth: 96; Layout.fillHeight: true
+            activeItem: bridge ? bridge.activeDockItem : "launcher"
+            onItemActivated: (name) => { if (bridge) bridge.sendCommand(JSON.stringify({"FocusDockItem": name})) }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 16
+            Text { text: "RDK Aurora"; color: "#F3F7FC"; font.pixelSize: 28; font.weight: Font.Light }
+            Text { text: bridge ? "Estado vindo do Rust via ponte" : "Sem ponte (modo demo visual)"; color: "#AAB4C0"; font.pixelSize: 14 }
+            AutonomousPanel {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                stateName: bridge ? bridge.autonomousState : "Repouso"
+                serviceStatus: bridge ? bridge.serviceStatus : "Unknown"
+                serviceMessage: bridge ? bridge.serviceMessage : "Nenhuma verificação realizada."
+                onCheckServices: { if (bridge) bridge.checkServices() }
+            }
+        }
+    }
+}
