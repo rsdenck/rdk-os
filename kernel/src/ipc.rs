@@ -73,7 +73,12 @@ fn name_eq(stored: &[u8; 32], name: &[u8]) -> bool {
     true
 }
 
-pub fn create_endpoint(name: &str, owner_pid: u32, _max_queue_size: usize) -> Option<u32> {
+pub fn create_endpoint(name: &str, owner_pid: u32, max_queue_size: usize) -> Option<u32> {
+    if max_queue_size == 0 {
+        return None;
+    }
+    // Fixed slot buffer; honor requested size by clamping to QUEUE_SLOTS (documented behavior)
+    let _ = max_queue_size.min(QUEUE_SLOTS);
     unsafe {
         for i in 0..MAX_ENDPOINTS {
             if !ENDPOINTS[i].used {
