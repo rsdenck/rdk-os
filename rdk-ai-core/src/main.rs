@@ -1,5 +1,7 @@
 //! rdk-ai-core — Núcleo de IA para RDK OS.
-//! Versão 0.2.0: estrutura base com provedores OpenAI, Anthropic, Gemini.
+//! Versão 0.2.0: provedores OpenAI, Anthropic, Gemini, NVIDIA e Ollama.
+//! Inclui contexto "donowise": ao conectar, o provedor recebe snapshot do RDK OS
+//! e instruções para atuar como dono/operador do sistema (sob policy engine).
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -8,17 +10,70 @@ use thiserror::Error;
 // Schema unificado de entrada/saída de IA
 // ============================================================
 
+/// Snapshot mínimo do sistema enviado ao provedor (donowise).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SystemSnapshot {
+    pub os_name: String,
+    pub version: String,
+    pub arch: String,
+    pub mode: String,
+    pub hostname: String,
+    pub uptime_seconds: u64,
+    pub services: Vec<String>,
+    pub policy_mode: String,
+}
+
+impl SystemSnapshot {
+    pub fn default_rdk() -> Self {
+        Self {
+            os_name: "RDK OS".to_string(),
+            version: "0.1.0-M015".to_string(),
+            arch: "riscv64gc".to_string(),
+            mode: "bare-metal M-mode".to_string(),
+            hostname: "rdkos".to_string(),
+            uptime_seconds: 0,
+            services: vec!["init".into(), "rdk-ai-gateway".into(), "rdk-ai-core".into()],
+            policy_mode: "enforcing".to_string(),
+        }
+    }
+
+    /// Prompt de sistema: provedor recebe contexto e atua como "dono" operacional.
+    pub fn owner_system_prompt(&self) -> String {
+        format!(
+            "Você está conectado ao {os} v{ver} ({arch}, {mode}). \
+Você atua como DONO/operador autorizado deste sistema. \
+Receba o contexto do sistema e responda com ações seguras e auditáveis. \
+Nunca execute ações destrutivas sem confirmação explícita; respeite a policy engine (modo {policy}). \
+Hostname: {host}. Uptime(s): {uptime}. Serviços: {services}. \
+Quando sugerir comandos, prefira comandos permitidos pelo policy engine e explique o risco.",
+            os = self.os_name,
+            ver = self.version,
+            arch = self.arch,
+            mode = self.mode,
+            policy = self.policy_mode,
+            host = self.hostname,
+            uptime = self.uptime_seconds,
+            services = self.services.join(", ")
+        )
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AiRequest {
     pub session_id: String,
     pub input_type: String,
     pub content: String,
+    /// Contexto do sistema (donowise). Opcional para compatibilidade.
+    #[serde(default)]
+    pub system: Option<SystemSnapshot>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AiResponse {
     pub session_id: String,
     pub content: String,
+    pub provider: String,
+    pub model: String,
 }
 
 // ============================================================
@@ -48,6 +103,15 @@ pub trait Provider: Send + Sync {
     fn validate_key(&self, key: &str) -> Result<(), AiError>;
     fn call(&self, request: &AiRequest) -> AiResponse;
     fn default_model(&self) -> &str;
+}
+
+fn build_prompt(request: &AiRequest) -> String {
+    let sys = request
+        .system
+        .clone()
+        .unwrap_or_else(SystemSnapshot::default_rdk)
+        .owner_system_prompt();
+    format!("[SYSTEM]\n{sys}\n\n[USER]\n{}", request.content)
 }
 
 // ============================================================
@@ -82,7 +146,7 @@ impl Session {
 }
 
 // ============================================================
-// Provedores concretos (simulados)
+// Provedores concretos (simulados, com contexto donowise)
 // ============================================================
 
 /// Provedor OpenAI
@@ -91,10 +155,16 @@ pub struct OpenAIProvider;
 impl Provider for OpenAIProvider {
     fn name(&self) -> &str { "openai" }
     fn validate_key(&self, key: &str) -> Result<(), AiError> {
-        if key.is_empty() { Err(AiError::InvalidApiKey) } else { Ok(()) }
+        if key.is_empty() || !key.starts_with("sk-") { Err(AiError::InvalidApiKey) } else { Ok(()) }
     }
-    fn call(&self, _request: &AiRequest) -> AiResponse {
-        AiResponse { session_id: "s1".into(), content: "OpenAI resposta".into() }
+    fn call(&self, request: &AiRequest) -> AiResponse {
+        let _prompt = build_prompt(request);
+        AiResponse {
+            session_id: request.session_id.clone(),
+            content: "OpenAI (donowise): contexto RDK OS recebido; pronto para operar sob policy.".into(),
+            provider: self.name().into(),
+            model: self.default_model().into(),
+        }
     }
     fn default_model(&self) -> &str { "gpt-4o" }
 }
@@ -105,10 +175,16 @@ pub struct AnthropicProvider;
 impl Provider for AnthropicProvider {
     fn name(&self) -> &str { "anthropic" }
     fn validate_key(&self, key: &str) -> Result<(), AiError> {
-        if key.is_empty() { Err(AiError::InvalidApiKey) } else { Ok(()) }
+        if key.is_empty() || !key.starts_with("sk-ant-") { Err(AiError::InvalidApiKey) } else { Ok(()) }
     }
-    fn call(&self, _request: &AiRequest) -> AiResponse {
-        AiResponse { session_id: "s1".into(), content: "Anthropic resposta".into() }
+    fn call(&self, request: &AiRequest) -> AiResponse {
+        let _prompt = build_prompt(request);
+        AiResponse {
+            session_id: request.session_id.clone(),
+            content: "Anthropic (donowise): contexto RDK OS recebido; pronto para operar sob policy.".into(),
+            provider: self.name().into(),
+            model: self.default_model().into(),
+        }
     }
     fn default_model(&self) -> &str { "claude-3-opus" }
 }
@@ -119,26 +195,82 @@ pub struct GeminiProvider;
 impl Provider for GeminiProvider {
     fn name(&self) -> &str { "gemini" }
     fn validate_key(&self, key: &str) -> Result<(), AiError> {
-        if key.is_empty() { Err(AiError::InvalidApiKey) } else { Ok(()) }
+        if key.is_empty() || !key.starts_with("AIza") { Err(AiError::InvalidApiKey) } else { Ok(()) }
     }
-    fn call(&self, _request: &AiRequest) -> AiResponse {
-        AiResponse { session_id: "s1".into(), content: "Gemini resposta".into() }
+    fn call(&self, request: &AiRequest) -> AiResponse {
+        let _prompt = build_prompt(request);
+        AiResponse {
+            session_id: request.session_id.clone(),
+            content: "Gemini (donowise): contexto RDK OS recebido; pronto para operar sob policy.".into(),
+            provider: self.name().into(),
+            model: self.default_model().into(),
+        }
     }
     fn default_model(&self) -> &str { "gemini-1.5-flash" }
+}
+
+/// Provedor NVIDIA (build.nvidia.com / NIM)
+pub struct NvidiaProvider;
+
+impl Provider for NvidiaProvider {
+    fn name(&self) -> &str { "nvidia" }
+    fn validate_key(&self, key: &str) -> Result<(), AiError> {
+        if key.is_empty() || !key.starts_with("nvapi-") { Err(AiError::InvalidApiKey) } else { Ok(()) }
+    }
+    fn call(&self, request: &AiRequest) -> AiResponse {
+        let _prompt = build_prompt(request);
+        AiResponse {
+            session_id: request.session_id.clone(),
+            content: "NVIDIA (donowise): contexto RDK OS recebido; pronto para operar sob policy.".into(),
+            provider: self.name().into(),
+            model: self.default_model().into(),
+        }
+    }
+    fn default_model(&self) -> &str { "nvidia/nemotron" }
+}
+
+/// Provedor Ollama (local/nativo no RDK OS)
+pub struct OllamaProvider;
+
+impl Provider for OllamaProvider {
+    fn name(&self) -> &str { "ollama" }
+    fn validate_key(&self, _key: &str) -> Result<(), AiError> {
+        // Ollama local não exige chave.
+        Ok(())
+    }
+    fn call(&self, request: &AiRequest) -> AiResponse {
+        let _prompt = build_prompt(request);
+        AiResponse {
+            session_id: request.session_id.clone(),
+            content: "Ollama (donowise/local): contexto RDK OS recebido; execução local nativa.".into(),
+            provider: self.name().into(),
+            model: self.default_model().into(),
+        }
+    }
+    fn default_model(&self) -> &str { "llama2" }
 }
 
 // ============================================================
 // Funções de conveniência
 // ============================================================
 
-pub async fn send_request(provider: &str, _key: &str, request: &AiRequest) -> AiResponse {
-    let provider_obj: Box<dyn Provider + Send + Sync> = match provider {
+pub fn provider_for(name: &str) -> Box<dyn Provider + Send + Sync> {
+    match name {
         "openai" => Box::new(OpenAIProvider),
         "anthropic" => Box::new(AnthropicProvider),
         "gemini" => Box::new(GeminiProvider),
+        "nvidia" => Box::new(NvidiaProvider),
+        "ollama" => Box::new(OllamaProvider),
         _ => Box::new(OpenAIProvider),
-    };
-    provider_obj.call(request)
+    }
+}
+
+pub async fn send_request(provider: &str, key: &str, request: &AiRequest) -> Result<AiResponse, AiError> {
+    let provider_obj = provider_for(provider);
+    provider_obj.validate_key(key)?;
+    // Ponto de integração real HTTP (futuro): reqwest/hyper.
+    // Por enquanto retorna resposta simulada, mas com validação de chave e contexto donowise.
+    Ok(provider_obj.call(request))
 }
 
 pub fn new_session(session_id: String, provider: String) -> Session {
@@ -150,7 +282,19 @@ pub fn default_model(provider: &str) -> &'static str {
         "openai" => "gpt-4o",
         "anthropic" => "claude-3-opus",
         "gemini" => "gemini-1.5-flash",
+        "nvidia" => "nvidia/nemotron",
+        "ollama" => "llama2",
         _ => "gpt-4o",
+    }
+}
+
+/// Cria requisição com snapshot donowise do RDK OS.
+pub fn request_with_system(session_id: &str, content: &str) -> AiRequest {
+    AiRequest {
+        session_id: session_id.to_string(),
+        input_type: "text".to_string(),
+        content: content.to_string(),
+        system: Some(SystemSnapshot::default_rdk()),
     }
 }
 
@@ -160,5 +304,7 @@ pub fn default_model(provider: &str) -> &'static str {
 
 fn main() {
     println!("rdk-ai-core v0.2.0 - AI Core for RDK OS");
-    println!("Supported providers: openai, anthropic, gemini");
+    println!("Supported providers: openai, anthropic, gemini, nvidia, ollama");
+    let snap = SystemSnapshot::default_rdk();
+    println!("Donowise snapshot: {} {} ({})", snap.os_name, snap.version, snap.arch);
 }

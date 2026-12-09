@@ -224,6 +224,29 @@ curl -X POST http://localhost:11434/api/chat \
 
 ---
 
+## 6. Arquitetura Donowise (Provider-as-Owner)
+
+Quando o RDK OS conecta a um provedor, ele envia um **SystemSnapshot** (nome, versão, arquitetura, modo, hostname, uptime, serviços, modo de policy) e um prompt de sistema que instrui o provedor a atuar como **dono/operador autorizado** do RDK OS.
+
+Regras de segurança (obrigatórias):
+- O provedor recebe contexto, mas **não executa ações diretamente**.
+- Toda ação sugerida passa pelo **policy engine** + **tool broker** + **execution supervisor**.
+- Ações destrutivas exigem confirmação explícita e audit log.
+- Modo `policy_mode=enforcing` por padrão.
+
+Exemplo de snapshot (conceitual):
+```json
+{
+  "os_name": "RDK OS",
+  "version": "0.1.0-M015",
+  "arch": "riscv64gc",
+  "mode": "bare-metal M-mode",
+  "hostname": "rdkos",
+  "services": ["init", "rdk-ai-gateway", "rdk-ai-core"],
+  "policy_mode": "enforcing"
+}
+```
+
 ## 7. Integração com o Sistema RDK
 
 ### Flow Completo (Multi-Provider)

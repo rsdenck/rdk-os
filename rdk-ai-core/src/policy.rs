@@ -140,6 +140,7 @@ impl PolicyEngine {
                     "openai".to_string(),
                     "anthropic".to_string(),
                     "gemini".to_string(),
+                    "nvidia".to_string(),
                     "ollama".to_string(),
                 ]),
                 rate_limit: None,
