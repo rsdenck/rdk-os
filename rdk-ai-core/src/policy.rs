@@ -173,6 +173,7 @@ impl PolicyEngine {
     pub fn evaluate(&self, operation: &Operation) -> PolicyEvaluation {
         for rule in &self.rules {
             if self.matches_condition(rule, operation) {
+                // For ServiceRestart, engine allows at rule level; ToolBroker enforces initiator
                 return PolicyEvaluation {
                     allowed: rule.effect == PolicyEffect::Allow,
                     rule_name: rule.name.clone(),
@@ -287,7 +288,17 @@ impl ToolBroker {
         initiator: String,
         operation: Operation,
     ) -> PolicyEvaluation {
-        let evaluation = self.policy_engine.evaluate(&operation);
+        let mut evaluation = self.policy_engine.evaluate(&operation);
+
+        // Enforce simple subject rule for ServiceRestart based on initiator
+        if let Operation::ServiceRestart { .. } = &operation {
+            if initiator != "admin" {
+                evaluation.allowed = false;
+                evaluation.effect = PolicyEffect::Deny;
+                evaluation.rule_name = "enforce.non_admin_deny_restart".to_string();
+                evaluation.details = format!("Negado: restart para initiator='{}' (requer admin)", initiator);
+            }
+        }
 
         // Registrar na auditoria
         let entry = AuditEntry {
