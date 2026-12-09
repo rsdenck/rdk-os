@@ -174,7 +174,6 @@ impl AuroraCore {
             (Executando, ProcessDone) => Falando,
             (Executando, SpeechStart) => Falando,
             (Falando, SpeechEnd) => Repouso,
-            (Falha, Reset) => Repouso,
             // transições tolerantes para demo
             (Repouso, AudioInput) => Ouvindo,
             (Ouvindo, ProcessDone) => Processando,
@@ -197,6 +196,26 @@ pub fn demo_check_services() -> ServiceCheckResult {
         message: "DEMO: init=ok, rdk-ai-gateway=ok, rdk-ai-core=ok (service.status real pendente no guest)".to_string(),
     }
 }
+
+/// Ponte simples JSON (para C++/Qt bridge ou CLI). Entrada: comando tipado JSON. Saída: estado JSON.
+pub fn apply_json(core: &mut AuroraCore, cmd_json: &str) -> Result<String, String> {
+    let cmd: UiCommand = serde_json::from_str(cmd_json).map_err(|e| e.to_string())?;
+    let effect = core.apply(cmd);
+    let out = serde_json::json!({
+        "effect": effect,
+        "state": core.state(),
+    });
+    serde_json::to_string(&out).map_err(|e| e.to_string())
+}
+
+/// Simula integração completa: "Verificar serviços" -> Rust -> resultado.
+pub fn demo_check_services_flow(core: &mut AuroraCore) -> String {
+    let _ = core.apply(UiCommand::CheckServices);
+    // Em nativo: chamar service.status via IPC. Aqui: fonte DEMO explícita.
+    core.apply_service_result(demo_check_services());
+    serde_json::to_string(core.state()).unwrap_or_else(|_| "{}".into())
+}
+
 
 #[cfg(test)]
 mod tests {
