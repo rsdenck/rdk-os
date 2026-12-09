@@ -67,14 +67,15 @@ fn csrw(_csr: usize, _val: usize) {
 fn setup_pmp_allow_all() {
     // Permite acesso U-mode a toda a memória (NAPOT, RWX).
     // pmpaddr0 = 0x3fffffffffffff cobre todo o espaço de 64-bit.
+    // pmpcfg0 = 0x1f (A=NAPOT, R/W/X, bloqueado para U-mode).
     let pmpaddr0: usize = usize::MAX >> 2;
+    let pmpcfg0: usize = 0x1f;
     unsafe {
         core::arch::asm!(
             "csrw pmpaddr0, {addr}",
-            "li a0, 0x1f",
-            "csrw pmpcfg0, a0",
+            "csrw pmpcfg0, {cfg}",
             addr = in(reg) pmpaddr0,
-            out("a0") _,
+            cfg = in(reg) pmpcfg0,
             options(nomem, nostack)
         );
     }

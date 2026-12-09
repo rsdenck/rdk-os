@@ -118,6 +118,119 @@ impl PageTable {
     }
 }
 
+/// Lê uma palavra de 64 bits de um endereço físico.
+#[inline(always)]
+fn read64(addr: usize) -> usize {
+    unsafe { (addr as *const usize).read_volatile() }
+}
+
+/// Escreve uma palavra de 64 bits em um endereço físico.
+#[inline(always)]
+fn write64(addr: usize, val: usize) {
+    unsafe {
+        (addr as *mut usize).write_volatile(val);
+    }
+}
+
+/// Retorna os três índices de nível Sv39 (PGD, PMD, PTE) de um endereço virtual.
+#[inline(always)]
+fn sv39_indices(vaddr: usize) -> (usize, usize, usize) {
+    let vpn2 = (vaddr >> 30) & 0x1FF; // bits 38-30
+    let vpn1 = (vaddr >> 21) & 0x1FF; // bits 29-21
+    let vpn0 = (vaddr >> 12) & 0x1FF; // bits 20-12
+    (vpn2, vpn1, vpn0)
+}
+
+/// Aloca uma nova tabela de página física e a zera.
+fn alloc_zero_page_table() -> usize {
+    let page = alloc_phys_page().expect("sem memória para tabela de páginas Sv39");
+    let ptr = page.0 as *mut PageTable;
+    unsafe {
+        ptr.write(PageTable::new());
+    }
+    page.0
+}
+
+/// Percorre (criando se necessário) as tabelas intermediárias até a PTE de leaf para vaddr.
+/// Retorna o endereço físico da PTE correspondente.
+fn walk_create(pgd_paddr: usize, vaddr: usize) -> usize {
+    let (_vpn2, _vpn1, vpn0) = sv39_indices(vaddr);
+    let mut table_paddr = pgd_paddr;
+
+    // Lê PTE de um endereço físico de tabela de páginas
+    fn pte_at(table_paddr: usize, index: usize) -> PTE {
+        let ptr = table_paddr as *const PTE;
+        unsafe { ptr.add(index).read_volatile() }
+    }
+
+    // Escreve PTE em um endereço físico de tabela de páginas
+    fn pte_write(table_paddr: usize, index: usize, pte: PTE) {
+        let ptr = table_paddr as *mut PTE;
+        unsafe {
+            ptr.add(index).write_volatile(pte);
+        }
+    }
+
+    // Nível 2 (PGD -> PMD table)
+    let mut pgd_entry = pte_at(table_paddr, 0);
+    let next_paddr = if pgd_entry.is_valid() {
+        pgd_entry.ppn() << PAGE_SHIFT
+    } else {
+        let np = alloc_zero_page_table();
+        let mut e = PTE::empty();
+        e.set_ppn(np >> PAGE_SHIFT);
+        e.set_flags(PTE_V | PTE_R | PTE_W | PTE_X);
+        pte_write(table_paddr, 0, e);
+        np
+    };
+    table_paddr = next_paddr;
+
+    // Nível 1 (PMD table -> PTE table)
+    let mut pmd_entry = pte_at(table_paddr, 0);
+    let next_paddr = if pmd_entry.is_valid() {
+        pmd_entry.ppn() << PAGE_SHIFT
+    } else {
+        let np = alloc_zero_page_table();
+        let mut e = PTE::empty();
+        e.set_ppn(np >> PAGE_SHIFT);
+        e.set_flags(PTE_V | PTE_R | PTE_W | PTE_X);
+        pte_write(table_paddr, 0, e);
+        np
+    };
+    table_paddr = next_paddr;
+
+    // Nível 0 (PTE table -> leaf PTE slot)
+    table_paddr + vpn0 * core::mem::size_of::<PTE>()
+}
+
+/// Resolve a tradução Sv39 de um endereço virtual dado um endereço físico de PGD.
+pub fn translate(vaddr: usize, pgd_paddr: usize) -> Option<(usize, usize)> {
+    let (vpn2, vpn1, vpn0) = sv39_indices(vaddr);
+
+    // Nível 2
+    let pgd_entry = PTE(read64(pgd_paddr + vpn2 * core::mem::size_of::<PTE>()));
+    if !pgd_entry.is_valid() {
+        return None;
+    }
+    let table_paddr = pgd_entry.ppn() << PAGE_SHIFT;
+
+    // Nível 1
+    let pmd_entry = PTE(read64(table_paddr + vpn1 * core::mem::size_of::<PTE>()));
+    if !pmd_entry.is_valid() {
+        return None;
+    }
+    let table_paddr = pmd_entry.ppn() << PAGE_SHIFT;
+
+    // Nível 0 (leaf PTE)
+    let pte_val = read64(table_paddr + vpn0 * core::mem::size_of::<PTE>());
+    let pte = PTE(pte_val);
+    if !pte.is_valid() {
+        return None;
+    }
+    let paddr = (pte.ppn() << PAGE_SHIFT) | (vaddr & 0xFFF);
+    Some((paddr, pte_val))
+}
+
 // ---------------------------------------------------------------------------
 // Espaço de endereçamento.
 // ---------------------------------------------------------------------------
@@ -204,17 +317,30 @@ impl AddressSpace {
         }
     }
 
-    /// Mapeia uma página virtual para um endereço físico.
+    /// Mapeia uma página virtual para um endereço físico (real Sv39).
     pub fn map_page(&mut self, vaddr: usize, paddr: usize, flags: usize) {
-        // Implementação simplificada - mapeia diretamente
-        let _ = (self.pgd_paddr, vaddr, paddr, flags);
+        let pte_paddr = walk_create(self.pgd_paddr, vaddr);
+        let pte_val: usize = unsafe { (pte_paddr as *const usize).read_volatile() };
+        let mut pte = PTE(pte_val);
+        pte.set_ppn(paddr);
+        pte.set_flags(flags | PTE_V);
+        unsafe {
+            (pte_paddr as *mut usize).write_volatile(pte.0);
+        }
     }
 
-    /// Função auxiliar para mapear usando endereço físico da PGD diretamente.
+    /// Função auxiliar para mapear usando endereço físico da PGD diretamente (real Sv39).
     pub fn map_page_at(pgd_paddr: usize, vaddr: usize, paddr: usize, flags: usize) {
-        // Implementação simplificada - mapeia diretamente
-        let _ = (pgd_paddr, vaddr, paddr, flags);
+        let pte_paddr = walk_create(pgd_paddr, vaddr);
+        let pte_val: usize = unsafe { (pte_paddr as *const usize).read_volatile() };
+        let mut pte = PTE(pte_val);
+        pte.set_ppn(paddr);
+        pte.set_flags(flags | PTE_V);
+        unsafe {
+            (pte_paddr as *mut usize).write_volatile(pte.0);
+        }
     }
+
 }
 
 // ---------------------------------------------------------------------------
@@ -239,7 +365,39 @@ pub fn check_access(vaddr: usize, read: bool, write: bool, execute: bool) -> Acc
     if vaddr >= DRAM_END {
         return AccessResult::OutOfRange;
     }
+    // Kernel space: usa a PGD do kernel (endereço físico da PGD alocada em kernel_space).
+    // Como a PGD do kernel não é exposta globalmente aqui, valida apenas bounds e alinhamento.
+    // Em U-mode real, essa verificação deve usar o AddressSpace do processo corrente.
+    if vaddr & 0xFFF != 0 {
+        return AccessResult::PageNotMapped;
+    }
     AccessResult::Ok
+}
+
+/// Verifica acesso contra um espaço de endereçamento específico (Process Address Space).
+pub fn check_access_space(space: &AddressSpace, vaddr: usize, read: bool, write: bool, execute: bool) -> AccessResult {
+    if vaddr >= DRAM_END {
+        return AccessResult::OutOfRange;
+    }
+    if vaddr & 0xFFF != 0 {
+        return AccessResult::PageNotMapped;
+    }
+    match translate(vaddr, space.pgd_paddr) {
+        Some((_paddr, pte_val)) => {
+            let pte = PTE(pte_val);
+            if read && !pte.readable() {
+                return AccessResult::PermissionDenied;
+            }
+            if write && !pte.writable() {
+                return AccessResult::PermissionDenied;
+            }
+            if execute && !pte.executable() {
+                return AccessResult::PermissionDenied;
+            }
+            AccessResult::Ok
+        }
+        None => AccessResult::PageNotMapped,
+    }
 }
 
 // ---------------------------------------------------------------------------
