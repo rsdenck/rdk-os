@@ -9,6 +9,8 @@
 **Status CI:** GitHub Actions `RDK OS - Boot Test` verde no `main` (boot QEMU + marcador `RDK:BOOT:OK`)
 
 ---
+- ✅ Implementar fundos animados RDK Aurora com camadas de ondas sinusoidais na metade inferior da tela
+- ✅ Estrutura de fundação: camada base grafite + gradiente suave, pronta para animação futura de ondas
 
 ## Índice
 

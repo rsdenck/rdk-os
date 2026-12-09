@@ -156,6 +156,7 @@ The core must not assume that all providers implement identical APIs or features
 
 ### 6.1 Official Color Tokens
 
+![Desktop Aurora - MOUS](img/Desktop%20Aurora%20-MOUS.png)
 | Token | Hex |
 |---|---|
 | aurora-bg | #0B1220 |
