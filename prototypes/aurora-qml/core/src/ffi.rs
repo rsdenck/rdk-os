@@ -46,6 +46,22 @@ pub unsafe extern "C" fn aurora_core_apply_json(
 
 #[no_mangle]
 /// # Safety
+/// `handle` must be valid. `out_json` must be writable.
+pub unsafe extern "C" fn aurora_core_check_services(
+    handle: *mut AuroraCore,
+    out_json: *mut *mut c_char,
+) -> i32 {
+    if handle.is_null() || out_json.is_null() { return -1; }
+    let core = &mut *handle;
+    let s = crate::check_services_flow(core);
+    match CString::new(s) {
+        Ok(c) => { *out_json = c.into_raw(); 0 }
+        Err(_) => -3,
+    }
+}
+
+#[no_mangle]
+/// # Safety
 /// `s` must be a pointer returned by `aurora_core_apply_json`.
 pub unsafe extern "C" fn aurora_string_free(s: *mut c_char) {
     if !s.is_null() {

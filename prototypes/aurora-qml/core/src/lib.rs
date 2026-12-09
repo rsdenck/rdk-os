@@ -310,4 +310,30 @@ mod tests {
         c.set_panel_visible(false);
         assert!(!c.state().launcher_reflex_running);
     }
+
+    #[test]
+    fn service_status_real_file_overrides_demo() {
+        let mut c = AuroraCore::new();
+        let path = std::env::temp_dir().join("rdk_service_status_test.json");
+        std::fs::write(&path, r#"{"status":"ok","message":"init=ok real"}"#).unwrap();
+        std::env::set_var("RDK_SERVICE_STATUS_FILE", &path);
+        c.apply(UiCommand::CheckServices);
+        let result = check_services();
+        c.apply_service_result(result);
+        assert_eq!(c.state().service_status, ServiceStatus::Ok);
+        assert!(c.state().service_message.contains("service.status:"));
+        assert!(!c.state().service_message.contains("DEMO"));
+        std::env::remove_var("RDK_SERVICE_STATUS_FILE");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn service_status_fallback_demo_when_missing() {
+        let mut c = AuroraCore::new();
+        std::env::set_var("RDK_SERVICE_STATUS_FILE", "/tmp/rdk-nope-missing.json");
+        let result = check_services();
+        c.apply_service_result(result);
+        assert!(c.state().service_message.contains("DEMO"));
+        std::env::remove_var("RDK_SERVICE_STATUS_FILE");
+    }
 }

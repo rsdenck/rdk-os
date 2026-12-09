@@ -27,9 +27,13 @@ void AuroraBridgeQt::sendCommand(const QString& cmdJson) {
 }
 
 void AuroraBridgeQt::checkServices() {
-    // Fluxo tipado: CheckServices -> Rust -> (service.status real ou DEMO fallback)
-    sendCommand("\"CheckServices\"");
-    // O host pode chamar check_services_flow via comando dedicado; aqui simplificado.
+    // Fluxo completo: CheckServices -> Rust -> service.status real ou DEMO fallback.
+    char* out = nullptr;
+    int rc = aurora_core_check_services(m_core, &out);
+    if (rc == 0 && out) {
+        refreshState(QString::fromUtf8(out));
+        aurora_string_free(out);
+    }
 }
 
 void AuroraBridgeQt::refreshState(const QString& json) {
