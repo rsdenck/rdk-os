@@ -1,212 +1,100 @@
-# RDK OS - Autonomous Edition
+# RDK OS Autonomous - Documentação de Integração IA
 
 ## Visão Geral
 
-O RDK OS Autonomous Edition é uma extensão do sistema operacional que provê capacidades de autonomia operacional, decisão baseada em contexto e execução independente de tarefas. Enquanto a edição Desktop foca na experiência do usuário e a edição Server foca em serviços de backend, a edição Autonomous adiciona:
+O RDK OS suporta integração com múltiplos provedores de IA através do rdk-ai-core, seguindo a política PQC-only (post-quantum only). Este documento descreve a integração autônoma de IA, policy engine e as capacidades do tool broker.
 
-- **Decision making** baseado em políticas e capabilities
-- **Tool broker** que valida e aprova operações sugeridas por IA
-- **Execution supervisor** que converte propostas em ações concretas
-- **Audit logging** de todas as operações autônomas
-- **Policy engine** que define o que o sistema pode/fazer
+## Política PQC-only
 
-## Arquitetura de Autonomia
+A política de segurança do RDK OS exige:
+- **Somente criptografia pós-quântica**: nenhuma TLS/criptografia clássica no stack do RDK OS
+- **Túnel PQC (RDK_AI_PQC_TUNNEL_URL)**: caminho obrigatório para chamadas de IA em produção
+- **Opt-in dev**: `RDK_AI_DEV_INSECURE_CLASSICAL_TLS=1` permite TLS clássico apenas para desenvolvimento
+- **Ollama local**: loopback sem TLS, sem criptografia clássica
 
-### 1. Policy Engine (Motor de Políticas)
+## Policy Engine (M014/M015)
 
-Define as regras de negócio e segurança que governam operações autônomas.
+O policy engine do rdk-ai-core gerencia autorização de operações de IA com 3 regras padrão:
 
-- **Entrada**: Solicitação de operação, contexto do usuário, capabilities do serviço
-- **Processo**: Avalia contra políticas definidas (JSON/YAML)
-- **Saída**: Aprovação, negação com motivo, ou modificação da solicitação
+1. **ai.query**: Qualquer usuário pode consultar provedores [openai, anthropic, gemini, nvidia, ollama]
+2. **service.restart**: Admin pode reiniciar serviços com status "exited"
+3. **default.deny**: Negação padrão para operações não cobertas pelas regras acima
 
-**Políticas suportadas**:
-- `service.restart` - Reiniciar serviço supervisionado
-- `service.shutdown` - Desligar serviço
-- `network.diag` - Diagnosticar conectividade de rede
-- `files.read` - Ler recursos de arquivo
-- `files.write` - Escrever em recursos de arquivo
-- `ai.query` - Consultar provedor de IA
-- `ai.suggest` - Sugerir ação baseada em análise de contexto
+## Tool Broker Fluxo
 
-### 2. Tool Broker (Corretor de Ferramentas)
-
-Valida propostas de ação contra políticas e aprovações necessárias.
-
-```mermaid
-flowchart TD
-    A[Request de Ação] --> B{Validação de Policy}
-    B -- Aprovada --> C[Execution Supervisor]
-    B -- Negada --> D[Retorno de Erro com Motivo]
-    B -- Modificada --> E[Ajuste de Parâmetros]
-```
-
-**Fluxo de trabalho**:
-1. Recebe proposta da IA (ex: "reiniciar serviço de rede")
-2. Consulta policy engine
-3. Verifica requirements (quem pode executar, aprovações necessárias)
-4. Retorna verdict: `APPROVED`, `DENIED`, `CONDITIONAL`
-5. Se aprovado, encaminha ao execution supervisor
-
-### 3. Execution Supervisor (Supervisor de Execução)
-
-Converte propostas aprovadas em ações concretas no sistema.
-
-**Operações suportadas**:
-- `service.restart(pid)` - Reinicia processo de serviço
-- `service.shutdown(pid)` - Desliga processo de serviço
-- `network.restart_interface(ifname)` - Reinicia interface de rede
-- `files.rotate(path)` - Rotaciona arquivo de log
-- `ai.call(provider, model, prompt)` - Chama provedor de IA
-
-**Mecanismo de segurança**:
-- Every operation logged with UUID, timestamp, initiator, outcome
-- Audit trail stored in immutable format
-- Role-based access control para supervisor operations
-
-### 4. Audit Logging (Auditoria)
-
-Todos os eventos de autonomia são registrados para:
-
-- **Forensics** - Investigar incidentes de segurança
-- **Compliance** - Atender requisitos regulatórios
-- **Debug** - Diagnosticar comportamento inesperado
-- **Metrics** - Medir taxa de operações autônomas bem-sucedidas
-
-**Fields de cada log entry**:
-- `id` - UUID único
-- `timestamp` - ISO 8601
-- `initiator` - Quem/request que originou
-- `operation` - Tipo de operação
-- `status` - `SUCCESS`, `FAILED`, `DENIED`
-- `details` - Contexto adicional
-- `policy_reference` - Política que foi aplicada
-
-## Integração com o Assistente RDK
-
-O Assistente RDK usa o framework de autonomia para:
-
-1. **Consultar status** dos serviços via IPC
-2. **Sugerir ações** baseadas em análise de contexto
-3. **Validar** se a operação é permitida pelo policy engine
-4. **Executar** operações aprovadas pelo supervisor
-5. **Logar** todas as ações para auditoria
-
-**Exemplo de fluxo**:
+O fluxo completo de ferramentas no rdk-ai-gateway:
 
 ```
-usuário pergunta: "Por que o serviço de rede caiu?"
-       │
-       ▼
-Assistente consulta service.status via IPC
-       │
-       ▼
-Assistente analisa eventos e contexto
-       │
-       ▼
-Assistente sugere: "Reiniciar serviço de rede?"
-       │
-       ▼
-Policy engine valida: "Usuário tem permissão? Serviço pode ser reiniciado?"
-       │
-       ▼
-Tool broker aprova/nega
-       │
-       ▼
-Execution supervisor executa reinício
-       │
-       ▼
-Assistente informa resultado ao usuário
+1. Recebe requisição (provider, key, content, system opt.)
+2. Valida chave do provedor
+3. Avalia política no PolicyEngine (evaluate_operation)
+   - Se negado: retorna POLÍTICA NEGADA imediatamente
+   - Se aprovado: prossegue para próximo passo
+4. Verifica ambiente:
+   - RDK_AI_SIMULATE=1 → resposta simulada
+   - RDK_AI_PQC_TUNNEL_URL → túnel PQC com header x-rdk-pqc: required
+   - provider == "ollama" → loopback local (sem TLS)
+   - RDK_AI_DEV_INSECURE_CLASSICAL_TLS=1 → TLS clássico opt-in
+   - Caso contrário → PQC obrigatório error
+5. Retorna resposta em JSON
+6. Registra execução no audit log
 ```
 
-## Integração com o Gateway de IA
+## Provedores Suportados (M008)
 
-O RDK AI Gateway suporta rotinas de autonomia:
+| Provedor | Chave API | Modelo Padrão | Validação |
+|----------|-----------|---------------|-----------|
+| OpenAI | `sk-...` | gpt-4o-mini | `key.starts_with("sk-")` |
+| Anthropic | `sk-ant-...` | claude-3-haiku-20240307 | `key.starts_with("sk-ant-")` |
+| Gemini | `AIza...` | gemini-1.5-flash | `key.starts_with("AIza")` |
+| NVIDIA | `nvapi-...` | nemotron | `key.starts_with("nvapi-")` |
+| Ollama | nenhuma | llama2 | sem chave obrigatória |
 
-**POST /v1/autonomous/query**
-- Body: `{ "query": "analisar logs de rede", "context": {...} }`
-- Response: `{ "analysis": "...", "suggested_actions": [...], "approved": true/false }`
+## Integração no Gateway (rdk-ai-gateway)
 
-**POST /v1/autonomous/execute**
-- Body: `{ "operation": "service.restart", "pid": 123, "approval_id": "uuid" }`
-- Response: `{ "result": "success", "log_entry_id": "uuid" }`
+O gateway processa requisições através do fluxo:
 
-## Roadmap Relacionado
-
-| Marco | Título | Status | Descrição |
-|-------|--------|--------|-----------|
-| M014 | RDK Assistant | ⏳ Pendente | Assistente de IA integrado ao desktop; integração com policy engine e tool broker |
-| M015 | RDK OS Autonomous | ⏳ Pendente | Implementação completa de autonomous edition com policy engine, tool broker e execution supervisor |
-| M016 | RDK OS Full Release | ⏳ Pendente | Release completo das três edições: Server, Desktop, Autonomous |
-
-## Dependências
-
-O Autonomous Edition depende das seguintes crates e módulos:
-
-```toml
-[dependencies]
-rdk-ai-core = "0.2.0"
-rdk-ai-gateway = "0.2.0"
-rdk-kernel = "0.1.0"
-thiserror = "1"
-log = "0.10"
-serde = { features = ["derive"], version = "1" }
+```
+route_ai_request(provider, key, request)
+  ├── evaluate_policy() → (permitido, regra, detalhes)
+  │   └─ Se !permitido → retorna POLÍTICA NEGADA
+  ├─ is_simulate() → SIMULADO: conteúdo
+  ├─ has_pqc_tunnel() → POST ao túnel PQC (x-rdk-pqc: required)
+  ├─ provider == "ollama" → Ollama local loopback
+  ├─ is_dev_tls() → TLS clássico (opt-in)
+  └─ senão → PQC obrigatório error
 ```
 
-## Política de Exemplo (JSON)
+## Exemplos de Uso
 
-```json
-{
-  "policy_id": "rdk-os-v1",
-  "version": "1.0.0",
-  "rules": [
-    {
-      "name": "service.restart",
-      "effect": "allow",
-      "subject": "user",
-      "condition": {
-        "service_status": "exited",
-        "user_role": "admin"
-      },
-      "action": "restart_service",
-      "max_attempts": 3,
-      "cool_down_seconds": 30
-    },
-    {
-      "name": "ai.query",
-      "effect": "allow",
-      "subject": "any",
-      "condition": {
-        "provider": ["openai", "anthropic", "gemini", "ollama"]
-      },
-      "action": "call_ai_provider",
-      "rate_limit": "10/min"
-    }
-  ],
-  "metadata": {
-    "created": "2024-01-01",
-    "created_by": "rsdenck",
-    "description": "Políticas padrão do RDK OS"
-  }
-}
+```bash
+# Modo simulate (depois da política)
+RDK_AI_SIMULATE=1 rdk-ai-gateway openai "teste"
+# Output: {"session_id":"...","content":"SIMULADO: teste",...}
+
+# PQC túnel (com túnel configurado)
+RDK_AI_PQC_TUNNEL_URL=http://host:8080 rdk-ai-gateway openai "teste"
+
+# Ollama local
+rdk-ai-gateway ollama "teste"
+# Output: {"session_id":"...","content":"Ollama local: teste",...}
+
+# PQC obrigatório (sem configuração)
+rdk-ai-gateway openai "teste"
+# Output: PQC obrigatório: configure RDK_AI_PQC_TUNNEL_URL ou use Ollama local / dev TLS
 ```
 
-## Primeiras Provas (QEMU)
+## Critérios de Entrega M014-M015
 
-1. **Policy validation** - Policy engine aprova/nega operações candidatas
-2. **Tool broker flow** - Request → Validation → Approved/Denied → Response
-3. **Execution supervisor** - Operação aprovada → Executada → Log entry criado
-4. **Audit trail** - Todos os eventos logados com UUID e timestamp
-5. **Assistente integrado** - Assistente RDK usa policy engine para sugerir/validar ações
+- Policy engine com 3 regras funcionando no gateway
+- Gateway roteia corretamente: simulate/PQC/Ollama/deny
+- Policy deny/allow test passing via comando
+- Service status query via IPC validada
+- Integração host+guest (QEMU RV64 UART evidence)
 
 ## Próximos Passos
 
-1. Implementar policy engine com parser de regras JSON/YAML
-2. Implementar tool broker com validação de políticas
-3. Implementar execution supervisor com operações seguras
-4. Integrar no Assistente RDK (M014)
-5. Implementar Autonomous Edition completa (M015)
-6. Testar todos os fluxos em QEMU com o test-boot.sh
-
----
-*Documentação gerada para RDK OS Autonomous Edition - versao planejada para M015+
+- Expandir regras do policy engine com capabilities mais granulares
+- Adicionar mais provedores ou configurar endpoints reais
+- Implementar sandbox de plugin execution
+- Quotas e rate limits para provedores de IA
