@@ -24,6 +24,13 @@ pub enum AiError {
 
 pub mod policy;
 
+// Convenience re-exports for policy API
+pub use policy::{
+    handle_operation, suggest_action, ExecutionEntry, ExecutionSupervisor, Operation, PolicyAction,
+    PolicyCondition, PolicyEffect, PolicyEngine, PolicyEvaluation, PolicyRule, PolicySubject,
+    ToolBroker,
+};
+
 /// Sistema snapshot donowise (exportado para gateway)
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SystemSnapshot {
