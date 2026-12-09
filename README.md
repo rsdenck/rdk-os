@@ -154,9 +154,13 @@ The core must not assume that all providers implement identical APIs or features
 
 ## 6. RDK Aurora Visual Identity
 
-### 6.1 Official Color Tokens
+### RDK Aurora Desktop Preview
 
-![Desktop Aurora - MOUS](img/Desktop%20Aurora%20-MOUS.png)
+![RDK Aurora Desktop with the MOUS assistant](img/Desktop%20Aurora%20-MOUS.png)
+
+*Design concept for the RDK Aurora desktop.*
+
+### 6.1 Official Color Tokens
 | Token | Hex |
 |---|---|
 | aurora-bg | #0B1220 |
