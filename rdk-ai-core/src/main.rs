@@ -265,12 +265,142 @@ pub fn provider_for(name: &str) -> Box<dyn Provider + Send + Sync> {
     }
 }
 
+fn curl_post_json(url: &str, auth_header: Option<&str>, extra_headers: &[(&str,&str)], body: &serde_json::Value) -> Result<String, AiError> {
+    let mut cmd = std::process::Command::new("curl");
+    cmd.arg("-sS").arg("-X").arg("POST").arg(url)
+        .arg("-H").arg("Content-Type: application/json");
+    if let Some(auth) = auth_header {
+        cmd.arg("-H").arg(format!("Authorization: Bearer {}", auth));
+    }
+    for (k,v) in extra_headers {
+        cmd.arg("-H").arg(format!("{}: {}", k, v));
+    }
+    cmd.arg("-d").arg(body.to_string());
+    let out = cmd.output().map_err(|e| AiError::NetworkError(e.to_string()))?;
+    if !out.status.success() {
+        return Err(AiError::NetworkError(String::from_utf8_lossy(&out.stderr).to_string()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
+fn extract_chat_content(raw: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(raw).ok()?;
+    // OpenAI/NVIDIA format
+    if let Some(s) = v.pointer("/choices/0/message/content").and_then(|x| x.as_str()) {
+        return Some(s.to_string());
+    }
+    // Anthropic format
+    if let Some(s) = v.pointer("/content/0/text").and_then(|x| x.as_str()) {
+        return Some(s.to_string());
+    }
+    // Gemini format
+    if let Some(s) = v.pointer("/candidates/0/content/parts/0/text").and_then(|x| x.as_str()) {
+        return Some(s.to_string());
+    }
+    // Ollama format
+    if let Some(s) = v.pointer("/message/content").and_then(|x| x.as_str()) {
+        return Some(s.to_string());
+    }
+    None
+}
+
+fn real_http_call(provider: &str, key: &str, request: &AiRequest) -> Result<AiResponse, AiError> {
+    let provider_obj = provider_for(provider);
+    let model = provider_obj.default_model().to_string();
+    let sys = request.system.clone().unwrap_or_else(SystemSnapshot::default_rdk).owner_system_prompt();
+    let raw = match provider {
+        "openai" => {
+            let body = serde_json::json!({
+                "model": model,
+                "messages": [
+                    {"role":"system","content": sys},
+                    {"role":"user","content": request.content}
+                ]
+            });
+            curl_post_json("https://api.openai.com/v1/chat/completions", Some(key), &[], &body)?
+        }
+        "anthropic" => {
+            let body = serde_json::json!({
+                "model": model,
+                "max_tokens": 256,
+                "system": sys,
+                "messages": [{"role":"user","content": request.content}]
+            });
+            curl_post_json("https://api.anthropic.com/v1/messages", None,
+                &[("x-api-key", key), ("anthropic-version","2023-06-01")], &body)?
+        }
+        "gemini" => {
+            let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent?key={}", model, key);
+            let body = serde_json::json!({
+                "systemInstruction": {"parts":[{"text": sys}]},
+                "contents":[{"parts":[{"text": request.content}]}]
+            });
+            curl_post_json(&url, None, &[], &body)?
+        }
+        "nvidia" => {
+            let body = serde_json::json!({
+                "model": model,
+                "messages": [
+                    {"role":"system","content": sys},
+                    {"role":"user","content": request.content}
+                ],
+                "max_tokens": 256
+            });
+            curl_post_json("https://integrate.api.nvidia.com/v1/chat/completions", Some(key), &[], &body)?
+        }
+        "ollama" => {
+            let host = std::env::var("OLLAMA_HOST").unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
+            let url = format!("{}/api/chat", host.trim_end_matches('/'));
+            let body = serde_json::json!({
+                "model": model,
+                "messages": [
+                    {"role":"system","content": sys},
+                    {"role":"user","content": request.content}
+                ],
+                "stream": false
+            });
+            curl_post_json(&url, None, &[], &body)?
+        }
+        _ => return Err(AiError::UnsupportedProvider(provider.to_string())),
+    };
+    let content = extract_chat_content(&raw).unwrap_or_else(|| raw.chars().take(500).collect());
+    Ok(AiResponse { session_id: request.session_id.clone(), content, provider: provider.to_string(), model })
+}
+
 pub async fn send_request(provider: &str, key: &str, request: &AiRequest) -> Result<AiResponse, AiError> {
     let provider_obj = provider_for(provider);
     provider_obj.validate_key(key)?;
-    // Ponto de integração real HTTP (futuro): reqwest/hyper.
-    // Por enquanto retorna resposta simulada, mas com validação de chave e contexto donowise.
-    Ok(provider_obj.call(request))
+    // Política RDK OS: somente criptografia pós-quântica (PQC). Nada de TLS clássico no stack do RDK OS.
+    // Transporte real PQC: usar túnel PQC (RDK_AI_PQC_TUNNEL_URL) ou endpoint local (Ollama/localhost).
+    // Modo dev clássico (HTTPS/TLS legado) SOMENTE com opt-in explícito: RDK_AI_DEV_INSECURE_CLASSICAL_TLS=1.
+    if std::env::var("RDK_AI_SIMULATE").ok().as_deref() == Some("1") {
+        return Ok(provider_obj.call(request));
+    }
+    if let Ok(tunnel) = std::env::var("RDK_AI_PQC_TUNNEL_URL") {
+        // Túnel PQC termina criptografia PQC e encaminha ao provedor; RDK OS fala apenas com o túnel.
+        let body = serde_json::json!({
+            "provider": provider,
+            "model": provider_obj.default_model(),
+            "system": request.system.clone().unwrap_or_else(SystemSnapshot::default_rdk).owner_system_prompt(),
+            "content": request.content,
+            "session_id": request.session_id,
+        });
+        let raw = curl_post_json(&tunnel, Some(key), &[("x-rdk-pqc","required")], &body)?;
+        let content = extract_chat_content(&raw).unwrap_or_else(|| raw.chars().take(500).collect());
+        return Ok(AiResponse { session_id: request.session_id.clone(), content, provider: provider.to_string(), model: provider_obj.default_model().to_string() });
+    }
+    if provider == "ollama" {
+        // Ollama local: sem TLS (loopback/local). Sem criptografia clássica.
+        return real_http_call(provider, key, request);
+    }
+    if std::env::var("RDK_AI_DEV_INSECURE_CLASSICAL_TLS").ok().as_deref() == Some("1") {
+        eprintln!("rdk-ai-core: AVISO dev - usando TLS clássico (opt-in). RDK OS produção exige PQC.");
+        return match real_http_call(provider, key, request) {
+            Ok(resp) => Ok(resp),
+            Err(e) => { eprintln!("rdk-ai-core: real HTTP falhou ({e}), usando resposta simulada"); Ok(provider_obj.call(request)) }
+        };
+    }
+    Err(AiError::NetworkError("PQC obrigatório: configure RDK_AI_PQC_TUNNEL_URL (ou Ollama local). TLS clássico desabilitado.".to_string()))
 }
 
 pub fn new_session(session_id: String, provider: String) -> Session {

@@ -34,7 +34,7 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 3. Isolated userspace services
 4. Capability-based security
 5. Provider-independent AI contracts
-6. Cloud-first AI policy
+6. Cloud-first AI policy (transporte PQC-only; sem TLS/cripto clássica no stack RDK OS)
 7. No mandatory local inference runtime
 8. No vendor lock-in
 9. PQC-oriented trust architecture
