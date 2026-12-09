@@ -14,11 +14,10 @@
 - suggest_action(), consult_service_status()
 - 4 provedores: OpenAI, Anthropic, Gemini, Ollama
 
-### rdk-ai-gateway v0.2.0 ✅
-- POST /v1/chat - rota para requests de IA
-- GET / - health check
-- Rate limiting (100 requests/min por provedor)
-- Session management via X-Session-Id header
+### rdk-ai-gateway v0.2.0 (estado atual) ⚠️
+- CLI: `rdk-ai-gateway <provedor> <conteúdo> [chave]` (sem servidor HTTP embutido)
+- Avaliação de política via `rdk-ai-core` antes do roteamento (negativa retorna mensagem de política negada)
+- Comportamento por variáveis de ambiente: `RDK_AI_SIMULATE=1`, `RDK_AI_PQC_TUNNEL_URL`, `RDK_AI_DEV_INSECURE_CLASSICAL_TLS=1` (Ollama local suportado sem chave)
 
 ### rdk-ai-ollama v0.1.0 ✅
 - Provedor local Ollama em http://localhost:11434
