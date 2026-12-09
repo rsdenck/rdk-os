@@ -24,3 +24,6 @@ secrets.toml
 
 qemu.stdout.log
 qemu.stderr.log
+
+# Prototype build artifacts
+prototypes/aurora-qml/core/target/
