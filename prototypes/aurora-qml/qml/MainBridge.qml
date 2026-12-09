@@ -7,8 +7,8 @@ ApplicationWindow {
     width: 1280
     height: 720
     visible: true
-    color: "#0B0B0D"
-    title: "RDK Aurora — Desktop"
+    color: "#0F141B"
+    title: "RDK OS Aurora — Desktop"
 
     // auroraBridge é exposto pelo C++ (context property). Fallback para demo local.
     property var bridge: (typeof auroraBridge !== "undefined") ? auroraBridge : null
@@ -21,7 +21,49 @@ ApplicationWindow {
     property bool reducedMotion: false
 
     // ========================================================================
-    // BARRA SUPERIOR FINA (topo)
+    // FUNDO ESCURO COM ONDAS FLUIDAS (branco-cinza + laranja DENCK)
+    // ========================================================================
+    Rectangle {
+        id: fundo
+        anchors.fill: parent
+        color: "#0F141B"
+
+        // Ondas brancas/cinzas (metade inferior)
+        Rectangle {
+            id: ondaBranca1
+            x: 0
+            y: parent.height - 300
+            width: parent.width
+            height: 300
+            color: "#1A1F28"
+            clip: true
+        }
+
+        Rectangle {
+            id: ondaBranca2
+            x: -150
+            y: parent.height - 240
+            width: parent.width + 300
+            height: 240
+            color: "#2A333F"
+            clip: true
+        }
+
+        // Onda laranja DENCK (metade inferior, central)
+        Rectangle {
+            id: ondaLaranja
+            x: 100
+            y: parent.height - 180
+            width: parent.width - 200
+            height: 180
+            color: "#FF6A00"
+            opacity: 0.10
+            clip: true
+        }
+    }
+
+    // ========================================================================
+    // BARRA SUPERIOR (números 1-4 esquerda + ícones sistema direita + hora)
     // ========================================================================
     Rectangle {
         id: barraSuperior
@@ -29,68 +71,49 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         height: 40
-        color: "#1A1A2E"
-        border.color: "#77FFFFFF"
+        color: "#1A1F28"
+        border.color: "#334455"
         border.width: 1
 
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 16
-            text: "RDK OS · Aurora Desktop"
-            color: "#F3F7FC"
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
-        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 20
 
-        Text {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.rightMargin: 16
-            text: "Host · 1280×720 · Qt6"
-            color: "#AAB4C0"
-            font.pixelSize: 12
-        }
-    }
+            // Números 1, 2, 3, 4 (à esquerda)
+            Repeater {
+                model: 4
+                delegate: Rectangle {
+                    width: 18; height: 18; radius: 9
+                    color: modelData === 0 ? "#FF6A00" : "#334455"
+                    border.color: "#FFFFFF"
+                    border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData + 1
+                        color: "#FFFFFF"
+                        font.pixelSize: 11
+                        font.weight: Font.Bold
+                    }
+                }
+            }
 
-    // ========================================================================
-    // FUNDO DA ÁREA DE TRABALHO (grafite, faixa ampla acima do dock)
-    // ========================================================================
-    Rectangle {
-        id: fundoAreaTrabalho
-        anchors.top: barraSuperior.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: dockSuperior.top
-        color: "#0B0B0D"
+            Item { Layout.fillWidth: true }
 
-        // Fundo de ondas (metade inferior, acima do dock)
-        Rectangle {
-            id: ondaFundo1
-            x: 60
-            y: parent.height - 140
-            width: parent.width - 120
-            height: 40
-            color: "#14181E"
-            radius: 20
-        }
-        Rectangle {
-            id: ondaFundo2
-            x: 90
-            y: parent.height - 120
-            width: parent.width - 180
-            height: 30
-            color: "#111520"
-            radius: 15
-        }
-        Rectangle {
-            id: ondaFundo3
-            x: 110
-            y: parent.height - 100
-            width: parent.width - 220
-            height: 20
-            color: "#0E1118"
-            radius: 10
+            // Ícones sistema + hora (à direita)
+            Row {
+                spacing: 14
+                Text { text: "📶"; color: "#AAB4C0"; font.pixelSize: 13 }
+                Text { text: "📱"; color: "#AAB4C0"; font.pixelSize: 13 }
+                Text { text: "🔊"; color: "#AAB4C0"; font.pixelSize: 13 }
+                Text { text: "🔋"; color: "#AAB4C0"; font.pixelSize: 13 }
+                Text {
+                    text: "14:27"
+                    color: "#F3F7FC"
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                }
+            }
         }
     }
 
@@ -102,113 +125,211 @@ ApplicationWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         height: 1
-        color: "#44FFFFFF"
+        color: "#334455"
     }
 
     // ========================================================================
     // ÁREA PRINCIPAL: Visão geral (esquerda ~49%) + MOUS (direita ~22%)
-    // Topo das janelas próximo de 21% da altura (~151px em 720)
     // ========================================================================
     RowLayout {
         id: areaPrincipal
         anchors.top: barraSuperior.bottom
-        anchors.topMargin: 20
+        anchors.topMargin: 30
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: dockSuperior.top
-        anchors.bottomMargin: 20
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        spacing: 24
+        anchors.bottom: dock.top
+        anchors.bottomMargin: 30
+        anchors.leftMargin: 40
+        anchors.rightMargin: 40
+        spacing: 40
 
         // ---- VISÃO GERAL (esquerda, ~49% da largura) ----
         Rectangle {
             id: visaoGeral
-            Layout.preferredWidth: 627   // ~49% de 1280
-            Layout.preferredHeight: 430
+            Layout.preferredWidth: 560
+            Layout.preferredHeight: 400
             Layout.alignment: Qt.AlignTop
-            color: "#1A1A2E"
-            border.color: "#44F3F7FC"
+            color: "#1A1F28"
+            border.color: "#445566"
             border.width: 1
-            radius: 16
+            radius: 12
             clip: true
 
-            RowLayout {
+            ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 20
-                spacing: 16
+                anchors.margins: 28
+                spacing: 20
 
-                // Símbolo circular oficial do launcher (à esquerda dentro da Visão Geral)
+                // Título
+                Text {
+                    text: "Visão geral"
+                    color: "#F3F7FC"
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                }
+
+                // Linha separadora
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: "#334455"
+                }
+
+                // Item: Sistema
                 Item {
-                    Layout.preferredWidth: 100
-                    Layout.preferredHeight: 100
-                    LauncherIcon {
-                        id: visaoLauncher
-                        active: root.activeDockItem === "launcher"
-                        reducedMotion: root.reducedMotion
-                        onActivated: {
-                            if (root.bridge) root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "launcher"}))
-                            root.activeDockItem = "launcher"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 50
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 16
+
+                        Rectangle {
+                            width: 30; height: 30; radius: 8
+                            color: "#0F141B"
+                            border.color: "#334455"
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                text: "💻"
+                                color: "#F3F7FC"
+                                font.pixelSize: 16
+                            }
+                        }
+
+                        Text {
+                            text: "Sistema"
+                            color: "#F3F7FC"
+                            font.pixelSize: 15
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            text: "RDK OS Aurora 1.0"
+                            color: "#AAB4C0"
+                            font.pixelSize: 13
+                        }
+
+                        Text {
+                            text: "›"
+                            color: "#FF6A00"
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
                         }
                     }
                 }
 
-                ColumnLayout {
+                Rectangle {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 12
-
-                    Text {
-                        text: "Visão geral"
-                        color: "#F3F7FC"
-                        font.pixelSize: 20
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        text: "Serviços e estado da sessão RDK OS."
-                        color: "#AAB4C0"
-                        font.pixelSize: 13
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 1
-                        color: "#33F3F7FC"
-                    }
-
-                    Text {
-                        text: "Estado MOUS: " + root.mousState
-                        color: "#F3F7FC"
-                        font.pixelSize: 14
-                    }
-                    Text {
-                        text: "Serviços: " + root.serviceStatus
-                        color: root.serviceStatus === "Ok" ? "#8EE6A0" : (root.serviceStatus === "Checking" ? "#FFCC66" : "#F3F7FC")
-                        font.pixelSize: 14
-                    }
-                    Text {
-                        text: root.serviceMessage
-                        color: "#C9D3DD"
-                        font.pixelSize: 13
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-
-                    Item { Layout.fillHeight: true }
+                    Layout.preferredHeight: 1
+                    color: "#223344"
                 }
+
+                // Item: Memória
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 50
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 16
+
+                        Rectangle {
+                            width: 30; height: 30; radius: 8
+                            color: "#0F141B"
+                            border.color: "#334455"
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                text: "🧠"
+                                color: "#F3F7FC"
+                                font.pixelSize: 16
+                            }
+                        }
+
+                        Text {
+                            text: "Memória"
+                            color: "#F3F7FC"
+                            font.pixelSize: 15
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            text: "4,0 GB (1,6 GB em uso)"
+                            color: "#AAB4C0"
+                            font.pixelSize: 13
+                        }
+
+                        Text {
+                            text: "›"
+                            color: "#FF6A00"
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: "#223344"
+                }
+
+                // Item: Serviços
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 50
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 16
+
+                        Rectangle {
+                            width: 30; height: 30; radius: 8
+                            color: "#0F141B"
+                            border.color: "#334455"
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⚙️"
+                                color: "#F3F7FC"
+                                font.pixelSize: 16
+                            }
+                        }
+
+                        Text {
+                            text: "Serviços"
+                            color: "#F3F7FC"
+                            font.pixelSize: 15
+                            font.weight: Font.Medium
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            text: "5 em execução"
+                            color: "#AAB4C0"
+                            font.pixelSize: 13
+                        }
+
+                        Text {
+                            text: "›"
+                            color: "#FF6A00"
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                        }
+                    }
+                }
+
+                Item { Layout.fillHeight: true }
             }
         }
 
         // ---- MOUS (direita, ~22% da largura) ----
         Rectangle {
             id: painelMOUS
-            Layout.preferredWidth: 282   // ~22% de 1280
-            Layout.preferredHeight: 300
+            Layout.preferredWidth: 260
+            Layout.preferredHeight: 380
             Layout.alignment: Qt.AlignTop
-            color: "#1A1A2E"
+            color: "#1A1F28"
             border.color: "#44A99BFF"
             border.width: 1
             radius: 16
@@ -216,24 +337,10 @@ ApplicationWindow {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 18
-                spacing: 14
+                anchors.margins: 24
+                spacing: 16
 
-                // Símbolo circular MOUS no topo do painel
-                Item {
-                    Layout.preferredWidth: 96
-                    Layout.preferredHeight: 96
-                    LauncherIcon {
-                        id: mousLauncher
-                        active: root.activeDockItem === "mous"
-                        reducedMotion: root.reducedMotion
-                        onActivated: {
-                            if (root.bridge) root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "mous"}))
-                            root.activeDockItem = "mous"
-                        }
-                    }
-                }
-
+                // Título MOUS
                 Text {
                     text: "MOUS"
                     color: "#A99BFF"
@@ -241,38 +348,52 @@ ApplicationWindow {
                     font.weight: Font.DemiBold
                 }
 
-                Text {
-                    text: "Painel de controle autônomo"
-                    color: "#AAB4C0"
-                    font.pixelSize: 12
-                    wrapMode: Text.WordWrap
+                // Espaço para orb brilhante (violeta com ondas dentro do círculo)
+                Item {
+                    Layout.preferredWidth: 140
+                    Layout.preferredHeight: 140
+                    Rectangle {
+                        id: orbMOUS
+                        anchors.centerIn: parent
+                        width: 100; height: 100; radius: 50
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "#66A99BFF" }
+                            GradientStop { position: 0.5; color: "#334488AA" }
+                            GradientStop { position: 1.0; color: "#0A0F22" }
+                        }
+                        border.color: "#A99BFF"
+                        border.width: 1
+
+                        // Ondas dentro da esfera (contidas pelo clip do círculo)
+                        Rectangle {
+                            id: orbWave
+                            width: 100; height: 45
+                            anchors.centerIn: parent
+                            color: "#FF6A00"
+                            opacity: 0.25
+                            radius: 22
+                            clip: true
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.mousState
+                            color: "#F3F7FC"
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                        }
+                    }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: "#33A99BFF"
-                }
-
-                Text {
-                    text: "Estado: " + root.mousState
-                    color: "#F3F7FC"
-                    font.pixelSize: 13
-                }
-                Text {
-                    text: "Controle de voz: Indisponível (serviço pendente)"
-                    color: "#C9D3DD"
-                    font.pixelSize: 12
-                }
-
-                Item { Layout.fillHeight: true }
-
+                // Botão Verificar serviços (tema Aurora, laranja DENCK)
                 Button {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 40
                     text: "Verificar serviços"
+                    font.pixelSize: 13
                     background: Rectangle {
                         color: "#FF6A00"
-                        radius: 8
+                        radius: 10
                         border.color: "#FF6A00"
                         border.width: 1
                     }
@@ -286,36 +407,79 @@ ApplicationWindow {
                         }
                     }
                 }
+
+                // Campo de mensagem com microfone (esquerda) e avião (direita)
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    spacing: 8
+
+                    Rectangle {
+                        id: msgField
+                        Layout.fillWidth: true
+                        color: "#0F141B"
+                        border.color: "#334455"
+                        border.width: 1
+                        radius: 10
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 8
+
+                            Text {
+                                text: "🎤"
+                                color: "#AAB4C0"
+                                font.pixelSize: 14
+                            }
+
+                            Text {
+                                text: "Digite uma mensagem..."
+                                color: "#6B7A8C"
+                                font.pixelSize: 13
+                                Layout.fillWidth: true
+                            }
+
+                            Text {
+                                text: "✈️"
+                                color: "#AAB4C0"
+                                font.pixelSize: 14
+                            }
+                        }
+                    }
+                }
+
+                Item { Layout.fillHeight: true }
             }
         }
     }
 
     // ========================================================================
-    // DOCK INFERIOR CENTRALIZADO (ícones próprios, vidro fumê)
+    // DOCK INFERIOR CENTRALIZADO (5 ícones em vidro fumê)
     // ========================================================================
     Rectangle {
-        id: dockSuperior
+        id: dock
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 24
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 340
-        height: 88
-        color: "#66101218"          // vidro fumê
-        border.color: "#33F3F7FC"
+        width: 420
+        height: 72
+        color: "#1A1F28"
+        border.color: "#334455"
         border.width: 1
-        radius: 24
+        radius: 36
 
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 14
-            spacing: 16
+            anchors.margins: 10
+            spacing: 14
 
             LauncherIcon {
                 id: dockLauncher
-                Layout.preferredWidth: 60
-                Layout.preferredHeight: 60
+                Layout.preferredWidth: 56
+                Layout.preferredHeight: 56
                 active: root.activeDockItem === "launcher"
                 reducedMotion: root.reducedMotion
+                symbolKind: "launcher"
                 onActivated: {
                     root.activeDockItem = "launcher"
                     if (root.bridge) root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "launcher"}))
@@ -324,10 +488,11 @@ ApplicationWindow {
 
             LauncherIcon {
                 id: dockFiles
-                Layout.preferredWidth: 60
-                Layout.preferredHeight: 60
+                Layout.preferredWidth: 56
+                Layout.preferredHeight: 56
                 active: root.activeDockItem === "files"
                 reducedMotion: root.reducedMotion
+                symbolKind: "files"
                 onActivated: {
                     root.activeDockItem = "files"
                     if (root.bridge) root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "files"}))
@@ -335,11 +500,25 @@ ApplicationWindow {
             }
 
             LauncherIcon {
+                id: dockTerminal
+                Layout.preferredWidth: 56
+                Layout.preferredHeight: 56
+                active: root.activeDockItem === "terminal"
+                reducedMotion: root.reducedMotion
+                symbolKind: "terminal"
+                onActivated: {
+                    root.activeDockItem = "terminal"
+                    if (root.bridge) root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "terminal"}))
+                }
+            }
+
+            LauncherIcon {
                 id: dockSettings
-                Layout.preferredWidth: 60
-                Layout.preferredHeight: 60
+                Layout.preferredWidth: 56
+                Layout.preferredHeight: 56
                 active: root.activeDockItem === "settings"
                 reducedMotion: root.reducedMotion
+                symbolKind: "settings"
                 onActivated: {
                     root.activeDockItem = "settings"
                     if (root.bridge) root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "settings"}))
@@ -348,32 +527,30 @@ ApplicationWindow {
 
             LauncherIcon {
                 id: dockMous
-                Layout.preferredWidth: 60
-                Layout.preferredHeight: 60
+                Layout.preferredWidth: 56
+                Layout.preferredHeight: 56
                 active: root.activeDockItem === "mous"
                 reducedMotion: root.reducedMotion
+                symbolKind: "mous"
                 onActivated: {
                     root.activeDockItem = "mous"
                     if (root.bridge) root.bridge.sendCommand(JSON.stringify({"FocusDockItem": "mous"}))
                 }
             }
-
-            Item { Layout.fillWidth: true }
         }
     }
 
     // ========================================================================
-    // DETALHES DE DIAGNÓSTICO (mensagens sobre Qt/Rust/VNC/ponte movidas aqui)
+    // DETALHES DE DIAGNÓSTICO (rodapé)
     // ========================================================================
     Rectangle {
         id: diagnostico
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 130
+        anchors.bottomMargin: 90
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 60
-        color: "#00000000"  // transparente
-        clip: false
+        height: 24
+        color: "#00000000"
 
         Text {
             anchors.left: parent.left
