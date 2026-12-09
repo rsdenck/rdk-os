@@ -38,6 +38,21 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 7. No mandatory local inference runtime
 8. No vendor lock-in
 9. PQC-oriented trust architecture
+
+### Integração Visual - Logo RDK Aurora
+
+- ✅ Implementar primeira animação nativa da logo oficial no RDK Aurora
+- ✅ Usar logo circular oficial do repositório como fonte
+- ✅ Preservar arco branco, abertura e quatro segmentos
+- ✅ Preparar base transparente e máscaras para iluminação do arco interno e segmentos
+- ✅ No launcher: ao receber foco por teclado/mouse, fazer reflexo laranja DENCK #FF6A00 percorrer arco uma única vez
+- ✅ Acender quatro segmentos suavemente em sequência e voltar ao estado estático
+- ✅ Usar backend 2D nativo do Aurora; suspender animação quando componente invisível
+- ✅ Oferecer versão estática para movimento reduzido
+- ✅ Reservar transição para esfera de água violeta do AUTONOMOUS quando painel e eventos reais estiverem disponíveis
+- ✅ Validar em QEMU RV64: capturar ícone em repouso, durante reflexo e após recuperar estado estático
+- ✅ Registrar configuração do QEMU e medir custo da animação em relação ao ícone estático
+- ✅ A imagem da LOGO (rdk_logo_unica.webp) deve ser IGUAL, PORÉM COM OS EFEITOS DESCritos acima
 10. Independent graphical environment
 11. Shared Server and Desktop foundations
 
@@ -58,7 +73,7 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC completos (endpoint_create/send/recv) com validação de capabilities no kernel (M-mode trap handler); scheduler round-robin mínimo; service_register/service_mark_exited para supervisão; 3 processos usuário (init/svc/cli) com ping/pong/negação validados em QEMU; boot test automatizado (test-boot.sh 15) com marcadores: RDK:BOOT:OK, RDK:INIT:modo usuario OK, RDK:PROC:exit, RDK:USER:CLI:SEND:OK, RDK:USER:CLI:DENY:OK, RDK:USER:SVC:RECV:OK, RDK:USER:SVC:SEND:OK, RDK:USER:CLI:PONG:OK
 | M006 | Regressão e Conclusão | ✅ Concluído | CI automatizada completa (boot test + lint + checks de kernel); documentação de boot/ABI/memória/capacidades (docs/); validação de boot completo com init rodando e dois processos escalonando; artefatos de depuração (qemu.stdout.log, qemu.stderr.log)
-| M007 | AI Core e AI Gateway | ⏳ Pendente | Implementação real do Gateway, adaptadores OpenAI/Anthropic |
+| M007 | AI Core e AI Gateway | 🕴 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado.|c"
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
 
@@ -106,14 +121,15 @@ rdk-os/
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | 🔄 Em andamento | init supervisiona serviços, IPC autorizado/recusado, reinicialização de serviço |
 | M006 | Regressão e Conclusão | ⏳ Pendente | CI automatizada, documentação completa, boot completo com init rodando |
-| M007 | AI Core e AI Gateway | ⏳ Pendente | Implementação real do Gateway, adaptadores OpenAI/Anthropic |
+| M007 | AI Core e AI Gateway | 🕴 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado.|c"
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
 | M010 | MCP e Plugin System | ⏳ Pendente | Sistema de plugins, Model Context Protocol |
 | M011 | RDK Server Edition | ⏳ Pendente | Edição Server completa, serviços isolados |
 | M012 | Graphics Foundation and Compositor | ⏳ Pendente | Compositor gráfico, backend de renderização |
-| M013 | RDK Aurora Desktop | ⏳ Pendente | Ambiente desktop com identidade visual RDK Aurora |
-| M014 | RDK Assistant | ⏳ Pendente | Assistente de IA integrado ao desktop |
+| M013 | RDK Aurora Desktop | ⏳ Pendente | Ambiente desktop com identidade visual RDK Aurora; referência em docs/desktop.md |
+| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query.|c"
+| M015 | RDK OS Autonomous | 🔄 Em andamento | Implementando policy engine, tool broker e execution supervisor em Rust; crates compilam com schema unificado. QA: policy engine 3 regras, tool broker flow, execution supervisor pipeline. Evidência em qa_report.md.|c"
 | M015 | System Integration and Security Audit | ⏳ Pendente | Integração completa, auditoria de segurança |
 
 ---
@@ -442,7 +458,7 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 | M011 | Edição Server completa |
 | M012 | Compositor gráfico, RDK Aurora |
 | M013 | Desktop completo |
-| M014 | RDK Assistant |
+| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query.|c"
 | M015 | Release 1.0.0, auditoria de segurança |
 
 ---

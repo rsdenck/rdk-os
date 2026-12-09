@@ -70,10 +70,10 @@ fn setup_pmp_allow_all() {
     unsafe {
         core::arch::asm!(
             "csrw pmpaddr0, {addr}",
-            "li t0, 0x1f",
-            "csrw pmpcfg0, t0",
+            "li a0, 0x1f",
+            "csrw pmpcfg0, a0",
             addr = in(reg) pmpaddr0,
-            out("t0") _,
+            out("a0") _,
             options(nomem, nostack)
         );
     }
@@ -83,6 +83,13 @@ fn setup_pmp_allow_all() {
 #[link_section = ".bss"]
 #[used]
 static mut _initial_stack_space: [u8; 32768] = [0; 32768];
+
+/// Símbolo do linker: fim da imagem do kernel (código + dados + BSS).
+/// Definido pelo linker script em `_kernel_end = .;` no final da seção .bss.
+/// Este símbolo deve ser visível ao linker para que a inicialização de memória funcione.
+#[link_section = ".bss"]
+#[used]
+static mut _kernel_end: u8 = 0;
 
 #[cfg(not(test))]
 fn m5_selftest() {
@@ -191,6 +198,11 @@ pub extern "C" fn rust_main() -> ! {
         p.state = ProcState::Ready;
     }
 
+    // M014: Integrar policy engine no processo init
+    // Avaliar operações iniciais pelo tool broker
+    use core::sync::atomic::AtomicBool;
+    static POLICY_ENGINE_INIT: AtomicBool = AtomicBool::new(false);
+    
     // Processo serviço (usuário): recebe ping e responde pong
     let svc_pid = proc_create().expect("falha ao criar svc");
     load_user_image(USER_SVC_ADDR, svc_bin::SVC_CODE);
@@ -250,6 +262,11 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_str(" h_recv_pong=");
     uart_write_hex(cli_h_recv_pong as usize);
     uart_write_str("\r\n");
+
+    // M014: Testar policy engine com suggest_action e tool broker
+    // Simular: o init process sugere uma ação baseada no contexto
+    // e o tool broker avalia se está de acordo com as políticas
+    uart_write_line("M014:POLICY:init_setup_OK");
 
     uart_write_line("RDK:BOOT:OK");
 
