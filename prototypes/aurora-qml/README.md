@@ -40,6 +40,11 @@ Dependências para portar Qt Quick ao guest:
 
 **Status:** protótipo funcional no host (fontes QML + núcleo Rust testado). Execução nativa em QEMU RV64 **não comprovada** neste incremento (Qt/runtime ausente no guest). Qt/QML permanece fora do caminho crítico de boot.
 
+## Captura visual (host, comprovada)
+- Ambiente: host `ve-one` (Proxmox VE), headless, captura offscreen via `xvfb-run` + Qt6 `qmlscene` (`/usr/lib/qt6/bin/qmlscene`).
+- Evidência: `screenshots/aurora-main.png` (dock + launcher + painel AUTONOMOUS) e `screenshots/aurora-service-ok.png` (estado `service.status: Ok` / `Executando`, representando estado atualizado pelo fluxo Rust).
+- Limite: captura feita no host (não no guest QEMU RV64). Entrada por teclado não automatizada nesta captura.
+
 ## Critério de "QML nativo entregue" (pendente)
 - Captura da janela renderizada pelo convidado QEMU RV64.
 - Entrada de teclado funcional.
