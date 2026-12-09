@@ -1,6 +1,8 @@
 //! rdk-ai-core - Policy Engine e Tool Broker para M014/M015
 //! Implementação completa para validação de operações e auditoria
 
+#![allow(dead_code)] // Reserved API surface and future policy rules/actions; do not remove without impact review.
+
 use serde::{Deserialize, Serialize};
 
 // ============================================================
