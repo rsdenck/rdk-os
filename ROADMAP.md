@@ -5,7 +5,7 @@
 **Arquitetura:** Rust Microkernel / RISC-V 64-bit  
 **Emulador:** QEMU virt  
 **Ambiente de Desenvolvimento:** Linux VM on Proxmox VE  
-**Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 em andamento)
+**Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 concluído; M6-M15 em planejamento)
 **Status CI:** GitHub Actions `RDK OS - Boot Test` verde no `main` (boot QEMU + marcador `RDK:BOOT:OK`)
 
 ---
@@ -591,3 +591,29 @@ cargo run -p rdk-ai-gateway -- openai "test"  # PQC obrigatório (sem config)
 *Documento gerado: Dezembro 2026 - Versão 0.5.0-dev*
 *Documento gerado em: Dezembro 2026*  
 *Versão do documento: 0.4.0-m4*
+
+---
+
+## 9. Issues Resolvidos (Backlog Zerado)
+
+Todos os 9 issues reportados em `issues.md` foram corrigidos, enviados ao repositório remoto e fechados:
+
+| # | Issue | Correção | Commit | Status |
+|---|-------|----------|--------|--------|
+| 1 | [Build] `kernel/build.rs` hardcodes `riscv64-linux-gnu-as` | Suporta `RDK_AS`/`RISCV_AS` env vars, fallback mantido | `732c19b` | CLOSED |
+| 2 | [Compile] `policy-test` não compila (API não exportada) | Imports corrigidos para `rdk_ai_core::policy::{*}`, broker endurecido | `535893c` | CLOSED |
+| 3 | [Docs] gateway docs descrevem features não implementadas | `DEVELOPMENT_STATUS.md` corrigido para refletir comportamento CLI real | `67b0c97` | CLOSED |
+| 4 | [Chore] `dead_code` extensivo em `policy.rs` | `#![allow(dead_code)]` com justificativa (API reservada) | `747e438` | CLOSED |
+| 5 | [Build] perfis Cargo em manifests de pacotes | Removidos `[profile.*]` de `rdkctl/Cargo.toml` | `6b15e95` | CLOSED |
+| 6 | [Kernel/Security] PMP permissivo e paging stubs | Sv39 real (walk/map/translate), `check_access_space`, PMP asm corrigido | `fde95ba` | CLOSED |
+| 7 | [Chore] `POLICY_ENGINE_INIT` não usado | Remoção da variável morta | `6b15e95` | CLOSED |
+| 8 | [Kernel] IPC `max_queue_size` ignorado / cópia | `get_endpoint_mut()` adicionado; `create_endpoint` valida tamanho | `15b81c4` | CLOSED |
+| 9 | [API] tipos de policy não exportados | Re-exports de tipos/funções na raiz do crate | `076f03d` | CLOSED |
+
+**Resultado:** backlog de issues zerado. Zero issues abertos no repositório remoto `rsdenck/rdk-os`.
+
+**Validação final completa (2026-12-09):**
+- Kernel boot QEMU: `RDK:BOOT:OK`, `RDK:INIT:modo usuario OK`, fluxo M5 `CLI:SEND→DENY→SVC:RECV→SVC:SEND→CLI:PONG`, `RDK:SCHED:HALT` — todos passando
+- Host tests: `cargo test -p rdkctl` (26 passados), `cargo test -p rdk-ai-core` (4 passados), `cargo run -p policy-test` (todos M014/M015 passaram)
+- Aurora Desktop (host): núcleo Rust 7/7 testes, bridge C++/Qt compilada, execução headless com Xvfb validada (casos Ok e Unavailable)
+- Sem regressões observadas. Nenhuma funcionalidade removida.
