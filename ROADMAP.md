@@ -63,6 +63,46 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 
 ---
 
+## Redes e Portas Padrão (proposta, origem: 002.md)
+
+> Rascunho de identidade de rede própria do RDK OS. Transporte preferencial: QUIC/UDP para sessões interativas, TLS/PQC conforme política do projeto (padrão PQC-only no stack RDK OS). Portas sugeridas acima de 1024 para evitar privilégios elevados históricos.
+
+### Conexão Remota e Administração (rdkctl e Shell)
+
+| Serviço | Porta sugerida | Protocolo / Transporte | Função |
+|---------|----------------|------------------------|--------|
+| RDK Remote Shell (RSH) | 47001/udp | QUIC + Hybrid PQC | Terminal remoto nativo de baixa latência (alternativa a SSH). |
+| RDK Control Plane (rdkctl) | 47002/tcp | gRPC / Cap'n Proto + PQC | Administração remota declarativa, gestão de capabilities e serviços. |
+| RDK Aurora Remote Desktop | 47003/udp | Stream do compositor | Acesso gráfico remoto ao `rdk-compositor` (alternativa a RDP/VNC). |
+| RDK Out-of-Band / Rescue | 47004/tcp | Serial-over-Network (TLS em contexto legado) | Acesso de emergência ao console UART virtualizado em servidores headless. |
+
+### Plataforma de IA (rdk-ai-gateway e Agentes)
+
+| Serviço | Porta sugerida | Protocolo / Transporte | Função |
+|---------|----------------|------------------------|--------|
+| RDK AI Gateway API | 47010/tcp | HTTP/3 ou gRPC sobre TLS/PQC conforme política | Endpoint central para prompts, streaming e tool calling. |
+| RDK MCP Broker (`rdk-ai-mcp`) | 47011/tcp | JSON-RPC / IPC-over-Net | Barramento para servidores MCP e plugins externos. |
+| RDK Local Inference Node | 47012/tcp | Binário / Tensor Stream | Conexão futura com nós locais de GPU (rdk-ai-nvidia / rdk-ai-ollama). |
+| RDK Agent Mesh | 47013/udp | QUIC autenticado | Comunicação direta e auditada entre agentes autônomos em rede. |
+
+### Cluster, Armazenamento e Observabilidade (Server)
+
+| Serviço | Porta sugerida | Protocolo / Transporte | Função |
+|---------|----------------|------------------------|--------|
+| RDK IPC-over-Network | 47020/udp | Mensagens assinadas (ML-DSA) | Extensão transparente do IPC do microkernel entre nós. |
+| RDK Secure Storage Sync | 47021/tcp | Bloco/Objeto criptografado | Replicação de volumes/armazenamento seguro. |
+| RDK Signed Updates | 47022/tcp | HTTPS / Binário assinado | Distribuição e verificação de atualizações (M006+). |
+| RDK Telemetry & Audit | 47023/tcp | Stream estruturado | Logs de auditoria de IA, métricas de kernel e observabilidade. |
+| RDK Node Discovery | 47024/udp | Multicast / mDNS assinado | Descoberta de nós RDK na rede local. |
+
+### Boas práticas (propostas)
+
+- Evitar portas abaixo de 1024 para daemons em user space.
+- Priorizar QUIC/UDP para shell e desktop remoto (menor latência, migração de conexão).
+- Documentar formalmente em `docs/NETWORK_PORTS.md` e integrar políticas de firewall deny-by-default com regras semânticas.
+
+---
+
 ## 2. Marcos Concluídos
 
 | Marco | Nome | Status | Descrição |
