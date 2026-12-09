@@ -308,3 +308,33 @@ fn main() {
     let snap = SystemSnapshot::default_rdk();
     println!("Donowise snapshot: {} {} ({})", snap.os_name, snap.version, snap.arch);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn donowise_snapshot_has_owner_prompt() {
+        let snap = SystemSnapshot::default_rdk();
+        let p = snap.owner_system_prompt();
+        assert!(p.contains("DONO/operador"));
+        assert!(p.contains("RDK OS"));
+        assert!(p.contains("policy engine"));
+    }
+
+    #[test]
+    fn provider_dispatch_and_validation() {
+        assert!(provider_for("nvidia").validate_key("nvapi-test").is_ok());
+        assert!(provider_for("nvidia").validate_key("bad").is_err());
+        assert!(provider_for("ollama").validate_key("").is_ok());
+        assert!(provider_for("openai").validate_key("sk-test").is_ok());
+    }
+
+    #[test]
+    fn request_with_system_includes_snapshot() {
+        let req = request_with_system("s1", "status");
+        assert!(req.system.is_some());
+        let sys = req.system.unwrap();
+        assert_eq!(sys.os_name, "RDK OS");
+    }
+}
