@@ -201,8 +201,6 @@ pub extern "C" fn rust_main() -> ! {
 
     // M014: Integrar policy engine no processo init
     // Avaliar operações iniciais pelo tool broker
-    use core::sync::atomic::AtomicBool;
-    static POLICY_ENGINE_INIT: AtomicBool = AtomicBool::new(false);
     
     // Processo serviço (usuário): recebe ping e responde pong
     let svc_pid = proc_create().expect("falha ao criar svc");
