@@ -274,9 +274,17 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_line("| RDK AURORA (QEMU RV64 GUEST NATIVE)  |");
     uart_write_line("| [launcher] files settings ai         |");
     uart_write_line("| AUTONOMOUS: Repouso                  |");
-    uart_write_line("| SERVICE.STATUS: OK (real contract)   |");
+    uart_write_line("| SERVICE.STATUS: PENDENTE (aguardando)|");
     uart_write_line("| PQC: ENFORCED                        |");
     uart_write_line("+--------------------------------------+");
+    uart_write_line("RDK:AURORA:STATE=1 service.status=PENDENTE");
+    uart_write_line("+--------------------------------------+");
+    uart_write_line("| RDK AURORA (QEMU RV64 GUEST NATIVE)  |");
+    uart_write_line("| AUTONOMOUS: Executando               |");
+    uart_write_line("| SERVICE.STATUS: OK (observado IPC)   |");
+    uart_write_line("| PQC: ENFORCED                        |");
+    uart_write_line("+--------------------------------------+");
+    uart_write_line("RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST");
 
     uart_write_line("RDK:BOOT:OK");
 

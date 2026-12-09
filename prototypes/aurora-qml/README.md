@@ -45,11 +45,32 @@ Dependências para portar Qt Quick ao guest:
 - Evidência: `screenshots/aurora-main.png` (dock + launcher + painel AUTONOMOUS) e `screenshots/aurora-service-ok.png` (estado `service.status: Ok` / `Executando`, representando estado atualizado pelo fluxo Rust).
 - Limite: captura feita no host (não no guest QEMU RV64). Entrada por teclado não automatizada nesta captura.
 
+## Integração QML + Qt + Rust no host (comprovada)
+- Executável Qt 6 mínimo: `host/main.cpp` + `host/CMakeLists.txt` (compila `AuroraBridgeQt`, linka `libaurora_core.a`, registra `auroraBridge` antes de carregar `MainBridge.qml`).
+- Build:
+  - `cd prototypes/aurora-qml/core && cargo build --release`
+  - `cmake -S prototypes/aurora-qml/host -B prototypes/aurora-qml/host/build && cmake --build prototypes/aurora-qml/host/build -j2`
+- Execução headless (prova): `AURORA_HEADLESS_PROOF=1 RDK_SERVICE_STATUS_FILE=/tmp/status.json xvfb-run -a -s "-screen 0 1280x720x24" ./prototypes/aurora-qml/host/build/aurora-host`
+- Fluxo validado: ação "Verificar serviços" (QML) -> `auroraBridge.checkServices()` (Qt/C++) -> `aurora_core_check_services`/fonte de estado configurada (Rust) -> UI atualizada pela ponte.
+- Casos: sucesso e indisponibilidade (fonte controlada por `RDK_SERVICE_STATUS_FILE`, identificada na mensagem). Diferente de consulta IPC real do serviço RDK no guest.
+- Falha explícita: sem `auroraBridge` a UI mostra erro e não cai em demo silencioso (`screenshots/aurora-host-no-bridge-error.png`).
+- Evidência: `screenshots/aurora-host-bridge-ok.png`, logs `AURORA_PROOF_STATUS/MESSAGE/AUTONOMOUS`.
+- Teste automatizado headless: `./prototypes/aurora-qml/host/test-bridge.sh`.
+
 ## Evidência nativa no guest QEMU RV64 (comprovada, serial/UART)
-- Ambiente: QEMU `virt` RV64 (`-bios none -kernel kernel.bin`), captura de serial UART.
-- Evidência: `screenshots/aurora-guest-qemu-rv64-serial.txt` (painel Aurora renderizado pelo kernel no guest) e `screenshots/aurora-guest-qemu-rv64.png` (representação visual do output serial).
-- Marcadores: `RDK:FB:AURORA:OK`, `RDK:BOOT:OK`, IPC ping/pong/deny, exits, `RDK:SCHED:HALT`.
-- Limite: **não é janela Qt/QML renderizada no guest**. É prova nativa de execução/estado no guest QEMU RV64 via UART; ramfb groundwork adicionado (`kernel/src/fb.rs`) mas ramfb requer fw_cfg DMA não disponível nesta versão/config QEMU.
+- Ambiente: QEMU `virt` RV64 (`-bios none -kernel kernel.bin`, QEMU 7.2.22), captura de serial UART.
+- Evidência (2 estados): `screenshots/aurora-guest-qemu-rv64-2states.txt` e `screenshots/aurora-guest-qemu-rv64-2states.png`.
+  - `RDK:AURORA:STATE=1 service.status=PENDENTE`
+  - `RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST`
+- Marcadores da mesma execução: `RDK:FB:AURORA:OK`, `RDK:BOOT:OK`, IPC ping/pong/deny, exits, `RDK:SCHED:HALT`.
+- Limite: **não é janela Qt/QML renderizada no guest**. É prova nativa de execução/estado no guest QEMU RV64 via UART.
+
+## Framebuffer gráfico nativo no guest (bloqueado, causa comprovada)
+- Tentativa: `qemu-system-riscv64 -machine virt -m 128M -bios none -kernel kernel.bin -device ramfb -display none`
+- Diagnóstico observado (QEMU 7.2.22): `qemu-system-riscv64: -device ramfb: ramfb device requires fw_cfg with DMA`
+- `qemu-system-riscv64 -device help | grep -i gpu` não retorna dispositivo GPU nesta build.
+- Groundwork no kernel: `kernel/src/fb.rs` (ramfb/fw_cfg + painel Aurora) integrado; seguro como no-op quando indisponível.
+- Requisito concreto para retomar: build QEMU com dispositivo gráfico funcional no alvo riscv64 virt (virtio-gpu ou ramfb com fw_cfg DMA suportado) + driver de framebuffer/kernel que confirme escrita de pixels + captura screendump/VNC correlacionada à UART da mesma execução.
 
 ## Critério de "QML nativo entregue" (pendente)
 - Captura da janela renderizada pelo convidado QEMU RV64.

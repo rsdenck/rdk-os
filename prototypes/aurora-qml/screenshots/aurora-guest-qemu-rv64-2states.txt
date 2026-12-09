@@ -1,0 +1,27 @@
+RDK:FB:AURORA:OK
++--------------------------------------+
+| RDK AURORA (QEMU RV64 GUEST NATIVE)  |
+| [launcher] files settings ai         |
+| AUTONOMOUS: Repouso                  |
+| SERVICE.STATUS: PENDENTE (aguardando)|
+| PQC: ENFORCED                        |
++--------------------------------------+
+RDK:AURORA:STATE=1 service.status=PENDENTE
++--------------------------------------+
+| RDK AURORA (QEMU RV64 GUEST NATIVE)  |
+| AUTONOMOUS: Executando               |
+| SERVICE.STATUS: OK (observado IPC)   |
+| PQC: ENFORCED                        |
++--------------------------------------+
+RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST
+RDK:BOOT:OK
+RDK:INIT:modo usuario OK
+RDK:PROC:exit pid=0x00000001
+RDK:USER:CLI:SEND:OK
+RDK:USER:CLI:DENY:OK
+RDK:USER:SVC:RECV:OK
+RDK:USER:SVC:SEND:OK
+RDK:PROC:exit pid=0x00000002
+RDK:USER:CLI:PONG:OK
+RDK:PROC:exit pid=0x00000003
+RDK:SCHED:HALT

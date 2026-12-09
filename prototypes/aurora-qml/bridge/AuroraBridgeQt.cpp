@@ -38,10 +38,20 @@ void AuroraBridgeQt::checkServices() {
 
 void AuroraBridgeQt::refreshState(const QString& json) {
     auto doc = QJsonDocument::fromJson(json.toUtf8());
-    auto state = doc.object().value("state").toObject();
+    auto obj = doc.object();
+    auto state = obj.contains("state") ? obj.value("state").toObject() : obj;
     m_activeDockItem = state.value("active_dock_item").toString(m_activeDockItem);
     m_autonomousState = state.value("autonomous").toString(m_autonomousState);
-    m_serviceStatus = state.value("service_status").toString(m_serviceStatus);
+    // service_status may be string or object enum from serde
+    auto ss = state.value("service_status");
+    if (ss.isString()) m_serviceStatus = ss.toString();
+    else if (ss.isObject()) {
+        auto o = ss.toObject();
+        if (o.contains("Unavailable")) m_serviceStatus = "Unavailable";
+        else m_serviceStatus = o.keys().isEmpty() ? "Unknown" : o.keys().first();
+    } else {
+        m_serviceStatus = "Unknown";
+    }
     m_serviceMessage = state.value("service_message").toString(m_serviceMessage);
     m_launcherReflexRunning = state.value("launcher_reflex_running").toBool(false);
     emit stateChanged();

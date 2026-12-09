@@ -28,13 +28,13 @@ ApplicationWindow {
         ColumnLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 16
             Text { text: "RDK Aurora"; color: "#F3F7FC"; font.pixelSize: 28; font.weight: Font.Light }
-            Text { text: bridge ? "Estado vindo do Rust via ponte" : "Sem ponte (modo demo visual)"; color: "#AAB4C0"; font.pixelSize: 14 }
+            Text { text: bridge ? "Estado vindo do Rust via ponte (auroraBridge)" : "ERRO: auroraBridge ausente (modo não permitido)"; color: bridge ? "#AAB4C0" : "#FF6A6A"; font.pixelSize: 14 }
             AutonomousPanel {
                 Layout.fillWidth: true; Layout.fillHeight: true
-                stateName: bridge ? bridge.autonomousState : "Repouso"
-                serviceStatus: bridge ? bridge.serviceStatus : "Unknown"
-                serviceMessage: bridge ? bridge.serviceMessage : "Nenhuma verificação realizada."
-                onCheckServices: { if (bridge) bridge.checkServices() }
+                stateName: bridge ? bridge.autonomousState : "SemPonte"
+                serviceStatus: bridge ? bridge.serviceStatus : "Unavailable"
+                serviceMessage: bridge ? bridge.serviceMessage : "ERRO: ponte auroraBridge ausente; UI não deve cair em demo silencioso."
+                onCheckServices: { if (bridge) bridge.checkServices(); else console.log("ERROR:no_bridge") }
             }
         }
     }
