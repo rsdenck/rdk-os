@@ -128,12 +128,21 @@ pub fn get_endpoint(id: u32) -> Option<Endpoint> {
         let mut i = 0usize;
         while i < MAX_ENDPOINTS {
             if ENDPOINTS[i].used && ENDPOINTS[i].id == id {
-                return Some(ENDPOINTS[i]);
+                return Some(ENDPOINTS[i]); // retorna cópia (snapshot) do endpoint
             }
             i += 1;
         }
     }
     None
+}
+
+/// Retorna referência mutável ao endpoint pelo ID (acesso direto, sem cópia).
+/// Útil para atualizar campos do endpoint (head/tail/count/slots) in place.
+pub fn get_endpoint_mut(id: u32) -> Option<&'static mut Endpoint> {
+    unsafe {
+        let idx = endpoint_index(id)?;
+        Some(&mut ENDPOINTS[idx])
+    }
 }
 
 fn endpoint_index(id: u32) -> Option<usize> {
