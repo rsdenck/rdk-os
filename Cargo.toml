@@ -1,5 +1,5 @@
 [workspace]
-members = ["kernel", "rdkctl"]
+members = ["kernel", "rdkctl", "rdk-ai-core", "rdk-ai-gateway", "rdk-ai-ollama", "policy-test"]
 resolver = "2"
 
 [workspace.package]

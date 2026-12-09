@@ -1,0 +1,9 @@
+[package]
+name = "rdk-ai-gateway"
+version = "0.2.0"
+edition = "2021"
+
+[dependencies]
+hyper = "1"
+serde = "1"
+tokio = { version = "1", features = ["rt"] }
