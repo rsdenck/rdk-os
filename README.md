@@ -1,5 +1,7 @@
 # RDK OS
-!\[RDK OS Logo\](img/rdk-os.webp)
+
+![RDK OS Logo](img/rdk-os.webp)
+
 ## Official Product and Architecture Specification
 
 **Document:** RDK-PRODUCT-001  
