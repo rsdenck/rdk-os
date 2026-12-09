@@ -13,16 +13,80 @@ ApplicationWindow {
     // auroraBridge é exposto pelo C++ (context property). Fallback para demo local.
     property var bridge: (typeof auroraBridge !== "undefined") ? auroraBridge : null
 
-    // ===== FUNDO RDK AURORA =====
-    // Camada base grafite - a funda mais baixa, trás de todo o UI
-    // Cores do tema: grafite #0B0B0D, laranja DENCK #FF6A00, violeta #A99BFF
-    Rectangle {
-        id: auroraBase
-        anchors.fill: parent
-        color: "#0B0B0D"
+    // ===== ANIMAÇÃO SINUSOIDAL RDK AURORA =====
+    // Timer-based waves in the lower half of the screen
+    // Cores: grafite, ondas em tons mais claros
+    // Movement: slow sinusoidal, ~24 second cycle
+    // Pauses when reducedMotion=true
+
+    property real animaTempo: (new Date()).time / 1000
+    property real fase1: 0
+    property real fase2: 2 * Math.PI / 3
+    property real fase3: 4 * Math.PI / 3
+
+    property real amp1: 20
+    property real amp2: 30
+    property real amp3: 15
+
+    property real freq1: 0.5
+    property real freq2: 0.7
+    property real freq3: 0.3
+
+    property bool reducedMotion: false
+
+    // === TIMER DE ANIMAÇÃO ===
+    Timer {
+        id: ondaTimer
+        interval: 16
+        repeat: true
+        running: reducedMotion ? false : true
+        
+        onTriggered: {
+            var t = (new Date()).time / 1000
+            
+            // Layer 1 - onda principal (más próxima do dock)
+            onda1.y = parent.height - 70 + Math.sin(t * freq1 * Math.PI * 2 + fase1) * amp1 * 0.75
+            
+            // Layer 2 - onda secundária com fase diferente
+            onda2.y = parent.height - 60 + Math.sin(t * freq2 * Math.PI * 2 + fase2) * amp2 * 0.5
+            
+            // Layer 3 - onda terciária com fase deslocada
+            onda3.y = parent.height - 50 + Math.sin(t * freq3 * Math.PI * 2 + fase3) * amp3 * 0.25
+        }
     }
 
-    // Gradiente suave em cima da base grafite
+    // === CAMADAS DE ONDAS ===
+    // Três retângulos de vidro fumê na metade inferior
+    // Positioned using x, y, width, height properties (avoiding anchor binding issues)
+
+    Rectangle {
+        id: onda1
+        x: 50
+        y: parent.height - 70
+        width: parent.width - 100
+        height: 50
+        color: "#171B20"
+    }
+
+    Rectangle {
+        id: onda2
+        x: 80
+        y: parent.height - 60
+        width: parent.width - 140
+        height: 40
+        color: "#14181E"
+    }
+
+    Rectangle {
+        id: onda3
+        x: 100
+        y: parent.height - 50
+        width: parent.width - 180
+        height: 30
+        color: "#111520"
+    }
+
+    // === GRADIENTE DE FUNDO ===
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
