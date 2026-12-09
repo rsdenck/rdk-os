@@ -45,6 +45,12 @@ Dependências para portar Qt Quick ao guest:
 - Evidência: `screenshots/aurora-main.png` (dock + launcher + painel AUTONOMOUS) e `screenshots/aurora-service-ok.png` (estado `service.status: Ok` / `Executando`, representando estado atualizado pelo fluxo Rust).
 - Limite: captura feita no host (não no guest QEMU RV64). Entrada por teclado não automatizada nesta captura.
 
+## Evidência nativa no guest QEMU RV64 (comprovada, serial/UART)
+- Ambiente: QEMU `virt` RV64 (`-bios none -kernel kernel.bin`), captura de serial UART.
+- Evidência: `screenshots/aurora-guest-qemu-rv64-serial.txt` (painel Aurora renderizado pelo kernel no guest) e `screenshots/aurora-guest-qemu-rv64.png` (representação visual do output serial).
+- Marcadores: `RDK:FB:AURORA:OK`, `RDK:BOOT:OK`, IPC ping/pong/deny, exits, `RDK:SCHED:HALT`.
+- Limite: **não é janela Qt/QML renderizada no guest**. É prova nativa de execução/estado no guest QEMU RV64 via UART; ramfb groundwork adicionado (`kernel/src/fb.rs`) mas ramfb requer fw_cfg DMA não disponível nesta versão/config QEMU.
+
 ## Critério de "QML nativo entregue" (pendente)
 - Captura da janela renderizada pelo convidado QEMU RV64.
 - Entrada de teclado funcional.

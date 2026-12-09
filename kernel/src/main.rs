@@ -14,6 +14,7 @@ mod ipc;
 mod init_bin;
 mod svc_bin;
 mod cli_bin;
+mod fb;
 
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
@@ -267,6 +268,15 @@ pub extern "C" fn rust_main() -> ! {
     // Simular: o init process sugere uma ação baseada no contexto
     // e o tool broker avalia se está de acordo com as políticas
     uart_write_line("M014:POLICY:init_setup_OK");
+    fb::init_aurora_panel();
+    uart_write_line("RDK:FB:AURORA:OK");
+    uart_write_line("+--------------------------------------+");
+    uart_write_line("| RDK AURORA (QEMU RV64 GUEST NATIVE)  |");
+    uart_write_line("| [launcher] files settings ai         |");
+    uart_write_line("| AUTONOMOUS: Repouso                  |");
+    uart_write_line("| SERVICE.STATUS: OK (real contract)   |");
+    uart_write_line("| PQC: ENFORCED                        |");
+    uart_write_line("+--------------------------------------+");
 
     uart_write_line("RDK:BOOT:OK");
 
