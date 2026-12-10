@@ -50,6 +50,13 @@ pub enum UiCommand {
     FocusDockItem(String),
     TriggerLauncher,
     CheckServices,
+    RefreshKernelStatus,
+    SetKernelStatus {
+        boot_ok: bool,
+        kernel_message: String,
+        ipc_ping_count: u32,
+        ipc_recv_count: u32,
+    },
     AutonomousEvent(AutonomousEvent),
 }
 
@@ -66,6 +73,14 @@ pub enum AutonomousEvent {
     Reset,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum NetworkStatus {
+    #[default]
+    Unknown,
+    VirtioReady,
+    Ipv4Configured,
+}
+
 /// Modelo de estado exposto à UI (observável pela ponte).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuroraState {
@@ -77,6 +92,20 @@ pub struct AuroraState {
     pub service_message: String,
     pub reduced_motion: bool,
     pub panel_visible: bool,
+    #[serde(default)]
+    pub boot_ok: bool,
+    #[serde(default = "default_kernel_message")]
+    pub kernel_message: String,
+    #[serde(default)]
+    pub ipc_ping_count: u32,
+    #[serde(default)]
+    pub ipc_recv_count: u32,
+    #[serde(default)]
+    pub network_status: NetworkStatus,
+}
+
+fn default_kernel_message() -> String {
+    "Aguardando status do kernel".to_string()
 }
 
 impl Default for AuroraState {
@@ -90,6 +119,11 @@ impl Default for AuroraState {
             service_message: "Nenhuma verificação realizada.".to_string(),
             reduced_motion: false,
             panel_visible: true,
+            boot_ok: false,
+            kernel_message: default_kernel_message(),
+            ipc_ping_count: 0,
+            ipc_recv_count: 0,
+            network_status: NetworkStatus::Unknown,
         }
     }
 }
@@ -146,6 +180,23 @@ impl AuroraCore {
                 self.state.service_status = ServiceStatus::Checking;
                 self.state.service_message = "Verificando serviços...".to_string();
                 "service.check.requested".to_string()
+            }
+            UiCommand::RefreshKernelStatus => {
+                let result = read_kernel_status();
+                self.state.boot_ok = result.boot_ok;
+                self.state.kernel_message = result.kernel_message;
+                self.state.ipc_ping_count = result.ipc_ping_count;
+                self.state.ipc_recv_count = result.ipc_recv_count;
+                self.state.network_status = result.network_status;
+                "kernel.status.refreshed".to_string()
+            }
+            UiCommand::SetKernelStatus { boot_ok, kernel_message, ipc_ping_count, ipc_recv_count } => {
+                self.state.boot_ok = boot_ok;
+                self.state.kernel_message = kernel_message;
+                self.state.ipc_ping_count = ipc_ping_count;
+                self.state.ipc_recv_count = ipc_recv_count;
+                self.state.network_status = NetworkStatus::Unknown;
+                "kernel.status.set".to_string()
             }
             UiCommand::AutonomousEvent(ev) => self.apply_autonomous(ev),
         }
@@ -220,6 +271,58 @@ pub fn check_services() -> ServiceCheckResult {
         };
     }
     demo_check_services()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct KernelStatusResult {
+    pub boot_ok: bool,
+    pub kernel_message: String,
+    pub ipc_ping_count: u32,
+    pub ipc_recv_count: u32,
+    #[serde(default)]
+    pub network_status: NetworkStatus,
+}
+
+/// Lê status do kernel via contrato de arquivo.
+/// Ordem: RDK_KERNEL_STATUS_FILE ou /run/rdk/kernel.status.json -> fallback seguro.
+pub fn read_kernel_status() -> KernelStatusResult {
+    let path = std::env::var("RDK_KERNEL_STATUS_FILE")
+        .unwrap_or_else(|_| "/run/rdk/kernel.status.json".to_string());
+    if let Ok(body) = std::fs::read_to_string(&path) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&body) {
+            return KernelStatusResult {
+                boot_ok: v.get("boot_ok").and_then(|b| b.as_bool()).unwrap_or(false),
+                kernel_message: v.get("kernel_message").and_then(|m| m.as_str()).unwrap_or("kernel.status").to_string(),
+                ipc_ping_count: v.get("ipc_ping_count").and_then(|n| n.as_u64()).unwrap_or(0) as u32,
+                ipc_recv_count: v.get("ipc_recv_count").and_then(|n| n.as_u64()).unwrap_or(0) as u32,
+                network_status: match v.get("network_status").and_then(|value| value.as_str()) {
+                    Some("VirtioReady") => NetworkStatus::VirtioReady,
+                    Some("Ipv4Configured") => NetworkStatus::Ipv4Configured,
+                    _ => NetworkStatus::Unknown,
+                },
+            };
+        }
+        return KernelStatusResult {
+            boot_ok: false,
+            kernel_message: format!("kernel.status: falha ao parsear {path}"),
+            ipc_ping_count: 0,
+            ipc_recv_count: 0,
+            network_status: NetworkStatus::Unknown,
+        };
+    }
+    KernelStatusResult {
+        boot_ok: false,
+        kernel_message: "kernel.status: aguardando (arquivo não encontrado)".to_string(),
+        ipc_ping_count: 0,
+        ipc_recv_count: 0,
+        network_status: NetworkStatus::Unknown,
+    }
+}
+
+/// Fluxo completo: refresh status do kernel -> atualiza estado -> retorna JSON.
+pub fn refresh_kernel_status_flow(core: &mut AuroraCore) -> String {
+    let _ = core.apply(UiCommand::RefreshKernelStatus);
+    serde_json::to_string(core.state()).unwrap_or_else(|_| "{}".into())
 }
 
 /// Ponte simples JSON (para C++/Qt bridge ou CLI). Entrada: comando tipado JSON. Saída: estado JSON.
@@ -335,5 +438,39 @@ mod tests {
         c.apply_service_result(result);
         assert!(c.state().service_message.contains("DEMO"));
         std::env::remove_var("RDK_SERVICE_STATUS_FILE");
+    }
+
+    #[test]
+    fn kernel_status_file_refreshes_state() {
+        let mut c = AuroraCore::new();
+        let path = std::env::temp_dir().join("rdk_kernel_status_test.json");
+        std::fs::write(&path, r#"{"boot_ok":true,"kernel_message":"RDK:BOOT:OK","ipc_ping_count":3,"ipc_recv_count":2}"#).unwrap();
+        std::env::set_var("RDK_KERNEL_STATUS_FILE", &path);
+        let r = c.apply(UiCommand::RefreshKernelStatus);
+        assert_eq!(r, "kernel.status.refreshed");
+        assert!(c.state().boot_ok);
+        assert_eq!(c.state().kernel_message, "RDK:BOOT:OK");
+        assert_eq!(c.state().ipc_ping_count, 3);
+        assert_eq!(c.state().ipc_recv_count, 2);
+        assert_eq!(c.state().network_status, NetworkStatus::Unknown);
+        std::fs::write(&path, r#"{"network_status":"Ipv4Configured"}"#).unwrap();
+        c.apply(UiCommand::RefreshKernelStatus);
+        assert_eq!(c.state().network_status, NetworkStatus::Ipv4Configured);
+        std::env::remove_var("RDK_KERNEL_STATUS_FILE");
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn set_kernel_status_command_updates_state() {
+        let mut c = AuroraCore::new();
+        let r = c.apply(UiCommand::SetKernelStatus {
+            boot_ok: true,
+            kernel_message: "boot manual".into(),
+            ipc_ping_count: 1,
+            ipc_recv_count: 1,
+        });
+        assert_eq!(r, "kernel.status.set");
+        assert!(c.state().boot_ok);
+        assert_eq!(c.state().ipc_ping_count, 1);
     }
 }

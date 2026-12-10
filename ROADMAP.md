@@ -2,26 +2,29 @@
 
 **Projeto:** RDK OS: Sistema Operacional AI-First Completo  
 **Repositório:** https://github.com/rsdenck/rdk-os  
-**Arquitetura:** Rust Microkernel / RISC-V 64-bit  
-**Emulador:** QEMU virt  
+**Arquitetura:** microkernel Rust. RISC-V 64-bit validado em QEMU. Porte x86-64 para Intel e AMD planejado.\
+**Plataformas de teste:** QEMU `virt` para RV64. QEMU `q35` com UEFI para o porte x86-64.\
 **Ambiente de Desenvolvimento:** Linux VM on Proxmox VE  
-**Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 concluído; M6-M15 em planejamento)
-**Status CI:** GitHub Actions `RDK OS - Boot Test` verde no `main` (boot QEMU + marcador `RDK:BOOT:OK`)
+**Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 em andamento)
+**CI/CD:** pipeline para testes Rust, kernel RV64, TCP/UDP, PCIe/xHCI, Aurora e publicação por tags. Ver [CI e releases](docs/ci.md).
+**Última atualização:** isolamento físico por processo, imagem RX, stack RW e recuperação do escalonador após falhas de U-mode validados em QEMU RV64.
 
 ---
 - ✅ Implementar fundos animados RDK Aurora com camadas de ondas sinusoidais na metade inferior da tela
+- ✅ Validar DHCPv4 e echo TCP/UDP no convidado RV64 via VirtIO, com portas encaminhadas para o loopback do host
 - ✅ Estrutura de fundação: camada base grafite + gradiente suave, pronta para animação futura de ondas
 
 ## Índice
 
 1. [Visão Geral](#1-visão-geral)
-2. [Marcos Concluídos](#2-marcos-concluídos)
+2. [Entregas validadas e estado dos marcos](#2-entregas-validadas-e-estado-dos-marcos)
 3. [Próximos Marcos](#3-próximos-marcos)
 4. [Detalhamento por Marco](#4-detalhamento-por-marco)
 5. [Critérios de Entrega](#5-critérios-de-entrega)
 6. [Riscos e Mitigações](#6-riscos-e-mitigações)
 7. [Cronograma Estimado](#7-cronograma-estimado)
 8. [Referências](#8-referências)
+9. [Portabilidade e cobertura funcional do kernel](#portabilidade-e-cobertura-funcional-do-kernel)
 
 ---
 
@@ -69,6 +72,35 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 
 > Rascunho de identidade de rede própria do RDK OS. Transporte preferencial: QUIC/UDP para sessões interativas, TLS/PQC conforme política do projeto (padrão PQC-only no stack RDK OS). Portas sugeridas acima de 1024 para evitar privilégios elevados históricos.
 
+O diagnóstico de rede usa `47030/tcp` e `47030/udp` no convidado.
+A [prova automatizada](docs/network.md) verifica DHCPv4, TCP e UDP em IPv4,
+além de descoberta de vizinhos e UDP em IPv6 link-local. O runtime de apps em modo usuário,
+a API de sockets mediada por capabilities e o acesso remoto ao Aurora
+continuam em desenvolvimento.
+
+### Drivers próprios do RDK OS
+
+O RDK OS Desktop usa o microkernel RDK. Os drivers executam sobre o
+kernel RV64 e acessam os dispositivos pela ABI de hardware. Linux
+pode hospedar a compilação, o QEMU e o protótipo Qt.
+
+| Componente | Alvo inicial | Estado e próximos critérios |
+|---|---|---|
+| `rdk-pci` | PCIe ECAM do QEMU virt | Barramento raiz e mapeamento de BAR validados pelo xHCI. Faltam pontes PCI, MSI/MSI-X e alocação geral de recursos. |
+| `rdk-ethernet` | VirtIO Net MMIO moderno | RX/TX Ethernet validados no convidado. Faltam IRQ, múltiplas filas e backend para NIC física. |
+| `rdk-tcp`, `rdk-udp`, `rdk-ip` | Camada de protocolos RDK com smoltcp em Rust | TCP/UDP IPv4, DHCPv4 e UDP/NDP IPv6 link-local validados. Faltam ABI de sockets, DNS e IPv6 global. |
+| `rdk-usb` | Controlador PCIe xHCI | Descoberta, BAR0 e leitura de capacidades validados. Faltam reset, anéis de comando/evento, enumeração e transferências USB. |
+| `rdk-hid` | Teclado e mouse via VirtIO Input e USB HID | Planejado. Entregar eventos de teclado e mouse ao Aurora, primeiro no QEMU. |
+| `rdk-display` | VirtIO GPU no QEMU, serviço de vídeo do RDK | Planejado. Entregar framebuffer com captura reproduzível do convidado. |
+| `rdk-hdmi` | Controlador HDMI de hardware RV64 a selecionar | Leitura do bloco-base EDID e decodificação de modos em Rust, validadas por testes. Faltam hot-plug, transporte DDC e programação física do modo numa placa-alvo. |
+| `rdk-block` | VirtIO Block, depois NVMe PCIe | Planejado. Validar leitura, escrita e persistência em disco de teste. |
+| `rdk-audio` | VirtIO Sound e USB Audio | Planejado. Validar reprodução e captura antes de ligar voz ao MOUS. |
+| `rdk-clock`, `rdk-irq` | Timer de máquina e controlador de interrupções do RV64 | Planejado. Substituir polling no idle e entregar interrupções dos dispositivos ao escalonador. |
+
+A ordem inicial do Desktop é concluir USB/HID e a saída gráfica virtual,
+validar entrada e apresentação no Aurora e usar uma placa-alvo para HDMI
+físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
+
 ### Conexão Remota e Administração (rdkctl e Shell)
 
 | Serviço | Porta sugerida | Protocolo / Transporte | Função |
@@ -105,7 +137,7 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 
 ---
 
-## 2. Marcos Concluídos
+## 2. Entregas validadas e estado dos marcos
 
 | Marco | Nome | Status | Descrição |
 |-------|------|--------|-----------|
@@ -113,9 +145,9 @@ O RDK OS é um sistema operacional AI-First completo, projetado para servidor, w
 | M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
-| M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC completos (endpoint_create/send/recv) com validação de capabilities no kernel (M-mode trap handler); scheduler round-robin mínimo; service_register/service_mark_exited para supervisão; 3 processos usuário (init/svc/cli) com ping/pong/negação validados em QEMU; boot test automatizado (test-boot.sh 15) com marcadores: RDK:BOOT:OK, RDK:INIT:modo usuario OK, RDK:PROC:exit, RDK:USER:CLI:SEND:OK, RDK:USER:CLI:DENY:OK, RDK:USER:SVC:RECV:OK, RDK:USER:SVC:SEND:OK, RDK:USER:CLI:PONG:OK
+| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | IPC autorizado e recusado, isolamento PMP por processo e contenção de falha U-mode validados em QEMU. Supervisão pelo init, recuperação de serviço e delegação de capabilities pendentes. |
 | M006 | Regressão e Conclusão | ✅ Concluído | CI automatizada completa (boot test + lint + checks de kernel); documentação de boot/ABI/memória/capacidades (docs/); validação de boot completo com init rodando e dois processos escalonando; artefatos de depuração (qemu.stdout.log, qemu.stderr.log)
-| M007 | AI Core e AI Gateway | 🕴 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado.|c"
+| M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
 
@@ -147,7 +179,7 @@ rdk-os/
 │       ├── proc.rs      # PCB, TrapFrame, handles/capabilities
 │       ├── ipc.rs       # Endpoints IPC + mailbox + validação de direitos
 │       ├── init.S       # Init de usuário (assembly)
-│       ├── init_bin.rs  # Blob do init embutido
+│       ├── user_mem.rs  # Isolamento PMP por processo
 │       └── linker.x     # Linker script (load 0x80000000 para QEMU raw -kernel)
 └── rdkctl/
     ├── Cargo.toml
@@ -163,14 +195,14 @@ rdk-os/
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | 🔄 Em andamento | init supervisiona serviços, IPC autorizado/recusado, reinicialização de serviço |
 | M006 | Regressão e Conclusão | ⏳ Pendente | CI automatizada, documentação completa, boot completo com init rodando |
-| M007 | AI Core e AI Gateway | 🕴 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado.|c"
+| M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
 | M010 | MCP e Plugin System | ⏳ Pendente | Sistema de plugins, Model Context Protocol |
 | M011 | RDK Server Edition | ⏳ Pendente | Edição Server completa, serviços isolados |
-| M012 | Graphics Foundation and Compositor | ⏳ Pendente | Compositor gráfico, backend de renderização |
-| M013 | RDK Aurora Desktop | 🔄 Em andamento | Protótipo QML+Rust (dock/launcher/autonomous) + testes (7) + ABI C validada; captura host xvfb/Qt6 (`prototypes/aurora-qml/screenshots/`); guest QEMU nativo pendente; spec `docs/visual_desktop.md` |
-| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query.|c"
+| M012 | Graphics Foundation and Compositor | 🔄 Em andamento | Drivers de base PCIe/xHCI em validação local. Saída gráfica, eventos HID e compositor do convidado pendentes. |
+| M013 | RDK Aurora Desktop | 🔄 Em andamento | Aurora no host com Visão geral, dock e painel MOUS. A prova automatizada exibe boot e contadores de IPC de um QEMU RV64 pela ponte Qt/Rust e captura o desktop no host. Renderização e entrada no guest seguem pendentes. Ver `docs/qa.md`. |
+| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query. |
 | M015 | RDK OS Autonomous | 🔄 Em andamento | Implementando integração de provedores de IA (OpenAI/Anthropic/Gemini/NVIDIA/Ollama) com validação de chaves .env, policy engine com 3 regras, tool broker com fluxo evaluate→execute→register, execution supervisor pipeline. Suporte nativo a Ollama no RDK OS (serviço integrado ou compilado para RISC-V). Infraestrutura de 5 provedores compilando (rdk-ai-core, rdk-ai-gateway, rdk-ai-ollama). QA: policy engine 3 regras, tool broker flow, evidência em qa_report.md. |
 | M015 | System Integration and Security Audit | ⏳ Pendente | Integração completa, auditoria de segurança |
 
@@ -206,7 +238,7 @@ rdk-os/
 - Fluxo real em QEMU com 3 processos usuário (`init`, `svc`, `cli`): boot -> init usermode+exit -> cliente envia ping -> negação explícita por direito ausente -> serviço recebe ping e responde pong -> cliente recebe pong -> `RDK:SCHED:HALT`.
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
-- M5 finalizado: IPC completo com syscalls nativas, validação de capabilities, scheduler round-robin e 3 processos usuário demonstrados com sucesso em QEMU.
+- A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. O M5 permanece aberto até comprovar a recuperação supervisionada de serviços.
 - M6 concluído: CI automatizada, documentação completa (ABI, memory-map, capabilities), boot test automatizado validado.
 - Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 
@@ -222,6 +254,64 @@ rdk-os/
 - `kernel/src/init.rs` - Processo init supervisor
 
 ---
+
+### Validação do kernel antes do Desktop
+
+- [x] Restringir buffers de syscalls à região física do processo corrente.
+- [x] Reconfigurar PMP na troca de contexto e provar que uma exceção de
+  acesso em U-mode é contida enquanto os outros processos continuam.
+- [x] Separar imagem RX da stack RW, com intervalo inacessível entre elas,
+  e verificar falhas de escrita em código e execução na stack.
+- [ ] Validar alocação e recuperação de memória no ciclo de vida do processo.
+- [ ] Validar delegação e revogação de capabilities, limpeza de recursos
+  no exit e reinício de serviço sob supervisão do init.
+- [ ] Validar preempção por temporizador, interrupções e regressões de rede
+  e armazenamento durante a execução dos processos.
+- [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
+  em uma instância de homologação dedicada no PVE. O convidado usa
+  QEMU RV64. A etapa gráfica segue os marcos M012 e M013.
+
+### Portabilidade e cobertura funcional do kernel
+
+A meta é cobrir os cenários de uso do Alpine Linux relevantes para
+Desktop, estação de trabalho e servidor leve com o microkernel
+independente do RDK. Alpine é a referência do sistema completo.
+O kernel RDK fornece isolamento, recursos e drivers. O espaço de
+usuário fornece init, ferramentas, runtime, empacotamento e serviços.
+Compatibilidade binária com aplicações Linux é uma frente opcional,
+com cobertura medida por aplicação e syscall.
+
+| Frente | Funcionalidade planejada | Evidência de entrega |
+|---|---|---|
+| Arquiteturas e boot | Manter RV64 e portar para x86-64, com uma base comum para Intel 64 e AMD64. Definir a interface entre o núcleo compartilhado e o código de boot, memória, interrupções e troca de contexto de cada CPU. | QEMU RV64 com o boot atual e QEMU q35 com UEFI no x86-64. A mesma suíte valida boot, init, isolamento e IPC nos dois alvos. |
+| x86-64 Intel e AMD | Receber o mapa de memória de UEFI, configurar paginação, exceções e APIC, identificar recursos por CPUID e iniciar processos em ring 3. Adicionar SMP e salvar contexto estendido conforme os recursos detectados. | Boot, IPC, proteção e preempção em emulação. Homologação separada em pelo menos uma máquina Intel e uma AMD, com modelo, firmware e configuração registrados. |
+| Processos e segurança | Loader ELF, memória virtual por processo, preempção, temporizadores, quotas e capabilities para IPC e dispositivos. Supervisão de serviços, recuperação de recursos e trilha de auditoria. | Aplicações Rust independentes carregadas no boot. Testes de uso autorizado, negação, contenção, reinício e exaustão de recursos sem corromper outros processos. |
+| Armazenamento e instalação | VirtIO Block e NVMe, VFS, sistema de arquivos persistente, instalação em disco, atualização assinada e recuperação de versão. | Instalação e boot do disco virtual. Testes de escrita, perda de energia simulada, reinício e rollback. |
+| Rede e serviços | Sockets TCP/UDP para apps, IPv4/IPv6, DNS, roteamento e firewall com políticas explícitas. | Aplicativos em modo usuário fazem consultas DNS e trocam dados IPv4/IPv6. Testes medem recuperação sob perda e comportamento sob carga. |
+| Periféricos e energia | USB/xHCI e HID, vídeo, áudio, relógio, sensores e gerenciamento de energia conforme a plataforma. ACPI em x86-64 e descrição de hardware apropriada em RV64. | Entradas e saídas funcionais nas configurações homologadas. Compatibilidade publicada por dispositivo e revisão de firmware. |
+| Operação e distribuição | Init supervisor, shell, ferramentas de diagnóstico, SDK, pacotes assinados, atualização e recuperação. | Fluxo completo de instalar, configurar rede, iniciar um serviço, atualizá-lo, coletar diagnóstico e restaurar a versão anterior. |
+
+**Ordem de entrega**
+
+1. Completar os critérios de maturidade e a homologação RV64 no PVE.
+2. Estabilizar as interfaces independentes de arquitetura e adicionar o
+   boot x86-64 no CI. Ampliar a suíte do x86-64 até cobrir processos,
+   memória, IPC, rede e armazenamento.
+3. Homologar x86-64 em Intel e AMD. Registrar diferenças de plataforma,
+   limitações de drivers e resultados por configuração.
+4. Validar o Aurora sobre o kernel e os drivers homologados nos
+   marcos M012 e M013.
+
+**Como medir a meta de melhoria**
+
+Publicar uma comparação reproduzível com Alpine em cargas equivalentes.
+Fixar a versão de referência, a configuração do convidado e os recursos
+de CPU, memória, disco e rede. Quando houver benchmarks físicos, usar o
+mesmo hardware para ambas as medições. Registrar tempo até o primeiro
+serviço pronto, memória em repouso, latência de IPC e I/O, vazão de rede
+e tempo de recuperação de serviço. Publicar resultados, regressões e
+recursos ainda ausentes. Declarar vantagem apenas para a carga e a
+métrica em que ela for demonstrada.
 
 ### Marco 6: Regressão e Conclusão
 
@@ -478,8 +568,9 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 - [ ] Código original (não cópia de outros sistemas)
 - [ ] Documentação em português claro, sem travessões
 - [ ] Licença MIT preservada
-- ****alterações prontas para revisão local***
-- Push, merge e abertura de PR ficam fora do escopo de cada marco
+- Versionar cada melhoria de código ou documentação em commits com escopo claro.
+- Publicar no remoto as melhorias validadas e registrar a revisão testada.
+- Corrigir regressões com novos commits que identifiquem a mudança anterior.
 - Testes automatizados passando
 - CI verde (quando aplicável)
 
@@ -500,7 +591,7 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 | M011 | Edição Server completa |
 | M012 | Compositor gráfico, RDK Aurora |
 | M013 | Desktop completo |
-| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query.|c"
+| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query. |
 | M015 | Release 1.0.0, auditoria de segurança |
 
 ---

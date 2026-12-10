@@ -25,7 +25,14 @@ pub struct TrapFrame {
     pub a0: usize, pub a1: usize, pub a2: usize, pub a3: usize,
     pub a4: usize, pub a5: usize, pub a6: usize, pub a7: usize,
     pub sepc: usize, pub sstatus: usize, pub stval: usize, pub scause: usize,
+    pub t3: usize, pub t4: usize, pub t5: usize, pub t6: usize,
 }
+
+const _: () = {
+    assert!(core::mem::offset_of!(TrapFrame, scause) == 240);
+    assert!(core::mem::offset_of!(TrapFrame, t3) == 248);
+    assert!(core::mem::size_of::<TrapFrame>() == 280);
+};
 
 impl TrapFrame {
     pub const fn zeroed() -> Self {
@@ -36,6 +43,7 @@ impl TrapFrame {
             s8: 0, s9: 0, s10: 0, s11: 0,
             a0: 0, a1: 0, a2: 0, a3: 0, a4: 0, a5: 0, a6: 0, a7: 0,
             sepc: 0, sstatus: 0, stval: 0, scause: 0,
+            t3: 0, t4: 0, t5: 0, t6: 0,
         }
     }
 }
@@ -46,6 +54,7 @@ pub struct Process {
     pub state: ProcState,
     pub tf: TrapFrame,
     pub pending: u32,
+    pub user_region: Option<crate::user_mem::UserRegion>,
     pub handle_table: HandleTable,
 }
 
@@ -56,6 +65,7 @@ impl Process {
             state: ProcState::Unused,
             tf: TrapFrame::zeroed(),
             pending: 0,
+            user_region: None,
             handle_table: HandleTable::new(),
         }
     }
@@ -208,7 +218,7 @@ pub fn proc_exit(pid: u32) {
 }
 
 pub fn proc_get(pid: u32) -> Option<&'static Process> {
-    let index = (pid as usize) - 1;
+    let index = (pid as usize).checked_sub(1)?;
     if index < MAX_PROCS {
         unsafe { PROC_TABLE[index].as_ref() }
     } else {
@@ -217,7 +227,7 @@ pub fn proc_get(pid: u32) -> Option<&'static Process> {
 }
 
 pub fn proc_get_mut(pid: u32) -> Option<&'static mut Process> {
-    let index = (pid as usize) - 1;
+    let index = (pid as usize).checked_sub(1)?;
     if index < MAX_PROCS {
         unsafe { PROC_TABLE[index].as_mut() }
     } else {

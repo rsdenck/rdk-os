@@ -10,11 +10,13 @@ mod uart;
 mod mem;
 mod paging;
 mod proc;
+mod user_mem;
 mod ipc;
-mod init_bin;
-mod svc_bin;
-mod cli_bin;
 mod fb;
+#[cfg(not(test))]
+mod drivers;
+#[cfg(not(test))]
+mod net;
 
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
@@ -22,6 +24,14 @@ use proc::{proc_create, proc_get_mut, ProcState, TrapFrame};
 
 extern "C" {
     fn context_restore(tf: *const TrapFrame) -> !;
+    static user_init_start: u8;
+    static user_init_end: u8;
+    static user_svc_start: u8;
+    static user_svc_end: u8;
+    static user_cli_start: u8;
+    static user_cli_end: u8;
+    static isolation_probe_start: u8;
+    static isolation_probe_end: u8;
 }
 
 // CSRs M-mode
@@ -42,11 +52,11 @@ const SYSCALL_IPC_RECV: usize = 12;
 
 // Endereços de usuário (RAM livre após o kernel)
 const USER_INIT_ADDR: usize = 0x8040_0000;
-const USER_INIT_STACK_TOP: usize = 0x8041_0000;
 const USER_SVC_ADDR: usize = 0x8050_0000;
-const USER_SVC_STACK_TOP: usize = 0x8051_0000;
 const USER_CLI_ADDR: usize = 0x8060_0000;
-const USER_CLI_STACK_TOP: usize = 0x8061_0000;
+const USER_PROBE_ADDR: usize = 0x8070_0000;
+const USER_PROBE_COUNT: usize = 3;
+const USER_MEMORY_END: usize = USER_PROBE_ADDR + USER_PROBE_COUNT * user_mem::REGION_SIZE;
 
 #[inline(always)]
 fn csrr(csr: usize) -> usize {
@@ -56,28 +66,6 @@ fn csrr(csr: usize) -> usize {
         CSR_MTVAL => { let v: usize; unsafe { core::arch::asm!("csrr {0}, mtval", out(reg) v, options(nomem, nostack)); } v }
         CSR_MSTATUS => { let v: usize; unsafe { core::arch::asm!("csrr {0}, mstatus", out(reg) v, options(nomem, nostack)); } v }
         _ => 0,
-    }
-}
-
-#[inline(always)]
-fn csrw(_csr: usize, _val: usize) {
-    // Não usado no caminho atual; mantido para compatibilidade mínima.
-}
-
-fn setup_pmp_allow_all() {
-    // Permite acesso U-mode a toda a memória (NAPOT, RWX).
-    // pmpaddr0 = 0x3fffffffffffff cobre todo o espaço de 64-bit.
-    // pmpcfg0 = 0x1f (A=NAPOT, R/W/X, bloqueado para U-mode).
-    let pmpaddr0: usize = usize::MAX >> 2;
-    let pmpcfg0: usize = 0x1f;
-    unsafe {
-        core::arch::asm!(
-            "csrw pmpaddr0, {addr}",
-            "csrw pmpcfg0, {cfg}",
-            addr = in(reg) pmpaddr0,
-            cfg = in(reg) pmpcfg0,
-            options(nomem, nostack)
-        );
     }
 }
 
@@ -156,18 +144,49 @@ fn load_user_image(addr: usize, code: &[u8]) {
     }
 }
 
+fn user_region() -> Option<user_mem::UserRegion> {
+    proc::proc_get(proc::current_pid()).and_then(|process| process.user_region)
+}
+
 fn user_range_ok(ptr: usize, len: usize) -> bool {
-    if len == 0 { return true; }
-    let end = match ptr.checked_add(len) {
-        Some(v) => v,
-        None => return false,
-    };
-    // RAM do QEMU virt: 0x80000000 .. 0x90000000 (256MB)
-    ptr >= 0x8000_0000 && end <= 0x9000_0000
+    len == 0 || user_region().is_some_and(|region| region.readable(ptr, len))
 }
 
 fn user_buf_ok(ptr: usize, len: usize, max: usize) -> bool {
     len <= max && user_range_ok(ptr, len)
+}
+
+/// The assembler and linker place each start/end pair around one PIC image.
+unsafe fn linked_image(start: *const u8, end: *const u8) -> &'static [u8] {
+    let len = (end as usize).checked_sub(start as usize).expect("user image bounds");
+    unsafe { core::slice::from_raw_parts(start, len) }
+}
+
+fn prepare_user(pid: u32, base: usize, code: &[u8], a0: usize, a1: usize, a2: usize) {
+    assert!(!code.is_empty() && code.len() <= user_mem::IMAGE_SIZE);
+    let region = user_mem::UserRegion::new(base);
+    load_user_image(base, code);
+    let process = proc_get_mut(pid).expect("user process");
+    process.user_region = Some(region);
+    process.tf = make_user_tf(base, region.stack_top(), a0, a1, a2);
+    process.state = ProcState::Ready;
+}
+
+fn dispatch_user(pid: u32) -> *mut TrapFrame {
+    let process = proc_get_mut(pid).expect("scheduled process");
+    process.user_region.expect("user region").activate();
+    process.state = ProcState::Running;
+    proc::set_current_pid(pid);
+    &mut process.tf
+}
+
+fn finish_user(pid: u32) -> *mut TrapFrame {
+    proc::proc_set_state(pid, ProcState::Exited);
+    if let Some(next) = proc::schedule_next(pid) {
+        return dispatch_user(next);
+    }
+    uart_write_line("RDK:SCHED:HALT");
+    net::idle()
 }
 
 fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize) -> TrapFrame {
@@ -184,20 +203,24 @@ fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize) -
 #[cfg(not(test))]
 #[no_mangle]
 pub extern "C" fn rust_main() -> ! {
-    mem_init();
+    mem_init(USER_INIT_ADDR, USER_MEMORY_END);
     proc::init();
-    setup_pmp_allow_all();
 
     // Processo init (modo usuário) - marcador de boot/usuário/exit controlado
     let init_pid = proc_create().expect("falha ao criar init");
     proc::set_current_pid(init_pid);
     // M5: selftest de endpoint/capabilities no contexto do processo init
     m5_selftest();
-    load_user_image(USER_INIT_ADDR, init_bin::INIT_CODE);
-    {
-        let p = proc_get_mut(init_pid).expect("init deve existir");
-        p.tf = make_user_tf(USER_INIT_ADDR, USER_INIT_STACK_TOP, 0, 0, 0);
-        p.state = ProcState::Ready;
+    let init_code = unsafe { linked_image(&raw const user_init_start, &raw const user_init_end) };
+    prepare_user(init_pid, USER_INIT_ADDR, init_code, 0, 0, 0);
+
+    let probe_code = unsafe {
+        linked_image(&raw const isolation_probe_start, &raw const isolation_probe_end)
+    };
+    for scenario in 0..USER_PROBE_COUNT {
+        let pid = proc_create().expect("isolation probe process");
+        let base = USER_PROBE_ADDR + scenario * user_mem::REGION_SIZE;
+        prepare_user(pid, base, probe_code, USER_INIT_ADDR, scenario, 0);
     }
 
     // M014: Integrar policy engine no processo init
@@ -205,10 +228,8 @@ pub extern "C" fn rust_main() -> ! {
     
     // Processo serviço (usuário): recebe ping e responde pong
     let svc_pid = proc_create().expect("falha ao criar svc");
-    load_user_image(USER_SVC_ADDR, svc_bin::SVC_CODE);
     // Processo cliente (usuário): envia ping, testa negação, recebe pong
     let cli_pid = proc_create().expect("falha ao criar cli");
-    load_user_image(USER_CLI_ADDR, cli_bin::CLI_CODE);
 
     // Endpoints IPC reais usados pelos processos usuário
     let ep_ping = ipc::create_endpoint("ping", svc_pid, 16).expect("falha ao criar endpoint ping");
@@ -221,8 +242,6 @@ pub extern "C" fn rust_main() -> ! {
         let p = proc_get_mut(svc_pid).expect("svc deve existir");
         let h_recv = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_ping, rights: svc_recv_rights, owner_pid: svc_pid }).expect("svc h_recv");
         let h_send = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_pong, rights: svc_send_rights, owner_pid: svc_pid }).expect("svc h_send");
-        p.tf = make_user_tf(USER_SVC_ADDR, USER_SVC_STACK_TOP, h_recv as usize, h_send as usize, 0);
-        p.state = ProcState::Ready;
         (h_recv, h_send)
     };
 
@@ -234,10 +253,14 @@ pub extern "C" fn rust_main() -> ! {
         let h_send = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_ping, rights: cli_send_rights, owner_pid: cli_pid }).expect("cli h_send");
         let h_nosend = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_ping, rights: cli_recv_rights, owner_pid: cli_pid }).expect("cli h_nosend");
         let h_recv_pong = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_pong, rights: cli_recv_rights, owner_pid: cli_pid }).expect("cli h_recv_pong");
-        p.tf = make_user_tf(USER_CLI_ADDR, USER_CLI_STACK_TOP, h_send as usize, h_nosend as usize, h_recv_pong as usize);
-        p.state = ProcState::Ready;
         (h_send, h_nosend, h_recv_pong)
     };
+
+    let svc_code = unsafe { linked_image(&raw const user_svc_start, &raw const user_svc_end) };
+    let cli_code = unsafe { linked_image(&raw const user_cli_start, &raw const user_cli_end) };
+    prepare_user(svc_pid, USER_SVC_ADDR, svc_code, svc_h_recv as usize, svc_h_send as usize, 0);
+    prepare_user(cli_pid, USER_CLI_ADDR, cli_code, cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize);
+    unsafe { core::arch::asm!("fence.i", options(nostack)) };
 
     uart_write_str("RDK:PROC:init pid=");
     uart_write_hex(init_pid as usize);
@@ -285,13 +308,11 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_line("+--------------------------------------+");
     uart_write_line("RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST");
 
+    drivers::probe();
+    net::init();
     uart_write_line("RDK:BOOT:OK");
 
-    // Inicia pelo init (primeiro processo usuário)
-    proc::set_current_pid(init_pid);
-    let initp = proc_get_mut(init_pid).expect("init");
-    initp.state = ProcState::Running;
-    unsafe { context_restore(&initp.tf as *const TrapFrame) }
+    unsafe { context_restore(dispatch_user(init_pid)) }
 }
 
 /// Handler de trap chamado pelo vetor em start.S.
@@ -313,6 +334,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
     }
 
     if cause == CAUSE_ECALL_U {
+        net::poll_from_user();
         let syscall_num = unsafe { (*tf).a7 };
         match syscall_num {
             SYSCALL_WRITE => {
@@ -320,7 +342,9 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let buf_len = unsafe { (*tf).a1 };
                 let mut i: usize = 0;
                 let max_len = if buf_len > 4096 { 4096 } else { buf_len };
+                let mut result = usize::MAX;
                 if user_range_ok(buf_ptr as usize, max_len) {
+                    result = max_len;
                     while i < max_len {
                         let byte = unsafe { buf_ptr.add(i).read_volatile() };
                         if byte == b'\n' {
@@ -336,36 +360,23 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                         i += 1;
                     }
                 }
-                unsafe { (*tf).sepc = epc + 4; }
+                unsafe {
+                    (*tf).a0 = result;
+                    (*tf).sepc = epc + 4;
+                }
             }
             SYSCALL_EXIT => {
                 let pid = proc::current_pid();
                 uart_write_str("RDK:PROC:exit pid=");
                 uart_write_hex(pid as usize);
                 uart_write_str("\r\n");
-                proc::proc_set_state(pid, ProcState::Exited);
-                if let Some(next) = proc::schedule_next(pid) {
-                    proc::proc_set_state(next, ProcState::Running);
-                    proc::set_current_pid(next);
-                    let next_tf = &mut proc::proc_get_mut(next).expect("next proc").tf as *mut TrapFrame;
-                    return next_tf;
-                } else {
-                    uart_write_line("RDK:SCHED:HALT");
-                    loop { unsafe { core::arch::asm!("wfi"); } }
-                }
+                return finish_user(pid);
             }
             SYSCALL_YIELD => {
                 unsafe { (*tf).sepc = epc + 4; }
                 let pid = proc::current_pid();
                 proc::proc_set_state(pid, ProcState::Ready);
-                if let Some(next) = proc::schedule_next(pid) {
-                    proc::proc_set_state(next, ProcState::Running);
-                    proc::set_current_pid(next);
-                    let next_tf = &mut proc::proc_get_mut(next).expect("next proc").tf as *mut TrapFrame;
-                    return next_tf;
-                }
-                // nenhum outro pronto: continua no atual
-                proc::proc_set_state(pid, ProcState::Running);
+                return dispatch_user(proc::schedule_next(pid).expect("yielding process is runnable"));
             }
             SYSCALL_IPC_ENDPOINT_CREATE => {
                 // a0=name_ptr, a1=name_len, a2=rights -> a0=handle_id or usize::MAX
@@ -428,7 +439,8 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let buf_len = unsafe { (*tf).a2 };
                 let pid = proc::current_pid();
                 let mut ret: usize = usize::MAX - (ipc::IPCError::InvalidArg as usize);
-                if user_buf_ok(buf_ptr as usize, buf_len, ipc::MAX_MSG_SIZE) {
+                if buf_len <= ipc::MAX_MSG_SIZE && (buf_len == 0 ||
+                    user_region().is_some_and(|region| region.writable(buf_ptr as usize, buf_len))) {
                     ret = match proc::proc_handle_rights(pid, handle_id) {
                         Some((ep_id, rights)) => {
                             if !proc::has_right(rights, proc::HandleRight::Receive) {
@@ -455,6 +467,17 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 unsafe { (*tf).sepc = epc + 4; }
             }
         }
+    } else if mstatus & (3 << 11) == 0 && cause >> (usize::BITS - 1) == 0 {
+        // Exceptions raised in U-mode terminate only the current process.
+        let pid = proc::current_pid();
+        uart_write_str("RDK:PROC:fault pid=");
+        uart_write_hex(pid as usize);
+        uart_write_str(" cause=");
+        uart_write_hex(cause);
+        uart_write_str(" addr=");
+        uart_write_hex(tval);
+        uart_write_line("");
+        return finish_user(pid);
     } else {
         uart_write_str("RDK:TRAP:unexpected cause=");
         uart_write_hex(cause);

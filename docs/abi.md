@@ -24,8 +24,8 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | Número | Nome | Descrição | Argumentos |
 |--------|------|-----------|------------|
 | `1` | `SYSCALL_WRITE` | Escreve bytes na UART | `a0`=ptr, `a1`=len |
-| `2` | `SYSCALL_EXIT` |encerra o processo corrente |: |
-| `3` | `SYSCALL_YIELD` | Cede a CPU (round-robin) |: |
+| `2` | `SYSCALL_EXIT` | Encerra o processo corrente | Nenhum |
+| `3` | `SYSCALL_YIELD` | Cede a CPU (round-robin) | Nenhum |
 | `10` | `SYSCALL_IPC_ENDPOINT_CREATE` | Cria endpoint IPC | `a0`=nome_ptr, `a1`=nome_len, `a2`=rights |
 | `11` | `SYSCALL_IPC_SEND` | Envia mensagem para endpoint | `a0`=handle_id, `a1`=msg_ptr, `a2`=msg_len |
 | `12` | `SYSCALL_IPC_RECV` | Recebe mensagem do endpoint | `a0`=handle_id, `a1`=buf_ptr, `a2`=buf_len |
@@ -37,11 +37,11 @@ Em caso de sucesso, `a0` contém:
 - O número de bytes lidos/escritos para write/recv
 - O handle criado para endpoint_create
 
-Em caso de erro, `a0` contém um código de erro negativo (ex.: `-(IPCError)`) e o trap é retornado ao modo usuário com `stval`/`scause` preenchidos.
+Para `write`, um buffer inválido retorna `usize::MAX` e o tamanho aceito é limitado a 4096 bytes. A criação de endpoint também usa `usize::MAX` para falhas. O envio IPC usa o valor positivo de `IPCError`. A recepção usa `usize::MAX - código` no erro.
 
 ## Estrutura de TrapFrame
 
-Definida em `kernel/src/proc.rs`, a estrutura salva todos os registradores durante um trap:
+Definida em `kernel/src/proc.rs`, a estrutura salva os registradores inteiros durante um trap:
 
 ```rust
 #[repr(C)]
@@ -55,6 +55,7 @@ pub struct TrapFrame {
     pub a0: usize, pub a1: usize, pub a2: usize, pub a3: usize,
     pub a4: usize, pub a5: usize, pub a6: usize, pub a7: usize,
     pub sepc: usize, pub sstatus: usize, pub stval: usize, pub scause: usize,
+    pub t3: usize, pub t4: usize, pub t5: usize, pub t6: usize,
 }
 ```
 
@@ -64,12 +65,10 @@ pub struct TrapFrame {
 - **User init address**: `0x80400000` (`USER_INIT_ADDR`)
 - **User svc address**: `0x80500000` (`USER_SVC_ADDR`)
 - **User cli address**: `0x80600000` (`USER_CLI_ADDR`)
-- **Stacks**:
-  - `USER_INIT_STACK_TOP`: `0x80410000`
-  - `USER_SVC_STACK_TOP`: `0x80510000`
-  - `USER_CLI_STACK_TOP`: `0x80610000`
-- **RAM range válida**: `0x80000000` a `0x90000000` (256MB)
-- **Check de usuário**: `user_range_ok(ptr, len)` verifica que `ptr >= 0x8000_0000` e `ptr + len <= 0x9000_0000`
+Cada processo dispõe de um slot físico de 64 KiB, com uma página RX
+para código, uma stack RW e uma faixa intermediária inacessível. As
+syscalls validam o tamanho e a permissão do buffer inteiro. Uma exceção em U-mode encerra o processo e
+cede a CPU a outro processo pronto. Veja o [mapa de memória](memory-map.md).
 
 ## Capabilities (Handles Rights)
 
@@ -95,7 +94,7 @@ pub fn has_right(rights: u8, right: HandleRight) -> bool {
 ## Endereços de Símbolos Externos
 
 - `_initial_stack_space`: Base da stack inicial do kernel (32KB)
-- `_kernel_trap_frame`: Frame de trap estático (256 bytes)
+- `_kernel_trap_frame`: Frame de trap estático (280 bytes)
 - `USER_INIT_ADDR`: `0x80400000` - Endereço onde o init usuário é carregado
 - `USER_SVC_ADDR`: `0x80500000` - Endereço do serviço usuário
 - `USER_CLI_ADDR`: `0x80600000` - Endereço do cliente usuário

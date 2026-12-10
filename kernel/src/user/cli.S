@@ -2,9 +2,14 @@
 # a0 = handle_send_ping (SEND no endpoint ping)
 # a1 = handle_nosend    (RECV-only no endpoint ping, para negação)
 # a2 = handle_recv_pong (RECV no endpoint pong)
-.section .text
-.globl _start
-_start:
+.section .rodata.user_cli, "a"
+.option push
+.option norelax
+.balign 4
+.global user_cli_start
+.global user_cli_end
+user_cli_start:
+    addi sp, sp, -64
     mv s0, a0              # h_send_ping
     mv s1, a1              # h_nosend (deny)
     mv s3, a2              # h_recv_pong
@@ -38,14 +43,14 @@ _start:
     # recv "pong"
 1:
     mv a0, s3
-    lla a1, buf
+    mv a1, sp
     li a2, 64
     li a7, 12              # SYSCALL_IPC_RECV
     ecall
     bltz a0, 2f
     li t3, 4
     bne a0, t3, 7f
-    lla t0, buf
+    mv t0, sp
     lbu t1, 0(t0)
     li t2, 0x70            # p
     bne t1, t2, 7f
@@ -99,5 +104,5 @@ msg_pong_ok:   .ascii "RDK:USER:CLI:PONG:OK\r\n"
 msg_send_fail: .ascii "RDK:USER:CLI:SEND:FAIL\r\n\0"
 msg_deny_fail: .ascii "RDK:USER:CLI:DENY:FAIL\r\n\0"
 msg_pong_bad:  .ascii "RDK:USER:CLI:PONG:BAD\r\n\0\0\0"
-.balign 8
-buf: .space 64
+user_cli_end:
+.option pop

@@ -5,6 +5,8 @@
 
 AuroraBridgeQt::AuroraBridgeQt(QObject* parent) : QObject(parent) {
     m_core = aurora_core_new();
+    // Sincroniza estado inicial do kernel/serviços a partir de contratos de arquivo quando disponíveis.
+    refreshKernelStatus();
 }
 
 AuroraBridgeQt::~AuroraBridgeQt() {
@@ -15,7 +17,12 @@ QString AuroraBridgeQt::activeDockItem() const { return m_activeDockItem; }
 QString AuroraBridgeQt::autonomousState() const { return m_autonomousState; }
 QString AuroraBridgeQt::serviceStatus() const { return m_serviceStatus; }
 QString AuroraBridgeQt::serviceMessage() const { return m_serviceMessage; }
-bool AuroraBridgeQt::launcherReflexRunning() const { return m_launcherReflexRunning; }
+bool AuroraBridgeQt::reducedMotion() const { return m_reducedMotion; }
+QString AuroraBridgeQt::networkStatus() const { return m_networkStatus; }
+bool AuroraBridgeQt::bootOk() const { return m_bootOk; }
+QString AuroraBridgeQt::kernelMessage() const { return m_kernelMessage; }
+int AuroraBridgeQt::ipcPingCount() const { return m_ipcPingCount; }
+int AuroraBridgeQt::ipcRecvCount() const { return m_ipcRecvCount; }
 
 void AuroraBridgeQt::sendCommand(const QString& cmdJson) {
     char* out = nullptr;
@@ -30,6 +37,15 @@ void AuroraBridgeQt::checkServices() {
     // Fluxo completo: CheckServices -> Rust -> service.status real ou DEMO fallback.
     char* out = nullptr;
     int rc = aurora_core_check_services(m_core, &out);
+    if (rc == 0 && out) {
+        refreshState(QString::fromUtf8(out));
+        aurora_string_free(out);
+    }
+}
+
+void AuroraBridgeQt::refreshKernelStatus() {
+    char* out = nullptr;
+    int rc = aurora_core_refresh_kernel_status(m_core, &out);
     if (rc == 0 && out) {
         refreshState(QString::fromUtf8(out));
         aurora_string_free(out);
@@ -53,6 +69,16 @@ void AuroraBridgeQt::refreshState(const QString& json) {
         m_serviceStatus = "Unknown";
     }
     m_serviceMessage = state.value("service_message").toString(m_serviceMessage);
-    m_launcherReflexRunning = state.value("launcher_reflex_running").toBool(false);
+    m_reducedMotion = state.value("reduced_motion").toBool(m_reducedMotion);
+    m_networkStatus = state.value("network_status").toString("Unknown");
+    m_bootOk = state.value("boot_ok").toBool(m_bootOk);
+    m_kernelMessage = state.value("kernel_message").toString(m_kernelMessage);
+    m_ipcPingCount = state.value("ipc_ping_count").toInt(m_ipcPingCount);
+    m_ipcRecvCount = state.value("ipc_recv_count").toInt(m_ipcRecvCount);
     emit stateChanged();
+}
+
+void AuroraBridgeQt::updateKernelStatus(const QString& statusJson) {
+    // Receber status do kernel via comando JSON
+    refreshState(statusJson);
 }

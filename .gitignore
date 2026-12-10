@@ -6,9 +6,6 @@ kernel.bin
 # Test artifacts
 boot.log
 
-# Lock file (optional for binaries)
-Cargo.lock
-
 # IDE
 .vscode/
 .idea/
@@ -27,3 +24,6 @@ qemu.stderr.log
 
 # Prototype build artifacts
 prototypes/aurora-qml/core/target/
+
+# Pacotes gerados pelo pipeline
+/dist/

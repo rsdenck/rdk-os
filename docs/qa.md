@@ -68,3 +68,31 @@ qemu-system-riscv64 -device help | grep -i gpu
 # (sem resultado)
 ```
 Causa comprovada: build/config QEMU sem device GPU e ramfb sem suporte DMA/fw_cfg compatível. Requisito para retomar: QEMU com virtio-gpu/ramfb DMA funcional em riscv64 virt, mais captura screendump/VNC correlacionada à UART.
+
+## Prova 3: UART do convidado na Visão geral do Aurora
+
+Execute na raiz do repositório, com Qt 6 e QEMU RV64 instalados.
+
+```bash
+./build.sh
+LOG_FILE=/tmp/rdk-desktop-serial.log ./test-boot.sh 10
+./prototypes/aurora-qml/host/test-bridge.sh /tmp/rdk-desktop-serial.log
+```
+
+O teste converte a UART em `kernel.status.json` e configura
+`RDK_KERNEL_STATUS_FILE` para o host Qt. Ele aciona a mesma função QML usada
+pelo botão **Verificar serviços** e confere o texto exibido na Visão geral
+e no MOUS. A execução gera uma captura do Aurora no host e informa seu
+caminho. O estado de serviços usa arquivos controlados para os casos
+disponível e indisponível. Os dados de boot e IPC vêm da UART do convidado.
+
+É possível abrir a mesma área de trabalho com o estado exportado do QEMU.
+
+```bash
+./scripts/kernel-status-from-log.sh /tmp/rdk-desktop-serial.log /tmp/rdk-kernel.status.json
+RDK_KERNEL_STATUS_FILE=/tmp/rdk-kernel.status.json \
+  ./prototypes/aurora-qml/host/build/aurora-host
+```
+
+O [pipeline CI/CD](ci.md) executa as provas de boot, rede e Aurora e testa
+os binários extraídos dos pacotes de distribuição.

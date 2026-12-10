@@ -6,3 +6,5 @@ edition = "2021"
 [[bin]]
 name = "rdk-kernel"
 path = "src/main.rs"
+[dependencies]
+smoltcp = { version = "0.12.0", default-features = false, features = ["medium-ethernet", "proto-ipv4", "proto-ipv6", "socket-dhcpv4", "socket-icmp", "socket-tcp", "socket-udp"] }

@@ -156,6 +156,46 @@ The core must not assume that all providers implement identical APIs or features
 
 ### RDK Aurora Desktop Preview
 
+### 6.5 MOUS - Assistente Visual
+
+O MOUS (sigla para interface visual do assistente) é o ponto de interação principal do usuário com o assistente de IA do RDK Aurora.
+
+**Aparência no Dock:**
+- Ícone pequeno de ondas violeta no dock inferior
+- Quando recebido foco (clique ou atalho teclado), expande para painel lateral
+
+**Painel Laterais (quando expandido):**
+- Esfera de água violeta (#A99BFF) que reage à atividade de áudio
+- Campo de texto editável para transcrição
+- Indicador de estado: "Ouvindo", "Processando", "Pronto"
+- Botão de pressionar para falar (voice input)
+- Quando há tarefa ativa, lista curta de etapas com status
+
+**Fluxo de uso diário:**
+1. **Área de trabalho aberta** - Usuário clica no ícone MOUS no dock
+2. **Ouvindo** - A esfera violeta reage ao microfone, o painel mostra transcrição em tempo real
+3. **Investigando** - MOUS consulta estado do serviço e mostra eventos recebidos via ponte QML→Qt→Rust
+4. **Aprovação necessária** - Se a política exigir confirmação, o painel destaca a ação em laranja (#FF6A00) e avisa sobre possíveis interrupções
+5. **Verificando** - Após ação autorizada, o painel mostra se o serviço voltou ao estado "Pronto"
+6. **Resposta final** - MOUS responde por voz e deixa resultado disponível para consulta
+
+**Estado do painel:**
+- **Recolhido** - Ícone discreto no dock, sem interferência no fluxo normal
+- **Expandido** - Painel lateral cobre parte da área de trabalho, mas as janelas permanecem acessíveis
+- **Durante diagnóstico** - A esfera intensifica a cor violeta para indicar atividade, o texto informa o estado preciso
+
+**Integração visual:**
+- Cores consistentes: violeta #A99BFF para o MOUS, laranja #FF6A00 para ações de confirmação, grafite #0B0B0D como fundo
+- O efeito espelhado (linha prateada fina) aparece no topo do painel quando ativo
+- O dock pode ter reflexo curto abaixo do ícone MOUS quando este está ativo
+
+![Desktop Aurora - MOUS](img/Desktop%20Aurora%20-MOUS.png)
+
+**Na primeira versão:**
+- Área de trabalho, Launcher, Visão geral e MOUS por texto
+- Essas quatro superfícies já mostram o Aurora como um desktop
+- Permitem validar o fluxo: abrir Visão geral, chamar o MOUS, clicar em Verificar serviços e ver o resultado chegar pela ponte QML → Qt → Rust
+
 ![RDK Aurora Desktop with the MOUS assistant](img/Desktop%20Aurora%20-%20MOUS.png)
 
 *Design concept for the RDK Aurora desktop.*
@@ -206,6 +246,12 @@ The core must not assume that all providers implement identical APIs or features
 - rdk-ai-desktop
 
 The final graphics backend and rendering technology remain subject to a dedicated technical evaluation.
+
+### 6.6 Rede nativa no QEMU
+
+O RDK OS obtém endereço por DHCPv4 e executa um aplicativo de diagnóstico
+TCP e UDP no convidado RV64. `./run-qemu.sh --network` expõe o echo em
+`127.0.0.1:47030` no host. Veja a [arquitetura e a validação da rede](docs/network.md).
 
 ## 7. Security and Cryptography
 
