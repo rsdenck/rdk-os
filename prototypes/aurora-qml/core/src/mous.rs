@@ -22,12 +22,26 @@ pub enum VoiceEvent {
     Tick,
 }
 
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+pub enum VoicePanel {
+    #[default]
+    None,
+    Performance,
+    Network,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct VoiceState {
     pub state: AutonomousState,
     pub input_level: f32,
     pub output_level: f32,
     pub diagnostic: String,
+    #[serde(default)]
+    pub panel: VoicePanel,
+    #[serde(default)]
+    pub network_status: NetworkStatus,
+    #[serde(default)]
+    pub pinned_right: bool,
 }
 
 impl Default for VoiceState {
@@ -37,6 +51,9 @@ impl Default for VoiceState {
             input_level: 0.0,
             output_level: 0.0,
             diagnostic: String::new(),
+            panel: VoicePanel::None,
+            network_status: NetworkStatus::Unknown,
+            pinned_right: false,
         }
     }
 }
@@ -73,7 +90,9 @@ pub struct VoiceSession {
 #[derive(Debug, PartialEq, Eq)]
 enum Intent {
     Status,
+    Performance,
     Network,
+    PinRight,
     Cancel,
     Close,
     Unsupported,
@@ -97,7 +116,11 @@ fn intent(text: &str) -> Intent {
         .to_lowercase();
     match normalized.as_str() {
         "verifique os serviços" | "status do sistema" | "estado do sistema" => Intent::Status,
-        "e a rede" | "estado da rede" => Intent::Network,
+        "mostre o consumo de cpu e memória" | "consumo de cpu e memória" => Intent::Performance,
+        "e a rede" | "estado da rede" | "agora veja minha internet" | "veja minha internet" => {
+            Intent::Network
+        }
+        "fique no canto direito" => Intent::PinRight,
         "cancelar" => Intent::Cancel,
         "encerrar" => Intent::Close,
         _ => Intent::Unsupported,
@@ -198,14 +221,22 @@ impl VoiceSession {
     fn execute(&mut self, action: Intent) {
         let response = match action {
             Intent::Status => {
+                self.view.panel = VoicePanel::None;
                 let snapshot = read_kernel_status();
                 let response = snapshot.kernel_message.clone();
                 self.context = Some(snapshot);
                 response
             }
+            Intent::Performance => {
+                self.view.panel = VoicePanel::Performance;
+                "O monitor foi aberto. O convidado ainda não publica medições de CPU e memória."
+                    .into()
+            }
             Intent::Network => {
+                self.view.panel = VoicePanel::Network;
                 let snapshot = self.context.get_or_insert_with(read_kernel_status);
-                match snapshot.network_status {
+                self.view.network_status = snapshot.network_status;
+                match self.view.network_status {
                     NetworkStatus::Ipv4Configured => {
                         "O convidado recebeu um endereço IPv4 por DHCP."
                     }
@@ -215,6 +246,10 @@ impl VoiceSession {
                     NetworkStatus::Unknown => "O snapshot do kernel não contém dados de rede.",
                 }
                 .into()
+            }
+            Intent::PinRight => {
+                self.view.pinned_right = true;
+                "Vou ficar no canto direito durante esta conversa.".into()
             }
             Intent::Unsupported => {
                 "Essa ação não está autorizada ou o serviço não está integrado nesta sessão.".into()
@@ -333,6 +368,23 @@ mod tests {
             session.update(VoiceEvent::Cancel).state,
             AutonomousState::Repouso
         );
+    }
+
+    #[test]
+    fn navigation_commands_and_session_reset() {
+        assert_eq!(
+            intent("MOUS, mostre o consumo de CPU e memória"),
+            Intent::Performance
+        );
+        assert_eq!(intent("agora veja minha internet"), Intent::Network);
+        assert_eq!(intent("MOUS, fique no canto direito"), Intent::PinRight);
+
+        let mut session = VoiceSession::default();
+        session.view.panel = VoicePanel::Network;
+        session.view.pinned_right = true;
+        let view = session.update(VoiceEvent::Cancel);
+        assert_eq!(view.panel, VoicePanel::None);
+        assert!(!view.pinned_right);
     }
 
     #[test]

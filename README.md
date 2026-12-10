@@ -166,10 +166,13 @@ Veja a [diretriz, execução e critérios de aceite](MOUS.md).
 
 ![Orbe violeta de voz sobre o desktop Aurora](img/Orbe%20violeta%20de%20voz%20no%20Aurora.png)
 
+![MOUS ao lado do monitor de CPU e memória](img/MOUS%20mostra%20CPU%20e%20mem%C3%B3ria.png)
+
 ![Conceito inicial do MOUS no RDK OS Aurora](img/MOUS.png)
 
-A primeira imagem orienta a interface de esfera única. A segunda
-registra o conceito inicial com painel.
+As duas primeiras referências orientam a esfera única e seu deslocamento
+ao lado do painel ativo. Os percentuais na imagem do monitor são
+ilustrativos. A última imagem registra o conceito inicial com painel.
 
 ### 6.1 Official Color Tokens
 | Token | Hex |

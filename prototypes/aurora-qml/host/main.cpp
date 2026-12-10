@@ -4,6 +4,7 @@
 #include <QQmlContext>
 #include <QImage>
 #include <QQuickItem>
+#include <QRectF>
 #include <QQuickWindow>
 #include <memory>
 #include <QTimer>
@@ -27,26 +28,49 @@ static void runMousProof(QQuickWindow *window, AuroraBridgeQt &bridge) {
     QObject::connect(&bridge, &AuroraBridgeQt::stateChanged, window, [window, &bridge, previous]() {
         const QString state = bridge.mousState();
         if (state == *previous) return;
-        const bool firstSpeech = state == "Falando" && !window->property("mousProofCaptured").toBool();
         *previous = state;
         qInfo().noquote() << "AURORA_MOUS_STATE=" << state;
-        if (firstSpeech) {
-            const QString path = qEnvironmentVariable("AURORA_MOUS_SCREENSHOT");
-            window->setProperty("mousProofCaptured", true);
-            QTimer::singleShot(170, window, [window, path]() {
-                if (!window->property("mousVisible").toBool()
-                    || (!path.isEmpty() && !window->grabWindow().save(path))) {
+        if (state != "Falando" || bridge.mousPanel() == "None") return;
+
+        const QString panel = bridge.mousPanel();
+        const bool pinned = bridge.mousPinnedRight();
+        QTimer::singleShot(490, window, [window, panel, pinned]() {
+            const QRectF orb = window->property("voiceOrbBounds").toRectF();
+            const QRectF target = window->property("voicePanelBounds").toRectF();
+            const qreal width = window->property("voiceWidth").toReal();
+            const qreal bottom = window->property("voiceBottom").toReal();
+            const qreal margin = window->property("voiceMargin").toReal();
+            const bool inside = orb.left() >= 0 && orb.top() >= 0
+                && orb.right() <= width && orb.bottom() <= bottom;
+            const bool beside = pinned
+                ? qAbs(orb.right() - (width - margin)) < 1.0
+                    && qAbs(orb.bottom() - (bottom - margin)) < 1.0
+                : orb.right() <= target.left();
+            if (!window->property("mousVisible").toBool()
+                || !window->property("voicePanelVisible").toBool()
+                || !inside || !beside || orb.intersects(target)) {
+                QCoreApplication::exit(1);
+                return;
+            }
+
+            qInfo().noquote() << "AURORA_MOUS_PLACEMENT=" << panel << pinned;
+            if (panel == "Performance" && !pinned && !window->property("mousProofCaptured").toBool()) {
+                const QString path = qEnvironmentVariable("AURORA_MOUS_SCREENSHOT");
+                if (!path.isEmpty() && !window->grabWindow().save(path)) {
                     QCoreApplication::exit(1);
+                    return;
                 }
-            });
-        }
+                window->setProperty("mousProofCaptured", true);
+            }
+        });
     });
 
     if (!QMetaObject::invokeMethod(window, "activateMous")) {
         QCoreApplication::exit(1);
         return;
     }
-    QTimer::singleShot(3300, window, [window, &bridge, focus]() {
+    const int proofDuration = qEnvironmentVariableIsSet("RDK_MOUS_TRANSCRIBER") ? 7300 : 3300;
+    QTimer::singleShot(proofDuration, window, [window, &bridge, focus]() {
         bridge.sendCommand(R"({"Mous":"Cancel"})");
         QTimer::singleShot(250, window, [window, focus]() {
             const bool hidden = !window->property("mousVisible").toBool();
@@ -79,6 +103,8 @@ int main(int argc, char *argv[]) {
     if (qEnvironmentVariableIsSet("AURORA_MOUS_PROOF")) {
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
         if (!window) return 1;
+        if (qEnvironmentVariableIntValue("AURORA_MOUS_PROOF_NARROW") == 1)
+            window->resize(800, 580);
         window->requestActivate();
         QTimer::singleShot(100, window, [window, &bridge]() { runMousProof(window, bridge); });
         return app.exec();

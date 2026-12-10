@@ -22,6 +22,7 @@ identificadores originais.
 | [#17](https://github.com/rsdenck/rdk-os/issues/17) | Áudio nativo, reconhecimento local e níveis efetivos de captura e reprodução. |
 | [#18](https://github.com/rsdenck/rdk-os/issues/18) | Serviço e overlay funcionando na sessão Aurora dentro do guest RV64. |
 | [#19](https://github.com/rsdenck/rdk-os/issues/19) | Serviços autorizados, pesquisa, rascunho e envio verificado usando caixa de teste. |
+| [#20](https://github.com/rsdenck/rdk-os/issues/20) | Telemetria real de CPU e memória do convidado para painel e voz. |
 
 ## Evidência local
 

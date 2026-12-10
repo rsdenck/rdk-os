@@ -537,9 +537,10 @@ contexto de voz e critérios de integração nativa. O [backlog do MOUS](ISSUES.
 
 | Entrega | Situação |
 |---|---|
-| Overlay, atalho, cancelamento e movimento reduzido | Implementados no protótipo do host Qt. |
+| Overlay, atalho, cancelamento e movimento reduzido | Implementados no host Qt. A esfera acompanha o painel ativo e pode ficar fixada no canto pela sessão. |
 | Sessão Rust, consulta ao snapshot do kernel e continuação sobre rede | Implementadas no host. A prova usa adaptadores controlados e aceita a UART do QEMU como fonte dos dados. |
 | Captura, reconhecimento local, palavra-chave, síntese e reprodução na sessão nativa | Pendentes. O host tem contratos para adaptadores e saída opcional via eSpeak NG. Falta integrar `rdk-audio` e medir os níveis de áudio efetivamente capturado e reproduzido. |
+| Telemetria de CPU e memória | O monitor já abre no host. Medições do convidado dependem do [issue #20](https://github.com/rsdenck/rdk-os/issues/20). |
 | Navegador, e-mail, arquivos, planilhas e gerenciador de serviços | Pendentes dos contratos autorizados do RDK OS. |
 | Inicialização do MOUS na imagem padrão do Aurora | Pendente da sessão no guest, do runtime gráfico e do carregamento de serviços Rust em modo usuário. |
 

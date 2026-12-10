@@ -22,8 +22,22 @@ ApplicationWindow {
     readonly property alias serviceFocusTarget: serviceCheckButton
     readonly property alias overviewServiceText: serviceMessageLabel.text
     readonly property bool mousVisible: orb.visible
+    readonly property string voiceTopic: bridge ? bridge.mousPanel : "None"
+    readonly property bool voicePinned: bridge ? bridge.mousPinnedRight : false
+    readonly property rect voiceOrbBounds: Qt.rect(orb.x, orb.y, orb.width, orb.height)
+    readonly property rect voicePanelBounds: Qt.rect(topicPanel.x, topicPanel.y, topicPanel.width, topicPanel.height)
+    readonly property bool voicePanelVisible: topicPanel.visible
+    readonly property real voiceBottom: dock.y
+    readonly property real voiceWidth: contentItem.width
+    readonly property int voiceMargin: 24
     property bool overviewOpen: true
     property string maximizedPanel: ""
+
+    function networkText(status) {
+        if (status === "Ipv4Configured") return "IPv4 configurado por DHCP"
+        if (status === "VirtioReady") return "VirtIO ativo · sem concessão IPv4"
+        return "Sem dados de rede"
+    }
 
     function checkServices() {
         if (bridge) {
@@ -146,8 +160,9 @@ ApplicationWindow {
         anchors.topMargin: 32
         anchors.bottom: dock.top
         anchors.bottomMargin: 24
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: root.maximizedPanel ? parent.width - 48 : Math.min(980, parent.width - 48)
+        x: topicPanel.visible ? root.voiceMargin : (parent.width - width) / 2
+        width: topicPanel.visible ? Math.min(560, (topicPanel.x - 48) * 0.67)
+            : root.maximizedPanel ? parent.width - 48 : Math.min(980, parent.width - 48)
         spacing: 24
 
         DesktopPanel {
@@ -178,9 +193,7 @@ ApplicationWindow {
                 id: networkRow
                 label: "Rede do convidado"
                 readonly property string status: root.bridge ? root.bridge.networkStatus : "Unknown"
-                value: status === "Ipv4Configured" ? "IPv4 configurado por DHCP"
-                     : status === "VirtioReady" ? "VirtIO ativo · sem concessão IPv4"
-                     : "Sem dados de rede"
+                value: root.networkText(status)
             }
 
             Label {
@@ -263,21 +276,90 @@ ApplicationWindow {
         onTriggered: root.bridge.sendCommand('{"Mous":"Tick"}')
     }
 
+    Rectangle {
+        id: topicPanel
+        z: 60
+        width: Math.max(220, Math.min(360, parent.width * 0.31))
+        height: 152
+        x: parent.width - width - root.voiceMargin
+        y: Math.max(root.voiceMargin, (dock.y - height) / 2)
+        visible: root.voiceTopic !== "None"
+        radius: 14
+        color: "#F51A1F2C"
+        border.color: "#727B99"
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 10
+
+            Label {
+                text: root.voiceTopic === "Performance" ? "Monitor do sistema" : "Rede do convidado"
+                color: "#F3F7FC"
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+            }
+
+            StatusRow {
+                visible: root.voiceTopic === "Performance"
+                label: "CPU"
+                value: "Sem medição"
+            }
+
+            StatusRow {
+                visible: root.voiceTopic === "Performance"
+                label: "Memória"
+                value: "Sem medição"
+            }
+
+            Label {
+                visible: root.voiceTopic === "Network"
+                Layout.fillWidth: true
+                text: root.networkText(root.bridge ? root.bridge.mousNetworkStatus : "Unknown")
+                color: "#C9D3DD"
+                wrapMode: Text.Wrap
+            }
+
+            Item { Layout.fillHeight: true }
+        }
+    }
+
     MousOrb {
         id: orb
-        anchors.centerIn: parent
+        readonly property real idealSize: Math.min(root.width, root.height) * 0.40
+        readonly property real spaceLeftOfPanel: topicPanel.x - (root.overviewOpen
+            ? desktopArea.x + desktopArea.width : root.voiceMargin) - 2 * root.voiceMargin
+        readonly property real spaceBelowPanel: dock.y - topicPanel.y - topicPanel.height - 2 * root.voiceMargin
+        readonly property real pinnedSize: Math.min(idealSize, Math.max(96, spaceBelowPanel))
+        readonly property real centeredY: (dock.y - height) / 2
+
         z: 50
-        width: Math.min(root.width, root.height) * 0.46
+        width: root.voicePinned ? pinnedSize
+            : topicPanel.visible ? Math.min(idealSize, Math.max(96, spaceLeftOfPanel)) : idealSize
         height: width
+        x: root.voicePinned ? parent.width - width - root.voiceMargin
+            : topicPanel.visible ? topicPanel.x - width - root.voiceMargin : (parent.width - width) / 2
+        y: root.voicePinned ? dock.y - height - root.voiceMargin
+            : topicPanel.visible ? Math.max(root.voiceMargin, topicPanel.y + (topicPanel.height - height) / 2)
+            : centeredY
         voiceState: root.bridge ? root.bridge.mousState : "Repouso"
         inputLevel: root.bridge ? root.bridge.mousInputLevel : 0
         outputLevel: root.bridge ? root.bridge.mousOutputLevel : 0
         accessibleStatus: root.bridge ? root.bridge.mousDiagnostic : ""
         animate: !root.reducedMotion
+        inclination: topicPanel.visible ? (root.voicePinned ? -1 : 1) : 0
         simple: GraphicsInfo.api === GraphicsInfo.Software
         visible: opacity > 0
         opacity: voiceState === "Repouso" ? 0 : 1
         scale: 0.94 + opacity * 0.06
         Behavior on opacity { NumberAnimation { duration: root.reducedMotion ? 0 : 180 } }
+        Behavior on x {
+            enabled: orb.visible && !root.reducedMotion
+            NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+        }
+        Behavior on y {
+            enabled: orb.visible && !root.reducedMotion
+            NumberAnimation { duration: 420; easing.type: Easing.OutCubic }
+        }
     }
 }

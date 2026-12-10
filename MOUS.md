@@ -31,6 +31,30 @@ dito logo após “MOUS”. O atalho `Ctrl+Alt+M` é uma alternativa no Aurora.
 tarefa cancelável. A sessão expira quando falta progresso, e a captura
 fica suspensa durante a resposta sintetizada para evitar realimentação.
 
+## Movimento no desktop
+
+- **Deslocamento.** A esfera aparece no centro ao ativar a sessão.
+  “MOUS, mostre o consumo de CPU e memória” abre o monitor à direita e
+  desloca a esfera para o espaço livre ao lado do painel. A trajetória
+  desacelera na chegada e a área do painel permanece legível. Ao pedir
+  “agora veja minha internet”, o painel muda para rede. A esfera fica
+  perto do assunto atual enquanto durar a explicação.
+- **Posição escolhida.** “MOUS, fique no canto direito” fixa a esfera
+  abaixo do painel, respeitando bordas e dock. A posição continua fixa
+  ao mudar de assunto e é liberada quando a sessão termina.
+- **Durante a fala.** A esfera flutua de leve e inclina as ondas na
+  direção do painel. O nível de áudio aumenta o brilho e a flutuação.
+  Nas pausas o movimento desacelera, e a esfera estabiliza quando volta
+  a ouvir. Com movimento reduzido, a posição muda sem trajetória,
+  a esfera fica estática e o nível de áudio pode modular o brilho.
+- **Dados reais.** Rust fornece estado, painel ativo, posição fixada
+  e nível de reprodução. O Aurora resolve a posição livre, e o QML
+  aplica o movimento. O painel de rede apresenta o snapshot usado na
+  fala. CPU e memória aparecem como “Sem medição” até o guest publicar
+  telemetria ([issue #20](https://github.com/rsdenck/rdk-os/issues/20)). Os valores de 12% e 42% da
+  [referência](img/MOUS%20mostra%20CPU%20e%20mem%C3%B3ria.png) são
+  ilustrativos.
+
 ## Integrações e permissões
 
 | Capacidade | Contrato esperado |
@@ -96,7 +120,7 @@ python3 scripts/test-network.py --serial-log /tmp/rdk-mous.uart
 ```
 
 A prova Qt offscreen gera `mous-host.png` e verifica estados, foco,
-cancelamento, contexto da consulta de rede e negação de ação fora do
+cancelamento, troca de painel, posição fixada, contexto da consulta de rede e negação de ação fora do
 conjunto autorizado. Os adaptadores de prova entregam texto controlado
 e registram o texto que seria falado. Essa execução não mede som real.
 Os dados de boot e rede vêm do convidado RV64 pela UART. A renderização,

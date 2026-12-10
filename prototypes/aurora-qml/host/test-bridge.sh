@@ -65,8 +65,11 @@ if [[ -f "$MOUS_FIXTURES/count" ]]; then read -r count < "$MOUS_FIXTURES/count";
 printf '%s\n' "$((count + 1))" > "$MOUS_FIXTURES/count"
 case "$count" in
   0) printf 'MOUS, estado do sistema\n' ;;
-  1) printf 'e a rede?\n' ;;
-  2) printf 'envie um e-mail\n' ;;
+  1) printf 'MOUS, mostre o consumo de CPU e memória\n' ;;
+  2) printf 'agora veja minha internet\n' ;;
+  3) printf 'MOUS, fique no canto direito\n' ;;
+  4) printf 'consumo de CPU e memória\n' ;;
+  5) printf 'envie um e-mail\n' ;;
   *) exec sleep 6 ;;
 esac
 SH
@@ -75,19 +78,24 @@ cat > "$TMP/speaker" <<'SH'
 set -euo pipefail
 cat >> "$MOUS_FIXTURES/spoken.txt"
 printf '\n' >> "$MOUS_FIXTURES/spoken.txt"
-exec sleep 0.35
+exec sleep 0.70
 SH
 chmod +x "$TMP/transcriber" "$TMP/speaker"
 printf '0\n' > "$TMP/count"
 : > "$TMP/spoken.txt"
 AURORA_MOUS_PROOF=1 AURORA_MOUS_SCREENSHOT="$TMP/mous-host.png" MOUS_FIXTURES="$TMP" \
     RDK_MOUS_TRANSCRIBER="$TMP/transcriber" RDK_MOUS_SPEAKER="$TMP/speaker" \
-    timeout 10 "$HOST" >"$TMP/mous.log" 2>&1 || { cat "$TMP/mous.log"; exit 1; }
+    timeout 15 "$HOST" >"$TMP/mous.log" 2>&1 || { cat "$TMP/mous.log"; exit 1; }
 for state in Ouvindo Processando Executando Falando Repouso; do
     grep -Fx "AURORA_MOUS_STATE= $state" "$TMP/mous.log"
 done
 test -s "$TMP/mous-host.png"
-test "$(wc -l < "$TMP/spoken.txt")" -eq 3
+test "$(wc -l < "$TMP/spoken.txt")" -eq 6
+grep -Fx 'AURORA_MOUS_PLACEMENT= Performance false' "$TMP/mous.log"
+grep -Fx 'AURORA_MOUS_PLACEMENT= Network false' "$TMP/mous.log"
+grep -Fx 'AURORA_MOUS_PLACEMENT= Network true' "$TMP/mous.log"
+grep -Fx 'AURORA_MOUS_PLACEMENT= Performance true' "$TMP/mous.log"
+grep -Fq 'ainda não publica medições de CPU e memória' "$TMP/spoken.txt"
 grep -Fq "não está autorizada" "$TMP/spoken.txt"
 grep -Fx 'AURORA_MOUS_FOCUS_KEPT= true' "$TMP/mous.log"
 if [[ $# -gt 0 ]] && grep -Fq '"network_status":"Ipv4Configured"' "$TMP/kernel.status.json"; then

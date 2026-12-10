@@ -59,6 +59,9 @@ void AuroraBridgeQt::refreshState(const QString& json) {
     const auto mous = state.value("mous").toObject();
     if (!mous.isEmpty()) {
         m_mousState = mous.value("state").toString();
+        m_mousNetworkStatus = mous.value("network_status").toString("Unknown");
+        m_mousPanel = mous.value("panel").toString("None");
+        m_mousPinnedRight = mous.value("pinned_right").toBool();
         m_mousInputLevel = mous.value("input_level").toDouble();
         m_mousOutputLevel = mous.value("output_level").toDouble();
         m_mousDiagnostic = mous.value("diagnostic").toString();

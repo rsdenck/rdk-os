@@ -8,6 +8,13 @@ Canvas {
     property real outputLevel: 0
     property string accessibleStatus: ""
     property bool simple: false
+    property real inclination: 0
+    property real speechMotion: animate && voiceState === "Falando" ? (0.25 + 0.75 * outputLevel) : 0
+    transform: Translate { y: Math.sin(orb.phase) * 4 * orb.speechMotion }
+    Behavior on speechMotion {
+        enabled: orb.animate
+        NumberAnimation { duration: 220; easing.type: Easing.OutSine }
+    }
     readonly property real level: voiceState === "Ouvindo" ? inputLevel
         : voiceState === "Falando" ? outputLevel : 0
     readonly property color contour: voiceState === "AguardandoAprovacao" ? "#FFD28C"
@@ -18,6 +25,8 @@ Canvas {
     onPhaseChanged: requestPaint()
     onVoiceStateChanged: requestPaint()
     onLevelChanged: requestPaint()
+    onSpeechMotionChanged: requestPaint()
+    onInclinationChanged: requestPaint()
     onSimpleChanged: requestPaint()
     onVisibleChanged: { if (visible) requestPaint() }
     onWidthChanged: requestPaint()
@@ -60,6 +69,7 @@ Canvas {
         for (let i = 0; i < layers; i++) {
             const ordinate = u => y + r * (-0.58 + i * 1.16 / (layers - 1))
                 + r * (0.15 + orb.level * 0.12) * Math.sin(u * 8.5 + i * 0.7 - phase)
+                - (u - 0.5) * r * 0.16 * orb.inclination * orb.speechMotion
             ctx.beginPath()
             for (let j = 0; j <= steps; j++) {
                 const u = j / steps

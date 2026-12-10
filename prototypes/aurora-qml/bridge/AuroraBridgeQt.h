@@ -5,6 +5,9 @@
 
 class AuroraBridgeQt : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString mousNetworkStatus READ mousNetworkStatus NOTIFY stateChanged)
+    Q_PROPERTY(QString mousPanel READ mousPanel NOTIFY stateChanged)
+    Q_PROPERTY(bool mousPinnedRight READ mousPinnedRight NOTIFY stateChanged)
     Q_PROPERTY(QString mousState READ mousState NOTIFY stateChanged)
     Q_PROPERTY(double mousInputLevel READ mousInputLevel NOTIFY stateChanged)
     Q_PROPERTY(double mousOutputLevel READ mousOutputLevel NOTIFY stateChanged)
@@ -22,6 +25,9 @@ class AuroraBridgeQt : public QObject {
 public:
     explicit AuroraBridgeQt(QObject* parent = nullptr);
     ~AuroraBridgeQt();
+    QString mousNetworkStatus() const { return m_mousNetworkStatus; }
+    QString mousPanel() const { return m_mousPanel; }
+    bool mousPinnedRight() const { return m_mousPinnedRight; }
     QString mousState() const { return m_mousState; }
     double mousInputLevel() const { return m_mousInputLevel; }
     double mousOutputLevel() const { return m_mousOutputLevel; }
@@ -45,6 +51,9 @@ signals:
 private:
     void refreshState(const QString& json);
     void* m_core = nullptr;
+    QString m_mousNetworkStatus = "Unknown";
+    QString m_mousPanel = "None";
+    bool m_mousPinnedRight = false;
     QString m_mousState = "Repouso";
     double m_mousInputLevel = 0.0;
     double m_mousOutputLevel = 0.0;
