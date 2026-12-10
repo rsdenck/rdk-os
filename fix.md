@@ -59,3 +59,16 @@
     - `RDK:SCHED:HALT`
 - **Teste de regressão fortalecido**: `test-boot.sh` agora exige ordem `BOOT_OK -> INIT_OK -> PROC_EXIT`, falha em `TRAP unexpected`/`FAIL/BAD`, e exige marcadores M5 de ping/pong/negação.
 - **Status**: sem regressão observada.
+
+## Isolamento de memória e contenção de processos
+
+O boot passa a configurar PMP para cada processo e separa a imagem RX
+da stack RW. As syscalls conferem a permissão do buffer na região do
+processo corrente. O kernel salva todos os registradores inteiros e
+mantém um frame separado para traps de M-mode. As imagens de usuário
+passam a ser montadas pelo build a partir das fontes assembly.
+
+A prova em `test-boot.sh` exige negação de ponteiros e três falhas
+esperadas de PMP antes de validar que o IPC ping/pong ainda completa.
+O teste de DHCP, TCP/UDP, IPv6 link-local e xHCI também passou com
+o kernel protegido.

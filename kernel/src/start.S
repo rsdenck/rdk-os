@@ -77,6 +77,10 @@ trap_vector:
     sd a5, 192(a0)
     sd a6, 200(a0)
     sd a7, 208(a0)
+    sd t3, 248(a0)
+    sd t4, 256(a0)
+    sd t5, 264(a0)
+    sd t6, 272(a0)
 
     csrr t0, mepc
     sd t0, 216(a0)
@@ -93,8 +97,8 @@ trap_vector:
     li t0, 32768
     add sp, sp, t0
 
-    # mscratch = ponteiro do frame atual (para próximo trap)
-    csrw mscratch, s0
+    # Kernel-mode faults must use the kernel frame.
+    csrw mscratch, zero
 
     # Chama handler Rust: trap_handler(tf_ptr) -> tf_ptr
     mv a0, s0
@@ -151,6 +155,10 @@ context_restore_from_s0:
     ld a5, 192(a0)
     ld a6, 200(a0)
     ld a7, 208(a0)
+    ld t3, 248(a0)
+    ld t4, 256(a0)
+    ld t5, 264(a0)
+    ld t6, 272(a0)
     ld a0, 152(a0)
     mret
 
@@ -188,6 +196,10 @@ context_save:
     sd a5, 192(a0)
     sd a6, 200(a0)
     sd a7, 208(a0)
+    sd t3, 248(a0)
+    sd t4, 256(a0)
+    sd t5, 264(a0)
+    sd t6, 272(a0)
     csrr t0, mepc
     sd t0, 216(a0)
     csrr t0, mstatus
@@ -205,9 +217,75 @@ context_save:
 .align 3
 .global _kernel_trap_frame
 _kernel_trap_frame:
-    .space 256
+    .space 280
 
 # Símbolo externo (stack definida em main.rs)
 .extern _initial_stack_space
 .extern rust_main
 .extern trap_handler
+
+# Boot regression program copied into its own U-mode slot.
+.section .rodata.user_isolation, "a"
+.option push
+.option norelax
+.balign 4
+.global isolation_probe_start
+.global isolation_probe_end
+isolation_probe_start:
+    li t0, 1
+    beq a1, t0, isolation_probe_store
+    bnez a1, isolation_probe_exec
+    mv s0, a0                  # init region, outside this process
+    li a1, 1
+    li a7, 1                   # write must reject the foreign user pointer
+    ecall
+    li t0, -1
+    bne a0, t0, 2f
+
+    addi a0, sp, -1            # start in our region, end outside it
+    li a1, 2
+    li a7, 1
+    ecall
+    li t0, -1
+    bne a0, t0, 2f
+
+    li a0, 0
+    lla a1, isolation_probe_start
+    li a2, 1
+    li a7, 12                  # receive rejects RX destinations before handle lookup
+    ecall
+    li t0, -12                 # usize::MAX - InvalidArg (11)
+    bne a0, t0, 2f
+
+    lla a0, 3f
+    lla a1, 4f
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    lbu t0, 0(s0)              # PMP load-access fault, process must be contained
+2:
+    lla a0, 5f
+    lla a1, 6f
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
+3:
+    .ascii "RDK:USER:PMP:SYSCALL_DENY:OK\r\n"
+4:
+5:
+    .ascii "RDK:USER:PMP:FAIL\r\n"
+6:
+
+.balign 4
+isolation_probe_store:
+    lla t0, isolation_probe_start
+    sb zero, 0(t0)             # RX image cannot be written in U-mode
+    j 2b
+isolation_probe_exec:
+    addi t0, sp, -4
+    sw zero, 0(t0)             # stack is writable
+    jalr zero, t0, 0            # stack cannot be executed
+isolation_probe_end:
+.option pop

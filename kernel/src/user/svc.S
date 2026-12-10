@@ -1,15 +1,20 @@
 # svc.S - serviço usuário M5: recebe "ping" no ep_ping, responde "pong" no ep_pong
 # a0 = handle_recv (RECV no endpoint ping)
 # a1 = handle_send (SEND no endpoint pong)
-.section .text
-.globl _start
-_start:
+.section .rodata.user_svc, "a"
+.option push
+.option norelax
+.balign 4
+.global user_svc_start
+.global user_svc_end
+user_svc_start:
+    addi sp, sp, -64
     mv s0, a0              # h_recv_ping
     mv s1, a1              # h_send_pong
 1:
     # recv(handle, buf, 64)
     mv a0, s0
-    lla a1, buf
+    mv a1, sp
     li a2, 64
     li a7, 12              # SYSCALL_IPC_RECV
     ecall
@@ -17,7 +22,7 @@ _start:
     # valida "ping" (4 bytes)
     li t3, 4
     bne a0, t3, 3f
-    lla t0, buf
+    mv t0, sp
     lbu t1, 0(t0)
     li t2, 0x70            # 'p'
     bne t1, t2, 3f
@@ -78,5 +83,5 @@ msg_send:  .ascii "RDK:USER:SVC:SEND:OK\r\n"
 msg_pong:  .ascii "pong"
 msg_bad:   .ascii "RDK:USER:SVC:BAD\r\n\0\0"
 msg_sfail: .ascii "RDK:USER:SVC:SEND:FAIL\r\n\0"
-.balign 8
-buf: .space 64
+user_svc_end:
+.option pop

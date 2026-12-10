@@ -7,7 +7,7 @@
 **Ambiente de Desenvolvimento:** Linux VM on Proxmox VE  
 **Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 em andamento)
 **CI/CD:** pipeline para testes Rust, kernel RV64, TCP/UDP, PCIe/xHCI, Aurora e publicação por tags. Ver [CI e releases](docs/ci.md).
-**Última atualização:** rede integrada ao escalonamento cooperativo, estado DHCP na Visão geral e descoberta PCIe/xHCI validada em QEMU RV64.
+**Última atualização:** isolamento físico por processo, imagem RX, stack RW e recuperação do escalonador após falhas de U-mode validados em QEMU RV64.
 
 ---
 - ✅ Implementar fundos animados RDK Aurora com camadas de ondas sinusoidais na metade inferior da tela
@@ -17,7 +17,7 @@
 ## Índice
 
 1. [Visão Geral](#1-visão-geral)
-2. [Marcos Concluídos](#2-marcos-concluídos)
+2. [Entregas validadas e estado dos marcos](#2-entregas-validadas-e-estado-dos-marcos)
 3. [Próximos Marcos](#3-próximos-marcos)
 4. [Detalhamento por Marco](#4-detalhamento-por-marco)
 5. [Critérios de Entrega](#5-critérios-de-entrega)
@@ -136,7 +136,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 
 ---
 
-## 2. Marcos Concluídos
+## 2. Entregas validadas e estado dos marcos
 
 | Marco | Nome | Status | Descrição |
 |-------|------|--------|-----------|
@@ -144,7 +144,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
-| M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC completos (endpoint_create/send/recv) com validação de capabilities no kernel (M-mode trap handler); scheduler round-robin mínimo; service_register/service_mark_exited para supervisão; 3 processos usuário (init/svc/cli) com ping/pong/negação validados em QEMU; boot test automatizado (test-boot.sh 15) com marcadores: RDK:BOOT:OK, RDK:INIT:modo usuario OK, RDK:PROC:exit, RDK:USER:CLI:SEND:OK, RDK:USER:CLI:DENY:OK, RDK:USER:SVC:RECV:OK, RDK:USER:SVC:SEND:OK, RDK:USER:CLI:PONG:OK
+| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | IPC autorizado e recusado, isolamento PMP por processo e contenção de falha U-mode validados em QEMU. Supervisão pelo init, recuperação de serviço e delegação de capabilities pendentes. |
 | M006 | Regressão e Conclusão | ✅ Concluído | CI automatizada completa (boot test + lint + checks de kernel); documentação de boot/ABI/memória/capacidades (docs/); validação de boot completo com init rodando e dois processos escalonando; artefatos de depuração (qemu.stdout.log, qemu.stderr.log)
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
@@ -178,7 +178,7 @@ rdk-os/
 │       ├── proc.rs      # PCB, TrapFrame, handles/capabilities
 │       ├── ipc.rs       # Endpoints IPC + mailbox + validação de direitos
 │       ├── init.S       # Init de usuário (assembly)
-│       ├── init_bin.rs  # Blob do init embutido
+│       ├── user_mem.rs  # Isolamento PMP por processo
 │       └── linker.x     # Linker script (load 0x80000000 para QEMU raw -kernel)
 └── rdkctl/
     ├── Cargo.toml
@@ -237,7 +237,7 @@ rdk-os/
 - Fluxo real em QEMU com 3 processos usuário (`init`, `svc`, `cli`): boot -> init usermode+exit -> cliente envia ping -> negação explícita por direito ausente -> serviço recebe ping e responde pong -> cliente recebe pong -> `RDK:SCHED:HALT`.
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
-- M5 finalizado: IPC completo com syscalls nativas, validação de capabilities, scheduler round-robin e 3 processos usuário demonstrados com sucesso em QEMU.
+- A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. O M5 permanece aberto até comprovar a recuperação supervisionada de serviços.
 - M6 concluído: CI automatizada, documentação completa (ABI, memory-map, capabilities), boot test automatizado validado.
 - Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 
@@ -253,6 +253,22 @@ rdk-os/
 - `kernel/src/init.rs` - Processo init supervisor
 
 ---
+
+### Validação do kernel antes do Desktop
+
+- [x] Restringir buffers de syscalls à região física do processo corrente.
+- [x] Reconfigurar PMP na troca de contexto e provar que uma exceção de
+  acesso em U-mode é contida enquanto os outros processos continuam.
+- [x] Separar imagem RX da stack RW, com intervalo inacessível entre elas,
+  e verificar falhas de escrita em código e execução na stack.
+- [ ] Validar alocação e recuperação de memória no ciclo de vida do processo.
+- [ ] Validar delegação e revogação de capabilities, limpeza de recursos
+  no exit e reinício de serviço sob supervisão do init.
+- [ ] Validar preempção por temporizador, interrupções e regressões de rede
+  e armazenamento durante a execução dos processos.
+- [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
+  em uma instância de homologação dedicada no PVE. O convidado usa
+  QEMU RV64. A etapa gráfica segue os marcos M012 e M013.
 
 ### Marco 6: Regressão e Conclusão
 

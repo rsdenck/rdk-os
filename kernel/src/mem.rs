@@ -51,12 +51,12 @@ static ALLOCATED_PAGES: AtomicUsize = AtomicUsize::new(0);
 
 /// Inicializa o alocador físico de memória.
 ///
-/// Reserva toda a memória usada pelo kernel (do início da DRAM até
-/// _kernel_end, alinhado à página). O ponteiro de alocação avança para
-/// logo após essa região.
-pub fn init() {
+/// Reserva a imagem do kernel e a arena física dos processos de boot.
+/// A alocação de páginas começa depois da arena de usuário.
+pub fn init(user_start: usize, user_end: usize) {
     let end = kernel_end().div_ceil(PAGE_SIZE) * PAGE_SIZE;
-    NEXT_PHYS_ADDR.store(end, Ordering::SeqCst);
+    assert!(end <= user_start && user_start < user_end && user_end <= DRAM_END);
+    NEXT_PHYS_ADDR.store(user_end, Ordering::SeqCst);
 }
 
 /// Aloca uma página física contígua.

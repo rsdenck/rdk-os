@@ -163,7 +163,20 @@ if ! (( cli_send < cli_deny && cli_send < svc_recv && svc_recv < svc_send && svc
   exit 1
 fi
 
-echo "[test-boot] SUCESSO: boot + init modo usuário + exit controlado + IPC ping/pong/deny verificados."
+# The probe must be denied both through the syscall and by hardware.
+pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+pmp_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x80400000/ {print NR; exit}' <<< "$CLEAN_LOG")
+pmp_store=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000007 addr=0x80710000/ {print NR; exit}' <<< "$CLEAN_LOG")
+pmp_exec=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000001 addr=0x8072fffc/ {print NR; exit}' <<< "$CLEAN_LOG")
+fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || "$fault_count" != 3 ]] ||
+   ! (( exit_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < cli_send )); then
+  echo "[test-boot] FALHA: isolamento PMP ou recuperação do escalonador sem comprovação."
+  show_logs
+  exit 1
+fi
+
+echo "[test-boot] SUCESSO: boot, init, barreira PMP, contenção de falha e IPC verificados."
 echo "--- Conteúdo do log (serial) ---"
 cat "$LOG_FILE"
 exit 0

@@ -8,12 +8,17 @@
 #   SYSCALL_EXIT (2):  -> encerra o processo
 #   SYSCALL_YIELD (3): -> cede a CPU
 
-.section .text.init
-.global _init_start
-_init_start:
+.section .rodata.user_init, "a"
+.option push
+.option norelax
+.balign 4
+.global user_init_start
+.global user_init_end
+user_init_start:
     # Syscall WRITE: a7=1, a0=msg, a1=msg_len
-    la a0, msg
-    li a1, 22
+    lla a0, msg
+    lla a1, user_init_end
+    sub a1, a1, a0
     li a7, 1          # SYSCALL_WRITE
     ecall
 
@@ -23,4 +28,5 @@ _init_start:
 
 msg:
     .ascii "RDK:INIT:modo usuario OK\r\n"
-msg_len = . - msg
+user_init_end:
+.option pop
