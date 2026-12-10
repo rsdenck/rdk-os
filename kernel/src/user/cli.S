@@ -2,6 +2,7 @@
 # a0 = handle_send_ping (SEND no endpoint ping)
 # a1 = handle_nosend    (RECV-only no endpoint ping, para negação)
 # a2 = handle_recv_pong (RECV no endpoint pong)
+# a3 = PID do serviço para provar que cliente não pode solicitar restart
 .section .rodata.user_cli, "a"
 .option push
 .option norelax
@@ -13,15 +14,35 @@ user_cli_start:
     mv s0, a0              # h_send_ping
     mv s1, a1              # h_nosend (deny)
     mv s3, a2              # h_recv_pong
+    mv s2, a3              # service PID
 
-    # send "ping"
+    mv a0, s2
+    li a7, 13              # SYSCALL_SERVICE_RESTART deve negar o cliente
+    ecall
+    bnez a0, 8f
+    lla a0, msg_supervisor_deny
+    lla a1, msg_supervisor_deny_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+
+send_ping:
+    # Retry only while the supervised service endpoint is temporarily closed.
     mv a0, s0
     lla a1, msg_ping
     li a2, 4
     li a7, 11              # SYSCALL_IPC_SEND
     ecall
-    bnez a0, 5f
+    beqz a0, ping_sent
+    li t0, 12              # IPCError::EndpointClosed during recovery window
+    beq a0, t0, wait_service
+    j 5f
+wait_service:
+    li a7, 3               # yield until init restores the service endpoint
+    ecall
+    j send_ping
 
+ping_sent:
     lla a0, msg_send_ok
     li a1, 22
     li a7, 1
@@ -95,6 +116,14 @@ user_cli_start:
     ecall
     li a7, 2
     ecall
+8:
+    lla a0, msg_supervisor_fail
+    lla a1, msg_supervisor_fail_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
 
 .balign 8
 msg_ping:      .ascii "ping"
@@ -104,5 +133,9 @@ msg_pong_ok:   .ascii "RDK:USER:CLI:PONG:OK\r\n"
 msg_send_fail: .ascii "RDK:USER:CLI:SEND:FAIL\r\n\0"
 msg_deny_fail: .ascii "RDK:USER:CLI:DENY:FAIL\r\n\0"
 msg_pong_bad:  .ascii "RDK:USER:CLI:PONG:BAD\r\n\0\0\0"
+msg_supervisor_deny: .ascii "RDK:USER:CLI:SUPERVISOR:DENY:OK\r\n"
+msg_supervisor_deny_end:
+msg_supervisor_fail: .ascii "RDK:USER:CLI:SUPERVISOR:FAIL\r\n"
+msg_supervisor_fail_end:
 user_cli_end:
 .option pop

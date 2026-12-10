@@ -1,8 +1,7 @@
-//! Kernel-side service restart supervisor (M005 foundation).
+//! Kernel registry and restart executor for M005 services.
 //!
-//! This registry keeps a bounded restart specification for a process. It is
-//! an interim kernel service, not yet the userspace init supervisor described
-//! by the roadmap.
+//! Fault events are delivered to the registered userspace init. The init
+//! chooses whether to request the bounded restart operation through syscall 13.
 
 use core::cell::UnsafeCell;
 
@@ -32,6 +31,13 @@ pub struct RestartPlan {
 }
 
 #[derive(Clone, Copy)]
+pub struct FaultNotice {
+    pub supervisor_pid: u32,
+    pub event_endpoint_id: u32,
+    pub service_pid: u32,
+}
+
+#[derive(Clone, Copy)]
 struct Service {
     used: bool,
     pid: u32,
@@ -42,6 +48,9 @@ struct Service {
     handle_count: usize,
     attempts: u8,
     restart_limit: u8,
+    supervisor_pid: u32,
+    event_endpoint_id: u32,
+    fault_pending: bool,
 }
 
 impl Service {
@@ -55,6 +64,9 @@ impl Service {
         handle_count: 0,
         attempts: 0,
         restart_limit: 0,
+        supervisor_pid: 0,
+        event_endpoint_id: 0,
+        fault_pending: false,
     };
 }
 
@@ -69,8 +81,10 @@ pub fn register(
     args: [usize; 3],
     handles: &[HandleGrant],
     restart_limit: u8,
+    supervisor_pid: u32,
+    event_endpoint_id: u32,
 ) -> bool {
-    if pid == 0 || image.is_empty() || handles.len() > MAX_SERVICE_HANDLES {
+    if pid == 0 || supervisor_pid == 0 || event_endpoint_id == 0 || image.is_empty() || handles.len() > MAX_SERVICE_HANDLES {
         return false;
     }
     unsafe {
@@ -88,6 +102,9 @@ pub fn register(
             handle_count: handles.len(),
             attempts: 0,
             restart_limit,
+            supervisor_pid,
+            event_endpoint_id,
+            fault_pending: false,
         };
     }
     true
@@ -105,22 +122,46 @@ pub fn clean_exit(pid: u32) {
     }
 }
 
-/// Return a bounded restart plan after an unexpected userspace fault.
-pub fn faulted(pid: u32) -> Option<RestartPlan> {
+/// Notify the registered userspace supervisor that a service faulted.
+pub fn faulted(pid: u32) -> Option<FaultNotice> {
     unsafe {
-        for (slot, service) in (&mut *SERVICES.0.get()).iter_mut().enumerate() {
+        for service in (&mut *SERVICES.0.get()).iter_mut() {
             if !service.used || service.pid != pid {
                 continue;
             }
-            if service.attempts >= service.restart_limit {
+            if service.fault_pending || service.attempts >= service.restart_limit {
                 *service = Service::EMPTY;
                 return None;
             }
+            service.fault_pending = true;
+            return Some(FaultNotice {
+                supervisor_pid: service.supervisor_pid,
+                event_endpoint_id: service.event_endpoint_id,
+                service_pid: pid,
+            });
+        }
+    }
+    None
+}
+
+/// Accept a restart decision only from the registered userspace supervisor.
+pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> Option<RestartPlan> {
+    unsafe {
+        for (slot, service) in (&mut *SERVICES.0.get()).iter_mut().enumerate() {
+            if !service.used || service.pid != service_pid {
+                continue;
+            }
+            if service.supervisor_pid != supervisor_pid || !service.fault_pending ||
+                service.attempts >= service.restart_limit
+            {
+                return None;
+            }
             service.attempts += 1;
-            service.pid = 0; // prevent a second concurrent restart request
+            service.pid = 0;
+            service.fault_pending = false;
             return Some(RestartPlan {
                 slot,
-                old_pid: pid,
+                old_pid: service_pid,
                 base: service.base,
                 image: service.image,
                 args: service.args,

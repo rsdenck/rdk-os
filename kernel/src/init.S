@@ -1,12 +1,5 @@
-# init.S — Primeiro processo em modo usuário (Marco 5).
-#
-# Este programa roda em modo usuário e faz syscalls via ecall.
-# Ele é carregado pelo kernel e executado após context_restore.
-#
-# Syscalls:
-#   SYSCALL_WRITE (1): a0=ptr, a1=len -> escreve na UART
-#   SYSCALL_EXIT (2):  -> encerra o processo
-#   SYSCALL_YIELD (3): -> cede a CPU
+# init.S — Supervisor de serviços em modo usuário (M005).
+# Recebe notificações IPC de falha e solicita restart pela syscall autorizada.
 
 .section .rodata.user_init, "a"
 .option push
@@ -15,18 +8,58 @@
 .global user_init_start
 .global user_init_end
 user_init_start:
-    # Syscall WRITE: a7=1, a0=msg, a1=msg_len
-    lla a0, msg
-    lla a1, user_init_end
+    addi sp, sp, -16
+    mv s0, a0                  # capability RECEIVE do endpoint de eventos
+
+    lla a0, started
+    lla a1, started_end
     sub a1, a1, a0
-    li a7, 1          # SYSCALL_WRITE
+    li a7, 1                   # SYSCALL_WRITE
     ecall
 
-    # Syscall EXIT: a7=2
-    li a7, 2          # SYSCALL_EXIT
+supervisor_wait:
+    mv a0, s0
+    mv a1, sp
+    li a2, 4                   # u32 service PID
+    li a7, 12                  # SYSCALL_IPC_RECV
+    ecall
+    li t0, 4
+    beq a0, t0, service_fault
+    li a7, 3                   # SYSCALL_YIELD quando ainda não há eventos
+    ecall
+    j supervisor_wait
+
+service_fault:
+    lw a0, 0(sp)
+    li a7, 13                  # SYSCALL_SERVICE_RESTART (supervisor autorizado)
+    ecall
+    beqz a0, supervisor_failed
+
+    lla a0, restart_ok
+    lla a1, restart_ok_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2                   # esta prova supervisiona um evento; runtime contínuo virá depois
     ecall
 
-msg:
+supervisor_failed:
+    lla a0, restart_fail
+    lla a1, restart_fail_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
+
+started:
     .ascii "RDK:INIT:modo usuario OK\r\n"
+started_end:
+restart_ok:
+    .ascii "RDK:INIT:SUPERVISED_RESTART:OK\r\n"
+restart_ok_end:
+restart_fail:
+    .ascii "RDK:USER:INIT:SUPERVISOR:FAIL\r\n"
+restart_fail_end:
 user_init_end:
 .option pop

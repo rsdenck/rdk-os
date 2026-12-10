@@ -226,11 +226,10 @@ rdk-os/
 - [x] Provar negação explícita sem direito exigido em fluxo usuário real (`RDK:USER:CLI:DENY:OK`)
 - [x] Scheduler round-robin mínimo (yield/exit) para múltiplos processos usuário
 - [x] Capacidade IPC por endpoint com contrapressão, FIFO e wrap-around em QEMU (`RDK:M5:IPC:QUEUE:OK`)
-- [x] Reiniciar uma instância de serviço após fault, com novo PID, imagem e handles reconstruídos; clientes mantêm endpoint e completam ping/pong (`RDK:M5:SERVICE:RESTART:OK`)
+- [x] Init recebe evento de fault por IPC e decide uma tentativa de restart por syscall autorizada; kernel restaura novo PID, imagem e handles, e o cliente completa ping/pong (`RDK:INIT:SUPERVISED_RESTART:OK`)
 - [x] Atribuir PIDs monotônicos quando slots de processo são reutilizados e verificar em ciclos de lifecycle
-- [ ] Implementar processo init que supervisiona serviços em modo usuário (supervisor real)
+- [ ] Manter o init supervisor ativo, com política para falhas repetidas e supervisão de dois ou mais serviços
 - [ ] Implementar delegação e revogação de capacidades
-- [ ] Levar política de restart e recuperação para o init userspace; hoje o broker de recuperação ainda executa no kernel e permite uma tentativa por serviço
 - [ ] Testar transferência autorizada, acesso negado, handle inválido (userspace completo)
 - [ ] Testar encerramento de processo durante comunicação
 
@@ -238,13 +237,13 @@ rdk-os/
 - Kernel cria endpoint/handle para o processo init e valida direitos (`RDK:M5:CAP:OK`).
 - Ring buffer IPC kernel-side funcionando com capacidade individual, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`); gates de capability validados (`RDK:M5:CAP:DENY:OK`).
 - Syscalls `endpoint_create/send/recv` adicionadas no trap handler (M-mode), com validação de limites de buffer/ponteiro usuário e remetente definido pelo kernel.
-- Fluxo real em QEMU com 3 processos usuário (`init`, `svc`, `cli`): boot -> init usermode+exit -> cliente envia ping -> negação explícita por direito ausente -> serviço recebe ping e responde pong -> cliente recebe pong -> `RDK:SCHED:HALT`.
+- Fluxo QEMU com init, probes, `rdk-svc` e `rdk-cli`: init recebe falha do serviço em endpoint IPC, cliente não-supervisor tem restart negado, init autoriza a recuperação, recebe PID novo e o cliente conclui ping/pong.
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
-- A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. A primeira recuperação limitada por broker de kernel também passou; M005 permanece aberto até o init userspace supervisionar serviços e a política de capabilities ser validada.
+- A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. O init userspace agora decide uma recuperação limitada após um evento. A prova é one-shot e o kernel executa a reconstrução; M005 segue aberto para um init persistente, mais serviços e política de capabilities.
 - Syscall `endpoint_create` recebe capacidade em `a3` (zero usa fila unitária); filas limitadas a quatro slots por endpoint e verificadas em QEMU.
-- Broker de serviço no kernel reinicia uma vez um serviço que falha: limpa seu processo, cria um PID monotônico novo, recarrega a imagem, restaura handles e reabre endpoints com IDs estáveis. O teste injeta fault no primeiro `rdk-svc`; o `rdk-cli` recebe a resposta da instância reiniciada. `test-boot.sh` verifica a ordem e exige PID diferente.
-- O init userspace ainda termina normalmente. Portanto, o supervisor de kernel é uma etapa intermediária; política, registro e decisão de reinício pelo init real continuam pendentes e M005 não está concluído.
+- Syscall `service_restart` (`a7=13`) exige o PID supervisor registrado e um fault pendente; pedido de outro processo é negado. O init de teste lida com um único evento e então encerra. `test-boot.sh` valida a ordem, a negação e PID diferente.
+- A regressão de rede também passou após as mudanças do scheduler: DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6, PCIe/xHCI (`RDK:NET:TEST:OK`).
 - Base de M6 disponível com CI, teste de boot e documentação de ABI e memória. A homologação do kernel segue pendente.
 - Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 

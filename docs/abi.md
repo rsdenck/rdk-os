@@ -29,6 +29,7 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | `10` | `SYSCALL_IPC_ENDPOINT_CREATE` | Cria endpoint IPC | `a0`=nome_ptr, `a1`=nome_len, `a2`=rights, `a3`=capacidade da fila (0 usa 1; máximo atual 4) |
 | `11` | `SYSCALL_IPC_SEND` | Envia mensagem para endpoint | `a0`=handle_id, `a1`=msg_ptr, `a2`=msg_len |
 | `12` | `SYSCALL_IPC_RECV` | Recebe mensagem do endpoint | `a0`=handle_id, `a1`=buf_ptr, `a2`=buf_len |
+| `13` | `SYSCALL_SERVICE_RESTART` | Supervisor solicita restart após receber evento | `a0`=service_pid; retorna novo PID ou `0` se negado/falha |
 
 ### Retornos de Syscall
 
@@ -42,6 +43,11 @@ Para `write`, um buffer inválido retorna `usize::MAX` e o tamanho aceito é lim
 Cada endpoint mantém sua própria capacidade. Pedidos acima do máximo atual
 são limitados a quatro mensagens; a fila retorna `QueueFull` quando alcança
 a capacidade configurada. O consumidor drena mensagens em ordem FIFO.
+
+Quando um serviço registrado falha, o kernel envia ao endpoint de eventos
+do supervisor uma mensagem de quatro bytes: o PID do serviço em little-endian.
+Somente o PID supervisor registrado pode solicitar restart pela syscall 13;
+o kernel mantém a reconstrução do processo, dos handles e dos endpoints.
 
 ### Encerramento de processos e endpoints
 

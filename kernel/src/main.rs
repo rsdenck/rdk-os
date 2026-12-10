@@ -50,6 +50,7 @@ const SYSCALL_YIELD: usize = 3;
 const SYSCALL_IPC_ENDPOINT_CREATE: usize = 10;
 const SYSCALL_IPC_SEND: usize = 11;
 const SYSCALL_IPC_RECV: usize = 12;
+const SYSCALL_SERVICE_RESTART: usize = 13;
 
 // Endereços de usuário (RAM livre após o kernel)
 const USER_INIT_ADDR: usize = 0x8040_0000;
@@ -254,13 +255,13 @@ unsafe fn linked_image(start: *const u8, end: *const u8) -> &'static [u8] {
     unsafe { core::slice::from_raw_parts(start, len) }
 }
 
-fn prepare_user(pid: u32, base: usize, code: &[u8], a0: usize, a1: usize, a2: usize) {
+fn prepare_user(pid: u32, base: usize, code: &[u8], a0: usize, a1: usize, a2: usize, a3: usize) {
     assert!(!code.is_empty() && code.len() <= user_mem::IMAGE_SIZE);
     let region = user_mem::UserRegion::new(base);
     load_user_image(base, code);
     let process = proc_get_mut(pid).expect("user process");
     process.user_region = Some(region);
-    process.tf = make_user_tf(base, region.stack_top(), a0, a1, a2);
+    process.tf = make_user_tf(base, region.stack_top(), a0, a1, a2, a3);
     process.state = ProcState::Ready;
 }
 
@@ -274,7 +275,7 @@ fn dispatch_user(pid: u32) -> *mut TrapFrame {
 
 fn restart_service(plan: service::RestartPlan) -> Option<u32> {
     let pid = proc_create()?;
-    prepare_user(pid, plan.base, plan.image, plan.args[0], plan.args[1], plan.args[2]);
+    prepare_user(pid, plan.base, plan.image, plan.args[0], plan.args[1], plan.args[2], 0);
 
     for grant in plan.handles.iter().take(plan.handle_count) {
         if !ipc::owner_restarted(grant.endpoint_id, pid) {
@@ -312,18 +313,16 @@ fn restart_service(plan: service::RestartPlan) -> Option<u32> {
 
 fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
     proc::proc_set_state(pid, ProcState::Exited);
-    let restart = if faulted { service::faulted(pid) } else { service::clean_exit(pid); None };
-    let mut next = proc::schedule_next(pid);
+    let notice = if faulted { service::faulted(pid) } else { service::clean_exit(pid); None };
+    let next = proc::schedule_next(pid);
     proc::proc_exit(pid);
-    if let Some(plan) = restart {
-        let slot = plan.slot;
-        match restart_service(plan) {
-            Some(restarted_pid) if next.is_none() => next = Some(restarted_pid),
-            Some(_) => {},
-            None => {
-                service::restart_failed(slot);
-                uart_write_line("RDK:M5:SERVICE:RESTART:FAIL");
-            },
+    if let Some(notice) = notice {
+        let message = notice.service_pid.to_le_bytes();
+        if proc::proc_get(notice.supervisor_pid).is_none() ||
+            ipc::send(notice.event_endpoint_id, 0, message.as_ptr(), message.len()).is_err()
+        {
+            service::clean_exit(notice.service_pid);
+            uart_write_line("RDK:M5:SERVICE:NOTIFY:FAIL");
         }
     }
     if let Some(next) = next {
@@ -334,7 +333,7 @@ fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
     net::idle()
 }
 
-fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize) -> TrapFrame {
+fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize, a3: usize) -> TrapFrame {
     let mut tf = TrapFrame::zeroed();
     tf.sepc = entry;
     tf.sstatus = 0x80; // MPIE=1, MPP=U
@@ -342,6 +341,7 @@ fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize) -
     tf.a0 = a0;
     tf.a1 = a1;
     tf.a2 = a2;
+    tf.a3 = a3;
     tf
 }
 
@@ -358,8 +358,13 @@ pub extern "C" fn rust_main() -> ! {
     proc::set_current_pid(init_pid);
     // M5: selftest de endpoint/capabilities no contexto do processo init
     m5_selftest();
+    let (service_events_endpoint, service_events_handle) = ipc::create_endpoint_for_process(
+        "service-events",
+        init_pid,
+        proc::HandleRight::Receive as u8,
+    ).expect("init supervisor event endpoint");
     let init_code = unsafe { linked_image(&raw const user_init_start, &raw const user_init_end) };
-    prepare_user(init_pid, USER_INIT_ADDR, init_code, 0, 0, 0);
+    prepare_user(init_pid, USER_INIT_ADDR, init_code, service_events_handle as usize, 0, 0, 0);
 
     let probe_code = unsafe {
         linked_image(&raw const isolation_probe_start, &raw const isolation_probe_end)
@@ -367,7 +372,7 @@ pub extern "C" fn rust_main() -> ! {
     for scenario in 0..USER_PROBE_COUNT {
         let pid = proc_create().expect("isolation probe process");
         let base = USER_PROBE_ADDR + scenario * user_mem::REGION_SIZE;
-        prepare_user(pid, base, probe_code, USER_INIT_ADDR, scenario, 0);
+        prepare_user(pid, base, probe_code, USER_INIT_ADDR, scenario, 0, 0);
     }
 
     // M014: Integrar policy engine no processo init
@@ -405,7 +410,7 @@ pub extern "C" fn rust_main() -> ! {
 
     let svc_code = unsafe { linked_image(&raw const user_svc_start, &raw const user_svc_end) };
     let cli_code = unsafe { linked_image(&raw const user_cli_start, &raw const user_cli_end) };
-    prepare_user(svc_pid, USER_SVC_ADDR, svc_code, svc_h_recv as usize, svc_h_send as usize, 1);
+    prepare_user(svc_pid, USER_SVC_ADDR, svc_code, svc_h_recv as usize, svc_h_send as usize, 1, 0);
     assert!(service::register(
         svc_pid,
         USER_SVC_ADDR,
@@ -416,8 +421,10 @@ pub extern "C" fn rust_main() -> ! {
             service::HandleGrant { endpoint_id: ep_pong, rights: svc_send_rights },
         ],
         1,
+        init_pid,
+        service_events_endpoint,
     ), "register supervised service");
-    prepare_user(cli_pid, USER_CLI_ADDR, cli_code, cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize);
+    prepare_user(cli_pid, USER_CLI_ADDR, cli_code, cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize, svc_pid as usize);
     unsafe { core::arch::asm!("fence.i", options(nostack)) };
 
     uart_write_str("RDK:PROC:init pid=");
@@ -615,6 +622,26 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                         }
                         None => usize::MAX - (ipc::IPCError::HandleNotFound as usize),
                     };
+                }
+                unsafe {
+                    (*tf).a0 = ret;
+                    (*tf).sepc = epc + 4;
+                }
+            }
+            SYSCALL_SERVICE_RESTART => {
+                // Only the registered userspace supervisor may request recovery.
+                let service_pid = unsafe { (*tf).a0 } as u32;
+                let supervisor_pid = proc::current_pid();
+                let mut ret = 0usize;
+                if let Some(plan) = service::request_restart(supervisor_pid, service_pid) {
+                    let slot = plan.slot;
+                    match restart_service(plan) {
+                        Some(restarted_pid) => ret = restarted_pid as usize,
+                        None => {
+                            service::restart_failed(slot);
+                            uart_write_line("RDK:M5:SERVICE:RESTART:FAIL");
+                        }
+                    }
                 }
                 unsafe {
                     (*tf).a0 = ret;

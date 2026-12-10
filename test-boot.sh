@@ -144,11 +144,12 @@ fi
 # M5: marcadores de fluxo real usuário (cliente/serviço)
 cli_send=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "RDK:USER:CLI:SEND:OK" | head -n1 | cut -d: -f1 || true)
 cli_deny=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "RDK:USER:CLI:DENY:OK" | head -n1 | cut -d: -f1 || true)
+cli_supervisor_deny=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "RDK:USER:CLI:SUPERVISOR:DENY:OK" | head -n1 | cut -d: -f1 || true)
 svc_recv=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "RDK:USER:SVC:RECV:OK" | head -n1 | cut -d: -f1 || true)
 svc_send=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "RDK:USER:SVC:SEND:OK" | head -n1 | cut -d: -f1 || true)
 cli_pong=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "RDK:USER:CLI:PONG:OK" | head -n1 | cut -d: -f1 || true)
 
-for name_val in cli_send:$cli_send cli_deny:$cli_deny svc_recv:$svc_recv svc_send:$svc_send cli_pong:$cli_pong; do
+for name_val in cli_send:$cli_send cli_deny:$cli_deny cli_supervisor_deny:$cli_supervisor_deny svc_recv:$svc_recv svc_send:$svc_send cli_pong:$cli_pong; do
   name="${name_val%%:*}"; val="${name_val#*:}"
   if [[ -z "$val" ]]; then
     echo "[test-boot] FALHA: marcador M5 ausente ($name)."
@@ -157,8 +158,8 @@ for name_val in cli_send:$cli_send cli_deny:$cli_deny svc_recv:$svc_recv svc_sen
   fi
 done
 
-if ! (( cli_send < cli_deny && cli_send < svc_recv && svc_recv < svc_send && svc_send < cli_pong )); then
-  echo "[test-boot] FALHA: ordem inválida dos marcadores M5 (send=$cli_send deny=$cli_deny svc_recv=$svc_recv svc_send=$svc_send pong=$cli_pong)."
+if ! (( cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_send < svc_recv && svc_recv < svc_send && svc_send < cli_pong )); then
+  echo "[test-boot] FALHA: ordem inválida dos marcadores M5 (supervisor-deny=$cli_supervisor_deny send=$cli_send deny=$cli_deny svc_recv=$svc_recv svc_send=$svc_send pong=$cli_pong)."
   show_logs
   exit 1
 fi
@@ -180,12 +181,14 @@ pmp_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x8040000
 pmp_store=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000007 addr=0x80710000/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_exec=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000001 addr=0x8072fffc/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_restart=$(awk '/RDK:M5:SERVICE:RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+service_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x00000000/ {print NR; exit}' <<< "$CLEAN_LOG")
+init_supervised=$(awk '/RDK:INIT:SUPERVISED_RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 restart_ids=$(sed -n 's/.*RDK:M5:SERVICE:RESTART:OK old=\(0x[0-9a-f]*\) new=\(0x[0-9a-f]*\) attempt=.*/\1 \2/p' <<< "$CLEAN_LOG" | head -n1)
 restart_old_pid="${restart_ids%% *}"
 restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
-if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_restart" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 4 ]] ||
-   ! (( exit_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_restart && service_restart < cli_send )); then
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_restart" || -z "$init_supervised" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 4 ]] ||
+   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < cli_supervisor_deny && cli_supervisor_deny < service_restart && service_restart < init_supervised && init_supervised < exit_line && exit_line < cli_send && cli_send < cli_deny )); then
   echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação."
   show_logs
   exit 1
