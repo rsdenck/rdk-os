@@ -596,7 +596,9 @@ cargo run -p rdk-ai-gateway -- openai "test"  # PQC obrigatório (sem config)
 
 ## 9. Issues Resolvidos (Backlog Zerado)
 
-Todos os 9 issues reportados em `issues.md` foram corrigidos, enviados ao repositório remoto e fechados:
+O backlog atual está em [ISSUES.md](ISSUES.md).
+
+Todos os 9 issues do [relatório histórico](docs/issues-history.md) foram corrigidos, enviados ao repositório remoto e fechados:
 
 | # | Issue | Correção | Commit | Status |
 |---|-------|----------|--------|--------|
