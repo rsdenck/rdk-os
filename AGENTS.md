@@ -37,7 +37,13 @@
 3. Separar melhor identidade de processo/serviço (init userspace como supervisor real, não só sequência kernel).
 4. Expandir fila IPC (além de mailbox single-slot) e bloqueio/wake explícito.
 5. Fortalecer isolamento (endereços/permissões por processo; hoje PMP é global/permissivo).
-6. Atualizar `ROADMAP.md`/`fix.md` a cada marco fechado; commitar e validar CI.
+6. Atualizar `ROADMAP.md`/`fix.md` a cada marco fechado e validar CI.
 
 ## Erros conhecidos / histórico
 - Ver `fix.md` (CI SHA-256 checkout, pacote QEMU no Ubuntu 24.04+, bug de load address/jump table, remoção de co-author trailer).
+
+## Histórico e publicação
+
+- Versionar melhorias de código e documentação em commits focados, incluindo README e ROADMAP.
+- Rodar as verificações aplicáveis antes de commitar e publicar os commits validados em `origin`. Registrar a revisão e o resultado no relato da entrega.
+- Preservar os commits publicados. Em caso de regressão, vincular o issue e o commit de origem a um novo commit de correção ou reversão.

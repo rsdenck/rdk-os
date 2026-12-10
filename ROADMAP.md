@@ -2,8 +2,8 @@
 
 **Projeto:** RDK OS: Sistema Operacional AI-First Completo  
 **Repositório:** https://github.com/rsdenck/rdk-os  
-**Arquitetura:** Rust Microkernel / RISC-V 64-bit  
-**Emulador:** QEMU virt  
+**Arquitetura:** microkernel Rust. RISC-V 64-bit validado em QEMU. Porte x86-64 para Intel e AMD planejado.\
+**Plataformas de teste:** QEMU `virt` para RV64. QEMU `q35` com UEFI para o porte x86-64.\
 **Ambiente de Desenvolvimento:** Linux VM on Proxmox VE  
 **Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 em andamento)
 **CI/CD:** pipeline para testes Rust, kernel RV64, TCP/UDP, PCIe/xHCI, Aurora e publicação por tags. Ver [CI e releases](docs/ci.md).
@@ -24,6 +24,7 @@
 6. [Riscos e Mitigações](#6-riscos-e-mitigações)
 7. [Cronograma Estimado](#7-cronograma-estimado)
 8. [Referências](#8-referências)
+9. [Portabilidade e cobertura funcional do kernel](#portabilidade-e-cobertura-funcional-do-kernel)
 
 ---
 
@@ -269,6 +270,48 @@ rdk-os/
 - [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
   em uma instância de homologação dedicada no PVE. O convidado usa
   QEMU RV64. A etapa gráfica segue os marcos M012 e M013.
+
+### Portabilidade e cobertura funcional do kernel
+
+A meta é cobrir os cenários de uso do Alpine Linux relevantes para
+Desktop, estação de trabalho e servidor leve com o microkernel
+independente do RDK. Alpine é a referência do sistema completo.
+O kernel RDK fornece isolamento, recursos e drivers. O espaço de
+usuário fornece init, ferramentas, runtime, empacotamento e serviços.
+Compatibilidade binária com aplicações Linux é uma frente opcional,
+com cobertura medida por aplicação e syscall.
+
+| Frente | Funcionalidade planejada | Evidência de entrega |
+|---|---|---|
+| Arquiteturas e boot | Manter RV64 e portar para x86-64, com uma base comum para Intel 64 e AMD64. Definir a interface entre o núcleo compartilhado e o código de boot, memória, interrupções e troca de contexto de cada CPU. | QEMU RV64 com o boot atual e QEMU q35 com UEFI no x86-64. A mesma suíte valida boot, init, isolamento e IPC nos dois alvos. |
+| x86-64 Intel e AMD | Receber o mapa de memória de UEFI, configurar paginação, exceções e APIC, identificar recursos por CPUID e iniciar processos em ring 3. Adicionar SMP e salvar contexto estendido conforme os recursos detectados. | Boot, IPC, proteção e preempção em emulação. Homologação separada em pelo menos uma máquina Intel e uma AMD, com modelo, firmware e configuração registrados. |
+| Processos e segurança | Loader ELF, memória virtual por processo, preempção, temporizadores, quotas e capabilities para IPC e dispositivos. Supervisão de serviços, recuperação de recursos e trilha de auditoria. | Aplicações Rust independentes carregadas no boot. Testes de uso autorizado, negação, contenção, reinício e exaustão de recursos sem corromper outros processos. |
+| Armazenamento e instalação | VirtIO Block e NVMe, VFS, sistema de arquivos persistente, instalação em disco, atualização assinada e recuperação de versão. | Instalação e boot do disco virtual. Testes de escrita, perda de energia simulada, reinício e rollback. |
+| Rede e serviços | Sockets TCP/UDP para apps, IPv4/IPv6, DNS, roteamento e firewall com políticas explícitas. | Aplicativos em modo usuário fazem consultas DNS e trocam dados IPv4/IPv6. Testes medem recuperação sob perda e comportamento sob carga. |
+| Periféricos e energia | USB/xHCI e HID, vídeo, áudio, relógio, sensores e gerenciamento de energia conforme a plataforma. ACPI em x86-64 e descrição de hardware apropriada em RV64. | Entradas e saídas funcionais nas configurações homologadas. Compatibilidade publicada por dispositivo e revisão de firmware. |
+| Operação e distribuição | Init supervisor, shell, ferramentas de diagnóstico, SDK, pacotes assinados, atualização e recuperação. | Fluxo completo de instalar, configurar rede, iniciar um serviço, atualizá-lo, coletar diagnóstico e restaurar a versão anterior. |
+
+**Ordem de entrega**
+
+1. Completar os critérios de maturidade e a homologação RV64 no PVE.
+2. Estabilizar as interfaces independentes de arquitetura e adicionar o
+   boot x86-64 no CI. Ampliar a suíte do x86-64 até cobrir processos,
+   memória, IPC, rede e armazenamento.
+3. Homologar x86-64 em Intel e AMD. Registrar diferenças de plataforma,
+   limitações de drivers e resultados por configuração.
+4. Validar o Aurora sobre o kernel e os drivers homologados nos
+   marcos M012 e M013.
+
+**Como medir a meta de melhoria**
+
+Publicar uma comparação reproduzível com Alpine em cargas equivalentes.
+Fixar a versão de referência, a configuração do convidado e os recursos
+de CPU, memória, disco e rede. Quando houver benchmarks físicos, usar o
+mesmo hardware para ambas as medições. Registrar tempo até o primeiro
+serviço pronto, memória em repouso, latência de IPC e I/O, vazão de rede
+e tempo de recuperação de serviço. Publicar resultados, regressões e
+recursos ainda ausentes. Declarar vantagem apenas para a carga e a
+métrica em que ela for demonstrada.
 
 ### Marco 6: Regressão e Conclusão
 
@@ -525,8 +568,9 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 - [ ] Código original (não cópia de outros sistemas)
 - [ ] Documentação em português claro, sem travessões
 - [ ] Licença MIT preservada
-- ****alterações prontas para revisão local***
-- Push, merge e abertura de PR ficam fora do escopo de cada marco
+- Versionar cada melhoria de código ou documentação em commits com escopo claro.
+- Publicar no remoto as melhorias validadas e registrar a revisão testada.
+- Corrigir regressões com novos commits que identifiquem a mudança anterior.
 - Testes automatizados passando
 - CI verde (quando aplicável)
 
