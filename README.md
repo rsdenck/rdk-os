@@ -176,7 +176,13 @@ As duas primeiras referências orientam a esfera única e seu deslocamento
 ao lado do painel ativo. Os percentuais na imagem do monitor são
 ilustrativos. A última imagem registra o conceito inicial com painel.
 
-[Demonstração animada do MOUS acompanhando a edição de uma planilha](img/MOUS-editando-planilha.gif)
+**Movimento do MOUS pelo Aurora e acompanhamento do painel ativo:**
+
+![Demonstração animada do MOUS se deslocando pelo Aurora](img/MOUS-Aurora-movimento.gif)
+
+**Interação por voz enquanto o MOUS edita uma planilha:**
+
+![Demonstração animada do MOUS editando uma planilha](img/MOUS-editando-planilha.gif)
 
 ### 6.1 Official Color Tokens
 | Token | Hex |
