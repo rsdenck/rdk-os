@@ -14,6 +14,7 @@ identificadores originais.
 | Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | Falta o driver VirtIO Block e a validação do caminho de I/O persistente. | Leitura, escrita e persistência verificadas no QEMU, com regressões sem disco. |
 | Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
+| Alta | [#21](https://github.com/rsdenck/rdk-os/issues/21) · Timeout CI Aurora | O job Aurora atingiu o limite de 15 minutos durante a instalação Qt e a prova headless, cancelando o teste de sucesso e pulando o pacote. Limite ampliado para 30 minutos; aguarda rerun completo. | CI conclui provas host/guest, empacotamento e validação do Aurora instalado no runner Ubuntu 24.04. |
 
 ## MOUS no Aurora
 
