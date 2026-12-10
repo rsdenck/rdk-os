@@ -5,9 +5,9 @@
 **Arquitetura:** microkernel Rust. RISC-V 64-bit validado em QEMU. Porte x86-64 para Intel e AMD planejado.\
 **Plataformas de teste:** QEMU `virt` para RV64. QEMU `q35` com UEFI para o porte x86-64.\
 **Ambiente de Desenvolvimento:** Linux VM on Proxmox VE  
-**Versão Atual:** 0.5.0-dev (Marco 4 concluído; Marco 5 em andamento)
+**Versão Atual:** 0.5.0-dev (Marcos 1-5 concluídos; M006 em andamento)
 **CI/CD:** pipeline para testes Rust, kernel RV64, TCP/UDP, PCIe/xHCI, Aurora e publicação por tags. Ver [CI e releases](docs/ci.md).
-**Última atualização:** isolamento físico por processo, imagem RX, stack RW e recuperação do escalonador após falhas de U-mode validados em QEMU RV64.
+**Última atualização:** M005 concluído: capabilities transferíveis atenuadas e revogáveis, backoff exponencial com `rdtime` e dois serviços supervisionados simultaneamente validados em QEMU RV64.
 
 ---
 - ✅ Integrar o papel de parede padrão fornecido em `img/desktop_fundo.png` ao host e ao pacote Aurora.
@@ -145,8 +145,8 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
-| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | IPC, isolamento PMP, contenção e uma recuperação autorizada pelo init userspace validados em QEMU. O init permanece ativo após a recuperação; política de falhas repetidas, múltiplos serviços e delegação/revogação de capabilities seguem pendentes. |
-| M006 | Regressão e Conclusão | ✅ Concluído | CI automatizada completa (boot test + lint + checks de kernel); documentação de boot/ABI/memória/capacidades (docs/); validação de boot completo com init rodando e dois processos escalonando; artefatos de depuração (qemu.stdout.log, qemu.stderr.log)
+| M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Política global de autorização, bloqueio/wake e preempção continuam nos marcos de policy e interrupções. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | CI automatizada de Rust/kernel/RV64/rede/Aurora, documentação de boot/ABI/memória/capabilities e regressões de lifecycle/M005. Faltam loader que aplique permissões ELF efetivas e homologação dedicada no PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -193,7 +193,7 @@ rdk-os/
 
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
-| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | Init userspace autoriza uma recuperação limitada após evento IPC e permanece ativo; política de falhas repetidas, múltiplos serviços e capabilities ainda faltam |
+| M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
 | M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida ELF sem segmentos LOAD RWX, boot com BSS zerado, regressões e empacotamento; faltam regressões completas de ciclo de vida e homologação dedicada no PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
@@ -229,11 +229,14 @@ rdk-os/
 - [x] Init recebe evento de fault por IPC e decide uma tentativa de restart por syscall autorizada; kernel restaura novo PID, imagem e handles, e o cliente completa ping/pong (`RDK:INIT:SUPERVISED_RESTART:OK`)
 - [x] Atribuir PIDs monotônicos quando slots de processo são reutilizados e verificar em ciclos de lifecycle
 - [x] Manter o init supervisor ativo após a recuperação e aguardando novos eventos IPC (`RDK:INIT:SUPERVISOR:READY`; `test-boot.sh` confirma que o PID do init não encerrou)
-- [x] Limitar restart a uma tentativa e reportar exaustão ao init sem reinício automático ilimitado (`RDK:INIT:SERVICE:RESTARTS_EXHAUSTED`)
-- [ ] Validar política de reinício com backoff e supervisão simultânea de dois ou mais serviços
-- [ ] Implementar delegação e revogação de capacidades
-- [ ] Testar transferência autorizada, acesso negado, handle inválido (userspace completo)
-- [ ] Testar encerramento de processo durante comunicação
+- [x] Aplicar orçamento configurável de restarts por serviço e reportar exaustão ao init sem reinício ilimitado (`RDK:INIT:SERVICE:RESTARTS_EXHAUSTED`)
+- [x] Aplicar backoff exponencial medido com `rdtime`, limitado a 64x a base; init cede a CPU enquanto aguarda o prazo (`RDK:INIT:SERVICE:BACKOFF:WAIT`)
+- [x] Supervisionar dois serviços simultaneamente, com limites independentes (um e dois restarts), PIDs/endpoints isolados e exaustão reportada sem loop ilimitado
+- [x] Implementar syscalls de delegação/revogação; restringir concessões a subconjunto de direitos de dados e impedir delegação transitiva
+- [x] Testar em U-mode concessão autorizada, falta de direito, tentativa de ampliar direitos, uso real do handle e negação após revogação (`RDK:USER:CLI:CAP:USE:OK`, `RDK:USER:CLI:CAP:REVOKED:OK`)
+- [x] Testar encerramento do proprietário durante comunicação pendente, drenagem da mensagem e coleta do endpoint sem handles
+- [x] Validar backoff temporal com relógio monotônico e supervisão simultânea de dois serviços; teste Rust prova os fatores 1x/2x/4x e o teto 64x
+- [x] Testar PID acima de `u32`, handle fonte inexistente, capability sem direitos administrativos, escalada de direitos e handle revogado em chamadas U-mode
 
 **Progresso real (2026-12-10):**
 - Kernel cria endpoint/handle para o processo init e valida direitos (`RDK:M5:CAP:OK`).
@@ -242,10 +245,13 @@ rdk-os/
 - Fluxo QEMU com init, probes, `rdk-svc` e `rdk-cli`: init recebe falha do serviço em endpoint IPC, cliente não-supervisor tem restart negado, init autoriza a recuperação, recebe PID novo e o cliente conclui ping/pong.
 - `test-boot.sh` fortalecido: exige boot/init persistente, falha em trap/FAIL/BAD e valida ordem de isolamento PMP, recuperação autorizada e IPC real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
-- A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. O init userspace decide uma recuperação limitada e retorna ao loop de recepção; QEMU prova o segundo fault, a exaustão explícita do orçamento e a permanência do init sem novo restart. O limite atual é uma tentativa por serviço; backoff, múltiplos serviços e capabilities seguem pendentes.
+- Backoff de restart usa `rdtime`, inicia em 100.000 ticks (10 ms no QEMU virt a 10 MHz), dobra a cada tentativa e limita o expoente a seis. A syscall 13 retorna um estado de espera até o prazo; o init usa `yield` entre verificações. O segundo serviço em QEMU executa tentativas 1 e 2 e termina por exaustão.
+- Dois serviços distintos compartilham o endpoint de eventos do init com fila de quatro slots. A CI local de boot verifica três restarts no total, dois eventos de exaustão e a continuidade do init.
+- Syscalls 14/15 implementam delegação e revogação direta: direitos atenuados, sem `Delegate`/`Revoke` herdados, revogação das cópias diretas e limpeza das concessões quando o concedente encerra. QEMU prova o cliente usando e depois perdendo a capability. Também são negados PID fora de faixa, handle inexistente, escalada de direitos e revogação sem direito. Ver `docs/capabilities.md` e `docs/abi.md`.
 - Syscall `endpoint_create` recebe capacidade em `a3` (zero usa fila unitária); filas limitadas a quatro slots por endpoint e verificadas em QEMU.
-- Syscall `service_restart` (`a7=13`) exige o PID supervisor registrado e um fault pendente; pedido de outro processo é negado. O evento IPC tem 8 bytes (`kind`, PID), ambos little-endian: kind 1 é fault recuperável; kind 2 sinaliza orçamento esgotado. `test-boot.sh` valida persistência, negação, PID novo, limite de uma tentativa e notificação de exaustão sem restart em loop.
+- Syscall `service_restart` (`a7=13`) exige o PID supervisor registrado e um fault pendente; pedido de outro processo é negado. O evento IPC tem 8 bytes (`kind`, PID), ambos little-endian: kind 1 é fault recuperável; kind 2 sinaliza orçamento esgotado. `test-boot.sh` valida backoff, budgets independentes de um e dois restarts, novos PIDs e exaustão sem restart em loop.
 - A regressão de rede também passou após as mudanças do scheduler: DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6, PCIe/xHCI (`RDK:NET:TEST:OK`).
+- M005 fechado após `./build.sh`, `./test-boot.sh 20`, `cargo test --locked -p rdk-kernel`, testes do workspace e `scripts/test-network.py` passarem localmente. Backlog de interrupções/preempção, páginas dinâmicas e homologação PVE continua aberto.
 - Base de M6 disponível com CI, teste de boot e documentação de ABI e memória. A homologação do kernel segue pendente.
 - Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 

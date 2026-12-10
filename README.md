@@ -258,14 +258,15 @@ External provider TLS security depends on actual endpoint support and interopera
 
 ## 8. Official Development Roadmap
 
-**Etapa atual do kernel:** M005, Serviços Isolados e Falhas, conforme o
-[roadmap de engenharia](ROADMAP.md#validação-do-kernel-antes-do-desktop).
-O boot RV64, IPC, isolamento PMP e contenção de falhas foram validados em
-QEMU. A maturidade do kernel e sua homologação no PVE estão no
-[backlog de engenharia](ISSUES.md).
+**Etapa do kernel:** M005, Serviços Isolados e Falhas, concluído em QEMU
+RV64: IPC, isolamento PMP, capabilities atenuadas com revogação, backoff
+monotônico e supervisão de dois serviços. M006 segue em validação e
+homologação no PVE; consulte o [roadmap de engenharia](ROADMAP.md) e o
+[backlog](ISSUES.md).
 
-Os identificadores abaixo pertencem à trilha de produto e segurança.
-Nessa trilha, M005 representa Secure Storage e continua pendente.
+Os identificadores abaixo pertencem à trilha de produto e segurança e são
+independentes dos marcos do kernel. Nessa trilha, M005 representa Secure
+Storage e continua pendente.
 O protótipo Aurora está em desenvolvimento no host. A sessão gráfica
 nativa permanece nos marcos M012 e M013.
 

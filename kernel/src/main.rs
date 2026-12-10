@@ -51,14 +51,17 @@ const SYSCALL_IPC_ENDPOINT_CREATE: usize = 10;
 const SYSCALL_IPC_SEND: usize = 11;
 const SYSCALL_IPC_RECV: usize = 12;
 const SYSCALL_SERVICE_RESTART: usize = 13;
+const SYSCALL_CAP_DELEGATE: usize = 14;
+const SYSCALL_CAP_REVOKE: usize = 15;
 
 // Endereços de usuário (RAM livre após o kernel)
 const USER_INIT_ADDR: usize = 0x8040_0000;
 const USER_SVC_ADDR: usize = 0x8050_0000;
 const USER_CLI_ADDR: usize = 0x8060_0000;
 const USER_PROBE_ADDR: usize = 0x8070_0000;
+const USER_SVC2_ADDR: usize = 0x8080_0000;
 const USER_PROBE_COUNT: usize = 3;
-const USER_MEMORY_END: usize = USER_PROBE_ADDR + USER_PROBE_COUNT * user_mem::REGION_SIZE;
+const USER_MEMORY_END: usize = USER_SVC2_ADDR + user_mem::REGION_SIZE;
 
 #[inline(always)]
 fn csrr(csr: usize) -> usize {
@@ -311,6 +314,7 @@ fn restart_service(plan: service::RestartPlan) -> Option<u32> {
     Some(pid)
 }
 
+#[cfg(not(test))]
 fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
     proc::proc_set_state(pid, ProcState::Exited);
     let notice = if faulted { service::faulted(pid) } else { service::clean_exit(pid); None };
@@ -360,10 +364,11 @@ pub extern "C" fn rust_main() -> ! {
     proc::set_current_pid(init_pid);
     // M5: selftest de endpoint/capabilities no contexto do processo init
     m5_selftest();
-    let (service_events_endpoint, service_events_handle) = ipc::create_endpoint_for_process(
+    let (service_events_endpoint, service_events_handle) = ipc::create_endpoint_for_process_with_capacity(
         "service-events",
         init_pid,
         proc::HandleRight::Receive as u8,
+        ipc::QUEUE_SLOTS,
     ).expect("init supervisor event endpoint");
     let init_code = unsafe { linked_image(&raw const user_init_start, &raw const user_init_end) };
     prepare_user(init_pid, USER_INIT_ADDR, init_code, service_events_handle as usize, 0, 0, 0);
@@ -382,8 +387,29 @@ pub extern "C" fn rust_main() -> ! {
     
     // Processo serviço (usuário): recebe ping e responde pong
     let svc_pid = proc_create().expect("falha ao criar svc");
+    let svc2_pid = proc_create().expect("falha ao criar svc2");
     // Processo cliente (usuário): envia ping, testa negação, recebe pong
     let cli_pid = proc_create().expect("falha ao criar cli");
+
+    // Capabilities de teste: init pode delegar SEND de forma atenuada e revogá-la.
+    let (cap_endpoint, cap_source_handle) = ipc::create_endpoint_for_process(
+        "capability-test",
+        init_pid,
+        proc::HandleRight::Send as u8
+            | proc::HandleRight::Delegate as u8
+            | proc::HandleRight::Revoke as u8,
+    ).expect("init capability test endpoint");
+    let (_, cap_ack_handle) = ipc::create_endpoint_for_process(
+        "capability-ack",
+        init_pid,
+        proc::HandleRight::Receive as u8,
+    ).expect("init capability ack endpoint");
+    {
+        let init = proc_get_mut(init_pid).expect("init process");
+        init.tf.a1 = cli_pid as usize;
+        init.tf.a2 = cap_source_handle as usize;
+        init.tf.a3 = cap_ack_handle as usize;
+    }
 
     // Endpoints IPC reais usados pelos processos usuário
     let ep_ping = ipc::create_endpoint("ping", svc_pid, 16).expect("falha ao criar endpoint ping");
@@ -409,6 +435,20 @@ pub extern "C" fn rust_main() -> ! {
         let h_recv_pong = p.handle_table.add(proc::Handle { id: 0, endpoint_id: ep_pong, rights: cli_recv_rights, owner_pid: cli_pid }).expect("cli h_recv_pong");
         (h_send, h_nosend, h_recv_pong)
     };
+    let cli_cap_recv = proc_get_mut(cli_pid).expect("cli process").handle_table.add(proc::Handle {
+        id: 0,
+        endpoint_id: cap_endpoint,
+        rights: proc::HandleRight::Receive as u8,
+        owner_pid: cli_pid,
+    }).expect("cli capability-test receive handle");
+    let cap_ack_endpoint = proc::proc_handle_rights(init_pid, cap_ack_handle)
+        .expect("capability ack handle").0;
+    let cli_cap_ack = proc_get_mut(cli_pid).expect("cli process").handle_table.add(proc::Handle {
+        id: 0,
+        endpoint_id: cap_ack_endpoint,
+        rights: proc::HandleRight::Send as u8,
+        owner_pid: cli_pid,
+    }).expect("cli capability-test ack handle");
 
     let svc_code = unsafe { linked_image(&raw const user_svc_start, &raw const user_svc_end) };
     let cli_code = unsafe { linked_image(&raw const user_cli_start, &raw const user_cli_end) };
@@ -426,7 +466,31 @@ pub extern "C" fn rust_main() -> ! {
         init_pid,
         service_events_endpoint,
     ), "register supervised service");
+
+    // Segundo serviço independente: falha na inicialização e volta a falhar
+    // após o restart, exercitando duas entradas ativas no mesmo supervisor.
+    let ep_svc2 = ipc::create_endpoint("supervised-2", svc2_pid, 1)
+        .expect("second supervised endpoint");
+    let svc2_handle = proc_get_mut(svc2_pid).expect("svc2 process").handle_table.add(proc::Handle {
+        id: 0,
+        endpoint_id: ep_svc2,
+        rights: proc::HandleRight::Receive as u8,
+        owner_pid: svc2_pid,
+    }).expect("svc2 handle");
+    prepare_user(svc2_pid, USER_SVC2_ADDR, svc_code, svc2_handle as usize, 0, 1, 0);
+    assert!(service::register(
+        svc2_pid,
+        USER_SVC2_ADDR,
+        svc_code,
+        [svc2_handle as usize, 0, 1],
+        &[service::HandleGrant { endpoint_id: ep_svc2, rights: proc::HandleRight::Receive as u8 }],
+        2,
+        init_pid,
+        service_events_endpoint,
+    ), "register second supervised service");
     prepare_user(cli_pid, USER_CLI_ADDR, cli_code, cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize, svc_pid as usize);
+    proc_get_mut(cli_pid).expect("cli process").tf.a4 = cli_cap_recv as usize;
+    proc_get_mut(cli_pid).expect("cli process").tf.a5 = cli_cap_ack as usize;
     unsafe { core::arch::asm!("fence.i", options(nostack)) };
 
     uart_write_str("RDK:PROC:init pid=");
@@ -630,21 +694,61 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                     (*tf).sepc = epc + 4;
                 }
             }
+            SYSCALL_CAP_DELEGATE => {
+                // a0=source handle, a1=target PID, a2=attenuated rights
+                // -> target handle ID or usize::MAX
+                let source_raw = unsafe { (*tf).a0 };
+                let target_raw = unsafe { (*tf).a1 };
+                let rights_raw = unsafe { (*tf).a2 };
+                let ret = if source_raw > u32::MAX as usize || target_raw > u32::MAX as usize || rights_raw > u8::MAX as usize {
+                    usize::MAX
+                } else {
+                    proc::delegate_handle(proc::current_pid(), source_raw as u32, target_raw as u32, rights_raw as u8)
+                        .map_or(usize::MAX, |handle_id| handle_id as usize)
+                };
+                unsafe {
+                    (*tf).a0 = ret;
+                    (*tf).sepc = epc + 4;
+                }
+            }
+            SYSCALL_CAP_REVOKE => {
+                // a0=source handle -> number of direct derived handles removed
+                let source_raw = unsafe { (*tf).a0 };
+                let ret = if source_raw > u32::MAX as usize {
+                    usize::MAX
+                } else {
+                    proc::revoke_delegated_handles(proc::current_pid(), source_raw as u32)
+                        .unwrap_or(usize::MAX)
+                };
+                unsafe {
+                    (*tf).a0 = ret;
+                    (*tf).sepc = epc + 4;
+                }
+            }
             SYSCALL_SERVICE_RESTART => {
                 // Only the registered userspace supervisor may request recovery.
-                let service_pid = unsafe { (*tf).a0 } as u32;
+                let service_pid_raw = unsafe { (*tf).a0 };
+                let service_pid = if service_pid_raw <= u32::MAX as usize {
+                    service_pid_raw as u32
+                } else {
+                    0
+                };
                 let supervisor_pid = proc::current_pid();
-                let mut ret = 0usize;
-                if let Some(plan) = service::request_restart(supervisor_pid, service_pid) {
-                    let slot = plan.slot;
-                    match restart_service(plan) {
-                        Some(restarted_pid) => ret = restarted_pid as usize,
-                        None => {
-                            service::restart_failed(slot);
-                            uart_write_line("RDK:M5:SERVICE:RESTART:FAIL");
+                let ret = match service::request_restart(supervisor_pid, service_pid) {
+                    service::RestartRequest::Denied => 0,
+                    service::RestartRequest::Backoff => usize::MAX,
+                    service::RestartRequest::Ready(plan) => {
+                        let slot = plan.slot;
+                        match restart_service(plan) {
+                            Some(restarted_pid) => restarted_pid as usize,
+                            None => {
+                                service::restart_failed(slot);
+                                uart_write_line("RDK:M5:SERVICE:RESTART:FAIL");
+                                0
+                            }
                         }
                     }
-                }
+                };
                 unsafe {
                     (*tf).a0 = ret;
                     (*tf).sepc = epc + 4;

@@ -11,6 +11,33 @@ pub const MAX_RESTART_ATTEMPTS: u8 = 1;
 pub const EVENT_MESSAGE_SIZE: usize = 8;
 pub const EVENT_FAULT: u32 = 1;
 pub const EVENT_RESTARTS_EXHAUSTED: u32 = 2;
+pub const RESTART_BACKOFF_BASE_TICKS: u64 = 100_000; // 10 ms on QEMU virt's 10 MHz timebase
+const RESTART_BACKOFF_MAX_SHIFT: u32 = 6;
+
+#[derive(Clone, Copy)]
+pub enum RestartRequest {
+    Denied,
+    Backoff,
+    Ready(RestartPlan),
+}
+
+fn monotonic_ticks() -> u64 {
+    #[cfg(target_arch = "riscv64")]
+    {
+        let ticks;
+        unsafe { core::arch::asm!("rdtime {0}", out(reg) ticks, options(nomem, nostack)) };
+        ticks
+    }
+    #[cfg(not(target_arch = "riscv64"))]
+    {
+        0
+    }
+}
+
+fn backoff_ticks(completed_attempts: u8) -> u64 {
+    let shift = (completed_attempts as u32).min(RESTART_BACKOFF_MAX_SHIFT);
+    RESTART_BACKOFF_BASE_TICKS.saturating_mul(1u64 << shift)
+}
 
 #[derive(Clone, Copy)]
 pub struct HandleGrant {
@@ -56,6 +83,7 @@ struct Service {
     supervisor_pid: u32,
     event_endpoint_id: u32,
     fault_pending: bool,
+    restart_ready_at: u64,
 }
 
 impl Service {
@@ -72,6 +100,7 @@ impl Service {
         supervisor_pid: 0,
         event_endpoint_id: 0,
         fault_pending: false,
+        restart_ready_at: 0,
     };
 }
 
@@ -110,6 +139,7 @@ pub fn register(
             supervisor_pid,
             event_endpoint_id,
             fault_pending: false,
+            restart_ready_at: 0,
         };
     }
     true
@@ -121,9 +151,21 @@ pub fn clean_exit(pid: u32) {
         for service in &mut *SERVICES.0.get() {
             if service.used && service.pid == pid {
                 *service = Service::EMPTY;
-                return;
+                break;
             }
         }
+    }
+    crate::ipc::collect_orphans();
+}
+
+/// Keep restart-granted endpoints alive while a registered service is
+/// fault-pending or between its old and replacement process instances.
+pub fn retains_endpoint(endpoint_id: u32) -> bool {
+    unsafe {
+        (&*SERVICES.0.get()).iter().any(|service| {
+            service.used && service.handles[..service.handle_count]
+                .iter().any(|grant| grant.endpoint_id == endpoint_id)
+        })
     }
 }
 
@@ -150,6 +192,7 @@ pub fn faulted(pid: u32) -> Option<FaultNotice> {
                 *service = Service::EMPTY;
             } else {
                 service.fault_pending = true;
+                service.restart_ready_at = monotonic_ticks().wrapping_add(backoff_ticks(service.attempts));
             }
             return Some(notice);
         }
@@ -158,7 +201,7 @@ pub fn faulted(pid: u32) -> Option<FaultNotice> {
 }
 
 /// Accept a restart decision only from the registered userspace supervisor.
-pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> Option<RestartPlan> {
+pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> RestartRequest {
     unsafe {
         for (slot, service) in (&mut *SERVICES.0.get()).iter_mut().enumerate() {
             if !service.used || service.pid != service_pid {
@@ -167,12 +210,15 @@ pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> Option<RestartP
             if service.supervisor_pid != supervisor_pid || !service.fault_pending ||
                 service.attempts >= service.restart_limit
             {
-                return None;
+                return RestartRequest::Denied;
+            }
+            if (monotonic_ticks().wrapping_sub(service.restart_ready_at) as i64) < 0 {
+                return RestartRequest::Backoff;
             }
             service.attempts += 1;
             service.pid = 0;
             service.fault_pending = false;
-            return Some(RestartPlan {
+            return RestartRequest::Ready(RestartPlan {
                 slot,
                 old_pid: service_pid,
                 base: service.base,
@@ -184,7 +230,20 @@ pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> Option<RestartP
             });
         }
     }
-    None
+    RestartRequest::Denied
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{backoff_ticks, RESTART_BACKOFF_BASE_TICKS, RESTART_BACKOFF_MAX_SHIFT};
+
+    #[test]
+    fn restart_backoff_grows_exponentially_and_is_capped() {
+        assert_eq!(backoff_ticks(0), RESTART_BACKOFF_BASE_TICKS);
+        assert_eq!(backoff_ticks(1), RESTART_BACKOFF_BASE_TICKS * 2);
+        assert_eq!(backoff_ticks(2), RESTART_BACKOFF_BASE_TICKS * 4);
+        assert_eq!(backoff_ticks(20), RESTART_BACKOFF_BASE_TICKS * (1 << RESTART_BACKOFF_MAX_SHIFT));
+    }
 }
 
 pub fn restarted(slot: usize, pid: u32) -> bool {
@@ -200,6 +259,7 @@ pub fn restarted(slot: usize, pid: u32) -> bool {
 pub fn restart_failed(slot: usize) {
     if slot < MAX_SERVICES {
         unsafe { (*SERVICES.0.get())[slot] = Service::EMPTY; }
+        crate::ipc::collect_orphans();
     }
 }
 

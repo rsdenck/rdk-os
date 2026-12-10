@@ -109,23 +109,33 @@ const MAX_HANDLES_PER_PROCESS: usize = 64;
 #[derive(Debug, Clone)]
 pub struct HandleTable {
     handles: [Option<Handle>; MAX_HANDLES_PER_PROCESS],
+    grants: [Option<GrantOrigin>; MAX_HANDLES_PER_PROCESS],
     next_id: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct GrantOrigin {
+    grantor_pid: u32,
+    source_handle_id: u32,
 }
 
 impl HandleTable {
     pub fn new() -> Self {
         HandleTable {
             handles: [None; MAX_HANDLES_PER_PROCESS],
+            grants: [None; MAX_HANDLES_PER_PROCESS],
             next_id: 1,
         }
     }
 
     pub fn add(&mut self, handle: Handle) -> Option<u32> {
+        let next_id = self.next_id.checked_add(1)?;
         for i in 0..MAX_HANDLES_PER_PROCESS {
             if self.handles[i].is_none() {
                 self.handles[i] = Some(handle);
                 self.handles[i].as_mut().unwrap().id = self.next_id;
-                self.next_id += 1;
+                self.grants[i] = None;
+                self.next_id = next_id;
                 return Some(self.handles[i].unwrap().id);
             }
         }
@@ -145,6 +155,7 @@ impl HandleTable {
     pub fn remove(&mut self, id: u32) -> Option<Handle> {
         for i in 0..MAX_HANDLES_PER_PROCESS {
             if self.handles[i].is_some() && self.handles[i].unwrap().id == id {
+                self.grants[i] = None;
                 return self.handles[i].take();
             }
         }
@@ -154,6 +165,7 @@ impl HandleTable {
     pub fn clear(&mut self) {
         for i in 0..MAX_HANDLES_PER_PROCESS {
             self.handles[i] = None;
+            self.grants[i] = None;
         }
         self.next_id = 1;
     }
@@ -220,6 +232,7 @@ pub fn proc_exit(pid: u32) {
         PROC_TABLE[index].as_ref().is_some_and(|process| process.pid == pid)
     }) else { return };
     let region = unsafe { PROC_TABLE[index].as_ref().and_then(|process| process.user_region) };
+    revoke_all_grants_by(pid);
     unsafe {
         PROC_TABLE[index] = None;
         if let Some(region) = region {
@@ -284,6 +297,77 @@ pub fn proc_handle_rights(pid: u32, handle_id: u32) -> Option<(u32, u8)> {
     let p = proc_get(pid)?;
     let h = p.handle_table.get(handle_id)?;
     Some((h.endpoint_id, h.rights))
+}
+
+/// Grant a strictly attenuated IPC handle to another live process.
+/// Delegated handles cannot delegate or revoke, keeping revocation bounded to
+/// one level and preventing an untracked descendant capability from surviving.
+pub fn delegate_handle(caller_pid: u32, source_id: u32, target_pid: u32, rights: u8) -> Option<u32> {
+    const TRANSFERABLE: u8 = HandleRight::Read as u8
+        | HandleRight::Write as u8
+        | HandleRight::Send as u8
+        | HandleRight::Receive as u8;
+
+    if caller_pid == target_pid || rights == 0 || rights & !TRANSFERABLE != 0 {
+        return None;
+    }
+    let source = proc_get(caller_pid)?.handle_table.get(source_id).copied()?;
+    if !has_right(source.rights, HandleRight::Delegate) || rights & !source.rights != 0 {
+        return None;
+    }
+    let target = proc_get_mut(target_pid)?;
+    let id = target.handle_table.add(Handle {
+        id: 0,
+        endpoint_id: source.endpoint_id,
+        rights,
+        owner_pid: target_pid,
+    })?;
+    let slot = target.handle_table.handles.iter().position(|handle| {
+        handle.is_some_and(|handle| handle.id == id)
+    })?;
+    target.handle_table.grants[slot] = Some(GrantOrigin {
+        grantor_pid: caller_pid,
+        source_handle_id: source_id,
+    });
+    Some(id)
+}
+
+/// Revoke every direct grant issued from `source_id` by `caller_pid`.
+pub fn revoke_delegated_handles(caller_pid: u32, source_id: u32) -> Option<usize> {
+    let source = proc_get(caller_pid)?.handle_table.get(source_id).copied()?;
+    if !has_right(source.rights, HandleRight::Revoke) {
+        return None;
+    }
+    let mut removed = 0usize;
+    for process in 0..MAX_PROCS {
+        let Some(process) = (unsafe { PROC_TABLE[process].as_mut() }) else { continue };
+        for index in 0..MAX_HANDLES_PER_PROCESS {
+            let matches = process.handle_table.grants[index].is_some_and(|grant| {
+                grant.grantor_pid == caller_pid && grant.source_handle_id == source_id
+            });
+            if matches {
+                process.handle_table.handles[index] = None;
+                process.handle_table.grants[index] = None;
+                removed += 1;
+            }
+        }
+    }
+    crate::ipc::collect_orphans();
+    Some(removed)
+}
+
+fn revoke_all_grants_by(grantor_pid: u32) {
+    for process in 0..MAX_PROCS {
+        let Some(process) = (unsafe { PROC_TABLE[process].as_mut() }) else { continue };
+        for index in 0..MAX_HANDLES_PER_PROCESS {
+            if process.handle_table.grants[index]
+                .is_some_and(|grant| grant.grantor_pid == grantor_pid)
+            {
+                process.handle_table.handles[index] = None;
+                process.handle_table.grants[index] = None;
+            }
+        }
+    }
 }
 
 /// Cria o primeiro processo init em modo usuário.

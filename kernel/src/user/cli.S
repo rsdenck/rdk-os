@@ -3,6 +3,7 @@
 # a1 = handle_nosend    (RECV-only no endpoint ping, para negação)
 # a2 = handle_recv_pong (RECV no endpoint pong)
 # a3 = PID do serviço para provar que cliente não pode solicitar restart
+# a4 = handle de recepção do teste de delegação de capability
 .section .rodata.user_cli, "a"
 .option push
 .option norelax
@@ -15,6 +16,56 @@ user_cli_start:
     mv s1, a1              # h_nosend (deny)
     mv s3, a2              # h_recv_pong
     mv s2, a3              # service PID
+    mv s4, a4              # capability-test receive handle
+    mv s6, a5              # send handle de confirmação ao init
+
+    # Recebe do init o ID da capability concedida e usa o direito SEND.
+    mv a0, s4
+    mv a1, sp
+    li a2, 4
+    li a7, 12
+    ecall
+    li t0, 4
+    bne a0, t0, cap_fail_1
+    lw s5, 0(sp)
+    mv a0, s6
+    lla a1, msg_cap_use
+    li a2, 3
+    li a7, 11
+    ecall
+    bnez a0, cap_fail_2
+    lla a0, msg_cap_use_ok
+    lla a1, msg_cap_use_ok_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+
+    # O init revoga a capability e reenvia o ID antigo. O syscall deve negá-lo.
+wait_cap_revoked:
+    mv a0, s4
+    mv a1, sp
+    li a2, 4
+    li a7, 12
+    ecall
+    li t0, 4
+    beq a0, t0, cap_revoked_message
+    li a7, 3               # init ainda está processando o ACK e a revogação
+    ecall
+    j wait_cap_revoked
+cap_revoked_message:
+    lw t0, 0(sp)
+    bne t0, s5, cap_fail_4
+    mv a0, s5
+    lla a1, msg_cap_use
+    li a2, 3
+    li a7, 11
+    ecall
+    beqz a0, cap_fail_5
+    lla a0, msg_cap_revoked_ok
+    lla a1, msg_cap_revoked_ok_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
 
     mv a0, s2
     li a7, 13              # SYSCALL_SERVICE_RESTART deve negar o cliente
@@ -124,6 +175,39 @@ ping_sent:
     ecall
     li a7, 2
     ecall
+cap_fail_1:
+    lla a0, msg_cap_fail_1
+    lla a1, msg_cap_fail_1_end
+    j cap_fail_emit
+cap_fail_2:
+    lla a0, msg_cap_fail_2
+    lla a1, msg_cap_fail_2_end
+    j cap_fail_emit
+cap_fail_3:
+    lla a0, msg_cap_fail_3
+    lla a1, msg_cap_fail_3_end
+    j cap_fail_emit
+cap_fail_4:
+    lla a0, msg_cap_fail_4
+    lla a1, msg_cap_fail_4_end
+    j cap_fail_emit
+cap_fail_5:
+    lla a0, msg_cap_fail_5
+    lla a1, msg_cap_fail_5_end
+cap_fail_emit:
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
+9:
+    lla a0, msg_cap_fail
+    lla a1, msg_cap_fail_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
 
 .balign 8
 msg_ping:      .ascii "ping"
@@ -137,5 +221,22 @@ msg_supervisor_deny: .ascii "RDK:USER:CLI:SUPERVISOR:DENY:OK\r\n"
 msg_supervisor_deny_end:
 msg_supervisor_fail: .ascii "RDK:USER:CLI:SUPERVISOR:FAIL\r\n"
 msg_supervisor_fail_end:
+msg_cap_use: .ascii "use"
+msg_cap_use_ok: .ascii "RDK:USER:CLI:CAP:USE:OK\r\n"
+msg_cap_use_ok_end:
+msg_cap_revoked_ok: .ascii "RDK:USER:CLI:CAP:REVOKED:OK\r\n"
+msg_cap_revoked_ok_end:
+msg_cap_fail: .ascii "RDK:USER:CLI:CAP:FAIL\r\n"
+msg_cap_fail_end:
+msg_cap_fail_1: .ascii "RDK:USER:CLI:CAP:FAIL:1\r\n"
+msg_cap_fail_1_end:
+msg_cap_fail_2: .ascii "RDK:USER:CLI:CAP:FAIL:2\r\n"
+msg_cap_fail_2_end:
+msg_cap_fail_3: .ascii "RDK:USER:CLI:CAP:FAIL:3\r\n"
+msg_cap_fail_3_end:
+msg_cap_fail_4: .ascii "RDK:USER:CLI:CAP:FAIL:4\r\n"
+msg_cap_fail_4_end:
+msg_cap_fail_5: .ascii "RDK:USER:CLI:CAP:FAIL:5\r\n"
+msg_cap_fail_5_end:
 user_cli_end:
 .option pop

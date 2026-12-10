@@ -16,6 +16,13 @@ fn main() {
     });
     println!("cargo:rustc-env=RDK_LINKER_SCRIPT_FINGERPRINT={linker_fingerprint:016x}");
 
+    // Host unit tests exercise architecture-independent policy and process
+    // bookkeeping; RISC-V entry/user assembly is linked only into the kernel
+    // image and cannot be mixed into the host test executable.
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() != Ok("riscv64") {
+        return;
+    }
+
     let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
     let assembler = std::env::var("RDK_AS")
         .or_else(|_| std::env::var("RISCV_AS"))

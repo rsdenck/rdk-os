@@ -200,7 +200,19 @@ pub fn owner_exited(pid: u32) {
         if endpoint.owner_pid == pid {
             endpoint.owner_pid = 0;
         }
-        if endpoint.owner_pid == 0 && !crate::proc::endpoint_has_handles(endpoint.id) {
+    }
+    collect_orphans();
+}
+
+/// Free endpoints whose owner exited and whose last capability was removed.
+pub fn collect_orphans() {
+    for index in 0..MAX_ENDPOINTS {
+        let endpoint = unsafe { &mut ENDPOINTS[index] };
+        if endpoint.used
+            && endpoint.owner_pid == 0
+            && !crate::proc::endpoint_has_handles(endpoint.id)
+            && !crate::service::retains_endpoint(endpoint.id)
+        {
             *endpoint = Endpoint::empty();
         }
     }

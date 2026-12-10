@@ -119,6 +119,12 @@ boot_line=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "$BOOT_OK_MARKER" | head -n1 |
 init_line=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "$INIT_OK_MARKER" | head -n1 | cut -d: -f1 || true)
 init_pid=$(sed -n 's/.*RDK:PROC:init pid=\(0x[0-9a-f]*\).*/\1/p' <<< "$CLEAN_LOG" | head -n1)
 init_ready=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "$INIT_READY_MARKER" | head -n1 | cut -d: -f1 || true)
+cap_delegate=$(awk '/RDK:INIT:CAP:DELEGATE:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+cap_revoke=$(awk '/RDK:INIT:CAP:REVOKE:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+cap_deny=$(awk '/RDK:INIT:CAP:DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+cap_client_use=$(awk '/RDK:USER:CLI:CAP:USE:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+cap_client_revoked=$(awk '/RDK:USER:CLI:CAP:REVOKED:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+cap_invalid_deny=$(awk '/RDK:INIT:CAP:INVALID:DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 
 if [[ -z "$boot_line" ]]; then
   echo "[test-boot] FALHA: marcador de boot não encontrado ($BOOT_OK_MARKER)."
@@ -130,14 +136,14 @@ if [[ -z "$init_line" ]]; then
   show_logs
   exit 1
 fi
-if [[ -z "$init_pid" || -z "$init_ready" ]]; then
-  echo "[test-boot] FALHA: PID do init ou estado supervisor persistente ausente."
+if [[ -z "$init_pid" || -z "$init_ready" || -z "$cap_delegate" || -z "$cap_revoke" || -z "$cap_deny" || -z "$cap_client_use" || -z "$cap_client_revoked" || -z "$cap_invalid_deny" ]]; then
+  echo "[test-boot] FALHA: PID/init supervisor ou prova de delegação/revogação ausente."
   show_logs
   exit 1
 fi
 
-if ! (( boot_line < init_line && init_line < init_ready )); then
-  echo "[test-boot] FALHA: ordem inválida dos marcadores (boot=$boot_line init=$init_line ready=$init_ready)."
+if ! (( boot_line < init_line && init_line < cap_invalid_deny && cap_invalid_deny < cap_client_use && cap_client_use < cap_delegate && cap_delegate < cap_revoke && cap_revoke < cap_deny && cap_revoke < cap_client_revoked )); then
+  echo "[test-boot] FALHA: ordem inválida dos marcadores (boot=$boot_line init=$init_line delegate=$cap_delegate revoke=$cap_revoke deny=$cap_deny ready=$init_ready)."
   show_logs
   exit 1
 fi
@@ -188,22 +194,28 @@ pmp_store=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000007 addr=0x8071000
 pmp_exec=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000001 addr=0x8072fffc/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_restart=$(awk '/RDK:M5:SERVICE:RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x00000000/ {print NR; exit}' <<< "$CLEAN_LOG")
+service_backoff=$(awk '/RDK:INIT:SERVICE:BACKOFF:WAIT/ {print NR; exit}' <<< "$CLEAN_LOG")
 init_supervised=$(awk '/RDK:INIT:SUPERVISED_RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 init_ready_line=$(awk '/RDK:INIT:SUPERVISOR:READY/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_exhausted=$(awk '/RDK:INIT:SERVICE:RESTARTS_EXHAUSTED/ {print NR; exit}' <<< "$CLEAN_LOG")
-init_ready_after_exhaustion=$(awk '/RDK:INIT:SUPERVISOR:READY/ {count++; if (count == 2) {print NR; exit}}' <<< "$CLEAN_LOG")
+service_exhausted_last=$(awk '/RDK:INIT:SERVICE:RESTARTS_EXHAUSTED/ {line=NR} END {print line+0}' <<< "$CLEAN_LOG")
+init_ready_after_exhaustion=$(awk '/RDK:INIT:SUPERVISOR:READY/ {line=NR} END {print line+0}' <<< "$CLEAN_LOG")
+service_restart_count=$(awk '/RDK:M5:SERVICE:RESTART:OK/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
+service_exhausted_count=$(awk '/RDK:INIT:SERVICE:RESTARTS_EXHAUSTED/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
+second_attempt_count=$(awk '/RDK:M5:SERVICE:RESTART:OK/ && /attempt=0x0*2([^0-9a-f]|$)/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
+supervised_restart_count=$(awk '/RDK:INIT:SUPERVISED_RESTART:OK/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
 restart_ids=$(sed -n 's/.*RDK:M5:SERVICE:RESTART:OK old=\(0x[0-9a-f]*\) new=\(0x[0-9a-f]*\) attempt=.*/\1 \2/p' <<< "$CLEAN_LOG" | head -n1)
 restart_old_pid="${restart_ids%% *}"
 restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
-if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 5 ]] ||
-   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < cli_supervisor_deny && cli_supervisor_deny < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && init_ready_line < cli_send && cli_send < cli_deny && cli_deny < svc_recv && svc_recv < svc_send && svc_send < cli_pong && cli_pong < service_exhausted && service_exhausted < init_ready_after_exhaustion )); then
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_backoff" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 8 || "$service_restart_count" != 3 || "$second_attempt_count" != 1 || "$supervised_restart_count" != 3 || "$service_exhausted_count" != 2 ]] ||
+   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < service_backoff && service_backoff < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && init_ready_line < cli_send && cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_deny < svc_recv && svc_recv < svc_send && svc_send < cli_pong && service_exhausted < service_exhausted_last && service_exhausted_last < init_ready_after_exhaustion )); then
   echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação."
   show_logs
   exit 1
 fi
 
-echo "[test-boot] SUCESSO: boot, init supervisor persistente, barreira PMP, recuperação e IPC verificados."
+echo "[test-boot] SUCESSO: boot, capabilities, init supervisor persistente, barreira PMP, recuperação e IPC verificados."
 echo "--- Conteúdo do log (serial) ---"
 cat "$LOG_FILE"
 exit 0

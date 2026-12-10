@@ -23,6 +23,7 @@ O host Aurora precisa dos módulos Qt Quick, Controls, Layouts, Templates
 e QtQml Workerscript. O workflow contém os nomes dos pacotes Ubuntu.
 
 ```bash
+cargo test --locked -p rdk-kernel
 cargo test --locked --workspace --exclude rdk-kernel
 cargo test --locked --manifest-path prototypes/aurora-qml/core/Cargo.toml
 ./build.sh

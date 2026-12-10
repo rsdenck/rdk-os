@@ -29,7 +29,9 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | `10` | `SYSCALL_IPC_ENDPOINT_CREATE` | Cria endpoint IPC | `a0`=nome_ptr, `a1`=nome_len, `a2`=rights, `a3`=capacidade da fila (0 usa 1; máximo atual 4) |
 | `11` | `SYSCALL_IPC_SEND` | Envia mensagem para endpoint | `a0`=handle_id, `a1`=msg_ptr, `a2`=msg_len |
 | `12` | `SYSCALL_IPC_RECV` | Recebe mensagem do endpoint | `a0`=handle_id, `a1`=buf_ptr, `a2`=buf_len |
-| `13` | `SYSCALL_SERVICE_RESTART` | Supervisor solicita restart após receber evento | `a0`=service_pid; retorna novo PID ou `0` se negado/falha |
+| `13` | `SYSCALL_SERVICE_RESTART` | Supervisor solicita restart após receber evento | `a0`=service_pid; retorna novo PID, `0` se negado/falha ou `usize::MAX` enquanto o backoff está ativo |
+| `14` | `SYSCALL_CAP_DELEGATE` | Concede a outro processo um subconjunto de direitos do handle | `a0`=source_handle, `a1`=target_pid, `a2`=rights; retorna handle no alvo ou `usize::MAX` |
+| `15` | `SYSCALL_CAP_REVOKE` | Revoga handles derivados diretamente da capability fonte | `a0`=source_handle; retorna quantidade removida ou `usize::MAX` |
 
 ### Retornos de Syscall
 
@@ -39,6 +41,15 @@ Em caso de sucesso, `a0` contém:
 - O handle criado para endpoint_create
 
 Para `write`, um buffer inválido retorna `usize::MAX` e o tamanho aceito é limitado a 4096 bytes. A criação de endpoint também usa `usize::MAX` para falhas. O envio IPC usa o valor positivo de `IPCError`. A recepção usa `usize::MAX - código` no erro.
+
+Delegação exige `Delegate` na capability fonte, direitos concedidos não nulos
+e subconjunto estrito de `Read`, `Write`, `Send` e `Receive`. A syscall rejeita
+PID/handle fora de `u32`, bits de direito fora de `u8`, auto-delegação,
+destinatário inexistente, escalada e direitos de administração. A capability
+derivada não recebe `Delegate` ou `Revoke`; por isso a revogação é limitada a
+uma geração. Revogar exige `Revoke` na fonte e remove todos os handles diretos
+emitidos por aquela fonte. O encerramento do concedente também remove suas
+concessões. Se um endpoint órfão perder seu último handle, o kernel o recolhe.
 
 Cada endpoint mantém sua própria capacidade. Pedidos acima do máximo atual
 são limitados a quatro mensagens; a fila retorna `QueueFull` quando alcança
@@ -51,8 +62,14 @@ restart ao init; `event_kind=2` informa que o limite configurado de tentativas
 foi esgotado. O init reporta a exaustão e permanece ativo, mas não tenta
 reiniciar o serviço. Somente o PID supervisor registrado pode solicitar
 restart pela syscall 13; o kernel mantém a reconstrução do processo, dos
-handles e dos endpoints. O limite atual da prova QEMU é uma tentativa por
-serviço.
+handles e dos endpoints. O limite é configurado por serviço; a prova QEMU
+usa uma tentativa para o serviço ping/pong e duas para o segundo serviço.
+Antes de cada tentativa permitida, o init recebe `usize::MAX` se o
+backoff ainda não venceu e cede a CPU com `yield` (syscall 3). O kernel aplica
+backoff exponencial usando `rdtime`: 100.000 ticks (10 ms no QEMU virt a 10 MHz)
+para a primeira tentativa, dobrando por tentativa e limitado a 64 vezes a base.
+Esse atraso é cooperativo; sem preempção por timer, outro processo deve ceder a
+CPU para o init voltar a verificar o prazo.
 
 ### Encerramento de processos e endpoints
 
@@ -65,6 +82,12 @@ O kernel libera o endpoint quando o último handle desaparece.
 
 `EndpointClosed` tem valor 12. `send` retorna 12 e `recv` retorna
 `usize::MAX - 12`, conforme a convenção atual da ABI IPC.
+
+O selftest do init em U-mode prova grant/revoke permitido, negação quando falta
+`Delegate`, negação de ampliação `Send` para `Send|Receive`, revogação de uma
+concessão e segunda revogação sem efeito. Ainda falta exercitar uma capability
+concedida por um processo cliente real para operar um endpoint antes da
+revogação, e expandir a revogação para capacidades delegáveis em árvore.
 
 ## Estrutura de TrapFrame
 

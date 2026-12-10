@@ -30,11 +30,12 @@ jobs:
           git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - name: Testar Rust de host e EDID
+      - name: Testar kernel, Rust de host e EDID
         run: |
           for script in build.sh test-boot.sh run-qemu.sh scripts/*.sh prototypes/aurora-qml/host/test-bridge.sh; do
             bash -n "$script"
           done
+          cargo test --locked -p rdk-kernel
           cargo test --locked --workspace --exclude rdk-kernel
           cargo test --locked --manifest-path prototypes/aurora-qml/core/Cargo.toml
 
