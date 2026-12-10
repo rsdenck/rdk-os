@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | 🔄 Em andamento | init supervisiona serviços, IPC autorizado/recusado, reinicialização de serviço |
-| M006 | Regressão e Conclusão | ⏳ Pendente | CI automatizada, documentação completa, boot completo com init rodando |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | Completar as regressões de ciclo de vida e executar a homologação dedicada no PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -239,7 +239,7 @@ rdk-os/
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
 - A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. O M5 permanece aberto até comprovar a recuperação supervisionada de serviços.
-- M6 concluído: CI automatizada, documentação completa (ABI, memory-map, capabilities), boot test automatizado validado.
+- Base de M6 disponível com CI, teste de boot e documentação de ABI e memória. A homologação do kernel segue pendente.
 - Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 
 **Critério de Aceite:**
