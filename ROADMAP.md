@@ -145,7 +145,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
-| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | IPC autorizado e recusado, isolamento PMP por processo e contenção de falha U-mode validados em QEMU. Supervisão pelo init, recuperação de serviço e delegação de capabilities pendentes. |
+| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | IPC, isolamento e contenção de falha validados em QEMU. Broker no kernel prova um reinício com PID novo e restauração de handles/endpoints; supervisor no init userspace e delegação/revogação de capabilities seguem pendentes. |
 | M006 | Regressão e Conclusão | ✅ Concluído | CI automatizada completa (boot test + lint + checks de kernel); documentação de boot/ABI/memória/capacidades (docs/); validação de boot completo com init rodando e dois processos escalonando; artefatos de depuração (qemu.stdout.log, qemu.stderr.log)
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
@@ -193,7 +193,7 @@ rdk-os/
 
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
-| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | init supervisiona serviços, IPC autorizado/recusado, reinicialização de serviço |
+| M005 | Serviços Isolados e Falhas | 🔄 Em andamento | Broker do kernel reinicia serviço após fault; falta transferir a política para init userspace, além de IPC autorizado/recusado e capabilities |
 | M006 | Regressão e Conclusão | 🔄 Em andamento | Completar as regressões de ciclo de vida e executar a homologação dedicada no PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
@@ -226,21 +226,25 @@ rdk-os/
 - [x] Provar negação explícita sem direito exigido em fluxo usuário real (`RDK:USER:CLI:DENY:OK`)
 - [x] Scheduler round-robin mínimo (yield/exit) para múltiplos processos usuário
 - [x] Capacidade IPC por endpoint com contrapressão, FIFO e wrap-around em QEMU (`RDK:M5:IPC:QUEUE:OK`)
+- [x] Reiniciar uma instância de serviço após fault, com novo PID, imagem e handles reconstruídos; clientes mantêm endpoint e completam ping/pong (`RDK:M5:SERVICE:RESTART:OK`)
+- [x] Atribuir PIDs monotônicos quando slots de processo são reutilizados e verificar em ciclos de lifecycle
 - [ ] Implementar processo init que supervisiona serviços em modo usuário (supervisor real)
 - [ ] Implementar delegação e revogação de capacidades
-- [ ] Provar que falha de serviço permite reinicialização
+- [ ] Levar política de restart e recuperação para o init userspace; hoje o broker de recuperação ainda executa no kernel e permite uma tentativa por serviço
 - [ ] Testar transferência autorizada, acesso negado, handle inválido (userspace completo)
 - [ ] Testar encerramento de processo durante comunicação
 
-**Progresso real (2026-12-08):**
+**Progresso real (2026-12-10):**
 - Kernel cria endpoint/handle para o processo init e valida direitos (`RDK:M5:CAP:OK`).
-- Mailbox IPC kernel-side funcionando (`RDK:M5:IPC:OK`) e gate de capability validado (`RDK:M5:CAP:DENY:OK`).
+- Ring buffer IPC kernel-side funcionando com capacidade individual, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`); gates de capability validados (`RDK:M5:CAP:DENY:OK`).
 - Syscalls `endpoint_create/send/recv` adicionadas no trap handler (M-mode), com validação de limites de buffer/ponteiro usuário e remetente definido pelo kernel.
 - Fluxo real em QEMU com 3 processos usuário (`init`, `svc`, `cli`): boot -> init usermode+exit -> cliente envia ping -> negação explícita por direito ausente -> serviço recebe ping e responde pong -> cliente recebe pong -> `RDK:SCHED:HALT`.
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
-- A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. O M5 permanece aberto até comprovar a recuperação supervisionada de serviços.
+- A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. A primeira recuperação limitada por broker de kernel também passou; M005 permanece aberto até o init userspace supervisionar serviços e a política de capabilities ser validada.
 - Syscall `endpoint_create` recebe capacidade em `a3` (zero usa fila unitária); filas limitadas a quatro slots por endpoint e verificadas em QEMU.
+- Broker de serviço no kernel reinicia uma vez um serviço que falha: limpa seu processo, cria um PID monotônico novo, recarrega a imagem, restaura handles e reabre endpoints com IDs estáveis. O teste injeta fault no primeiro `rdk-svc`; o `rdk-cli` recebe a resposta da instância reiniciada. `test-boot.sh` verifica a ordem e exige PID diferente.
+- O init userspace ainda termina normalmente. Portanto, o supervisor de kernel é uma etapa intermediária; política, registro e decisão de reinício pelo init real continuam pendentes e M005 não está concluído.
 - Base de M6 disponível com CI, teste de boot e documentação de ABI e memória. A homologação do kernel segue pendente.
 - Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 

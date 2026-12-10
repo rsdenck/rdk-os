@@ -12,6 +12,7 @@ mod paging;
 mod proc;
 mod user_mem;
 mod ipc;
+mod service;
 mod fb;
 #[cfg(not(test))]
 mod drivers;
@@ -137,8 +138,11 @@ fn m5_selftest() {
 fn lifecycle_selftest() {
     let probe = user_mem::UserRegion::new(USER_PROBE_ADDR);
     let last_stack_byte = (probe.stack_top() - 1) as *mut u8;
+    let mut last_pid = 0;
     for _ in 0..=proc::MAX_PROCS.max(ipc::MAX_ENDPOINTS) {
         let pid = proc_create().expect("lifecycle process slot");
+        assert_ne!(pid, last_pid, "reused process slots must receive fresh PIDs");
+        last_pid = pid;
         proc_get_mut(pid).expect("lifecycle process").user_region = Some(probe);
         let (endpoint, _) = ipc::create_endpoint_for_process("lifecycle", pid, proc::HandleRight::all())
             .expect("lifecycle endpoint slot");
@@ -268,10 +272,60 @@ fn dispatch_user(pid: u32) -> *mut TrapFrame {
     &mut process.tf
 }
 
-fn finish_user(pid: u32) -> *mut TrapFrame {
+fn restart_service(plan: service::RestartPlan) -> Option<u32> {
+    let pid = proc_create()?;
+    prepare_user(pid, plan.base, plan.image, plan.args[0], plan.args[1], plan.args[2]);
+
+    for grant in plan.handles.iter().take(plan.handle_count) {
+        if !ipc::owner_restarted(grant.endpoint_id, pid) {
+            proc::proc_exit(pid);
+            service::restart_failed(plan.slot);
+            return None;
+        }
+        let handle = proc::Handle {
+            id: 0,
+            endpoint_id: grant.endpoint_id,
+            rights: grant.rights,
+            owner_pid: pid,
+        };
+        if proc_get_mut(pid).unwrap().handle_table.add(handle).is_none() {
+            proc::proc_exit(pid);
+            service::restart_failed(plan.slot);
+            return None;
+        }
+    }
+
+    if !service::restarted(plan.slot, pid) {
+        proc::proc_exit(pid);
+        service::restart_failed(plan.slot);
+        return None;
+    }
+    uart_write_str("RDK:M5:SERVICE:RESTART:OK old=");
+    uart_write_hex(plan.old_pid as usize);
+    uart_write_str(" new=");
+    uart_write_hex(pid as usize);
+    uart_write_str(" attempt=");
+    uart_write_hex(plan.attempt as usize);
+    uart_write_line("");
+    Some(pid)
+}
+
+fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
     proc::proc_set_state(pid, ProcState::Exited);
-    let next = proc::schedule_next(pid);
+    let restart = if faulted { service::faulted(pid) } else { service::clean_exit(pid); None };
+    let mut next = proc::schedule_next(pid);
     proc::proc_exit(pid);
+    if let Some(plan) = restart {
+        let slot = plan.slot;
+        match restart_service(plan) {
+            Some(restarted_pid) if next.is_none() => next = Some(restarted_pid),
+            Some(_) => {},
+            None => {
+                service::restart_failed(slot);
+                uart_write_line("RDK:M5:SERVICE:RESTART:FAIL");
+            },
+        }
+    }
     if let Some(next) = next {
         return dispatch_user(next);
     }
@@ -351,7 +405,18 @@ pub extern "C" fn rust_main() -> ! {
 
     let svc_code = unsafe { linked_image(&raw const user_svc_start, &raw const user_svc_end) };
     let cli_code = unsafe { linked_image(&raw const user_cli_start, &raw const user_cli_end) };
-    prepare_user(svc_pid, USER_SVC_ADDR, svc_code, svc_h_recv as usize, svc_h_send as usize, 0);
+    prepare_user(svc_pid, USER_SVC_ADDR, svc_code, svc_h_recv as usize, svc_h_send as usize, 1);
+    assert!(service::register(
+        svc_pid,
+        USER_SVC_ADDR,
+        svc_code,
+        [svc_h_recv as usize, svc_h_send as usize, 0],
+        &[
+            service::HandleGrant { endpoint_id: ep_ping, rights: svc_recv_rights },
+            service::HandleGrant { endpoint_id: ep_pong, rights: svc_send_rights },
+        ],
+        1,
+    ), "register supervised service");
     prepare_user(cli_pid, USER_CLI_ADDR, cli_code, cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize);
     unsafe { core::arch::asm!("fence.i", options(nostack)) };
 
@@ -463,7 +528,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 uart_write_str("RDK:PROC:exit pid=");
                 uart_write_hex(pid as usize);
                 uart_write_str("\r\n");
-                return finish_user(pid);
+                return finish_user(pid, false);
             }
             SYSCALL_YIELD => {
                 unsafe { (*tf).sepc = epc + 4; }
@@ -573,7 +638,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
         uart_write_str(" addr=");
         uart_write_hex(tval);
         uart_write_line("");
-        return finish_user(pid);
+        return finish_user(pid, true);
     } else {
         uart_write_str("RDK:TRAP:unexpected cause=");
         uart_write_hex(cause);

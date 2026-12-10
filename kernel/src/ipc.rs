@@ -206,6 +206,20 @@ pub fn owner_exited(pid: u32) {
     }
 }
 
+/// Reattach an orphaned endpoint to a restarted service without changing its
+/// stable endpoint ID or invalidating clients' existing handles.
+pub fn owner_restarted(endpoint_id: u32, new_owner_pid: u32) -> bool {
+    let Some(index) = endpoint_index(endpoint_id) else { return false };
+    unsafe {
+        let endpoint = &mut ENDPOINTS[index];
+        if endpoint.owner_pid != 0 || new_owner_pid == 0 {
+            return false;
+        }
+        endpoint.owner_pid = new_owner_pid;
+    }
+    true
+}
+
 /// Envia mensagem para endpoint (fila ring buffer).
 pub fn send(endpoint_id: u32, sender_pid: u32, buf: *const u8, len: usize) -> Result<(), IPCError> {
     let idx = endpoint_index(endpoint_id).ok_or(IPCError::EndpointNotFound)?;

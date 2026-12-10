@@ -165,12 +165,20 @@ pub const MAX_PROCS: usize = 64;
 /// Contador atômico para alocação de PID.
 static PROCS: [core::sync::atomic::AtomicU32; MAX_PROCS] =
     [const { core::sync::atomic::AtomicU32::new(0) }; MAX_PROCS];
+static NEXT_PID: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
 
-fn alloc_pid() -> Option<usize> {
+fn alloc_process_slot() -> Option<(usize, u32)> {
     for i in 0..MAX_PROCS {
         if PROCS[i].load(core::sync::atomic::Ordering::SeqCst) == 0 {
-            PROCS[i].store((i as u32) + 1, core::sync::atomic::Ordering::SeqCst);
-            return Some(i);
+            // The scheduler and process table are currently single-hart and
+            // serialized in M-mode. PIDs remain monotonic when a slot is reused.
+            let pid = NEXT_PID.fetch_update(
+                core::sync::atomic::Ordering::SeqCst,
+                core::sync::atomic::Ordering::SeqCst,
+                |next| next.checked_add(1),
+            ).ok()?;
+            PROCS[i].store(pid, core::sync::atomic::Ordering::SeqCst);
+            return Some((i, pid));
         }
     }
     None
@@ -199,8 +207,7 @@ pub fn init() {
 }
 
 pub fn proc_create() -> Option<u32> {
-    let index = alloc_pid()?;
-    let pid = (index as u32) + 1;
+    let (index, pid) = alloc_process_slot()?;
     unsafe {
         PROC_TABLE[index] = Some(Process::new(pid));
     }
@@ -209,14 +216,10 @@ pub fn proc_create() -> Option<u32> {
 
 /// Release a process on the scheduler hart after its final transition to M-mode.
 pub fn proc_exit(pid: u32) {
-    let Some(index) = (pid as usize).checked_sub(1).filter(|&index| index < MAX_PROCS) else {
-        return;
-    };
-
-    // Copy the region out before removing the process and its handles.
-    let Some(region) = (unsafe { PROC_TABLE[index].as_ref().map(|process| process.user_region) }) else {
-        return;
-    };
+    let Some(index) = (0..MAX_PROCS).find(|&index| unsafe {
+        PROC_TABLE[index].as_ref().is_some_and(|process| process.pid == pid)
+    }) else { return };
+    let region = unsafe { PROC_TABLE[index].as_ref().and_then(|process| process.user_region) };
     unsafe {
         PROC_TABLE[index] = None;
         if let Some(region) = region {
@@ -238,21 +241,17 @@ pub fn endpoint_has_handles(endpoint_id: u32) -> bool {
 }
 
 pub fn proc_get(pid: u32) -> Option<&'static Process> {
-    let index = (pid as usize).checked_sub(1)?;
-    if index < MAX_PROCS {
-        unsafe { PROC_TABLE[index].as_ref() }
-    } else {
-        None
-    }
+    (0..MAX_PROCS).find_map(|index| unsafe {
+        PROC_TABLE[index].as_ref().filter(|process| process.pid == pid)
+    })
 }
 
 pub fn proc_get_mut(pid: u32) -> Option<&'static mut Process> {
-    let index = (pid as usize).checked_sub(1)?;
-    if index < MAX_PROCS {
-        unsafe { PROC_TABLE[index].as_mut() }
-    } else {
-        None
+    for index in 0..MAX_PROCS {
+        let matches = unsafe { PROC_TABLE[index].as_ref().is_some_and(|process| process.pid == pid) };
+        if matches { return unsafe { PROC_TABLE[index].as_mut() }; }
     }
+    None
 }
 
 pub fn proc_count() -> usize {
@@ -260,9 +259,11 @@ pub fn proc_count() -> usize {
 }
 /// Escolhe prximo processo Runnable/Ready (round-robin simples).
 pub fn schedule_next(after_pid: u32) -> Option<u32> {
-    let start = if after_pid == 0 || after_pid as usize > MAX_PROCS { 0 } else { after_pid as usize };
+    let start = (0..MAX_PROCS)
+        .find(|&index| unsafe { PROC_TABLE[index].as_ref().is_some_and(|process| process.pid == after_pid) })
+        .unwrap_or(MAX_PROCS - 1);
     for off in 1..=MAX_PROCS {
-        let idx = (start + off - 1) % MAX_PROCS;
+        let idx = (start + off) % MAX_PROCS;
         unsafe {
             if let Some(p) = PROC_TABLE[idx].as_ref() {
                 if p.state == ProcState::Ready || p.state == ProcState::Running {
@@ -274,36 +275,6 @@ pub fn schedule_next(after_pid: u32) -> Option<u32> {
     None
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ServiceState { Running, Exited, Crashed, Restarting }
-
-/// Tabela de servicos supervisionados (máx 16).
-static SERVICE_TABLE: [core::sync::atomic::AtomicU32; 16] = [const { core::sync::atomic::AtomicU32::new(0) }; 16];
-
-/// Inscreve um serviço (PID) sob supervisão do init.
-pub fn service_register(pid: u32) {
-    let idx = (pid as usize - 1) % 16;
-    unsafe { SERVICE_TABLE[idx].store(pid, core::sync::atomic::Ordering::SeqCst); }
-}
-
-/// Registra que o serviço exited; o init deve chamar service_mark_exited(pid) após proc_exit.
-pub fn service_mark_exited(pid: u32) {
-    let idx = (pid as usize - 1) % 16;
-    unsafe { SERVICE_TABLE[idx].store(0, core::sync::atomic::Ordering::SeqCst); }
-}
-
-/// O init chama isto para tentar reiniciar um serviço que saiu.
-pub fn service_try_restart(pid: u32) -> Option<u32> {
-    let idx = (pid as usize - 1) % 16;
-    unsafe {
-        let prev = SERVICE_TABLE[idx].load(core::sync::atomic::Ordering::SeqCst);
-        if prev == 0 { return None; } // não estava inscrito
-        // Marca como Restarting para evitar loop imediato se ainda está vivo
-        SERVICE_TABLE[idx].store(0, core::sync::atomic::Ordering::SeqCst);
-        // Aqui criaria um novo processo; por enquanto apenas retornamos o pid original
-        Some(pid)
-    }
-}
 pub fn proc_set_state(pid: u32, state: ProcState) {
     if let Some(p) = proc_get_mut(pid) { p.state = state; }
 }

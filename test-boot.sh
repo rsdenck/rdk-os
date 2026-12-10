@@ -179,10 +179,14 @@ pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG
 pmp_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x80400000/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_store=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000007 addr=0x80710000/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_exec=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000001 addr=0x8072fffc/ {print NR; exit}' <<< "$CLEAN_LOG")
+service_restart=$(awk '/RDK:M5:SERVICE:RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+restart_ids=$(sed -n 's/.*RDK:M5:SERVICE:RESTART:OK old=\(0x[0-9a-f]*\) new=\(0x[0-9a-f]*\) attempt=.*/\1 \2/p' <<< "$CLEAN_LOG" | head -n1)
+restart_old_pid="${restart_ids%% *}"
+restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
-if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || "$fault_count" != 3 ]] ||
-   ! (( exit_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < cli_send )); then
-  echo "[test-boot] FALHA: isolamento PMP ou recuperação do escalonador sem comprovação."
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_restart" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 4 ]] ||
+   ! (( exit_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_restart && service_restart < cli_send )); then
+  echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação."
   show_logs
   exit 1
 fi

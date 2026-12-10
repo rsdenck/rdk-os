@@ -11,6 +11,10 @@ user_svc_start:
     addi sp, sp, -64
     mv s0, a0              # h_recv_ping
     mv s1, a1              # h_send_pong
+    beqz a2, 1f            # restarted generation runs normally
+    # First generation intentionally faults to prove supervisor recovery.
+    li t0, 0
+    ld t1, 0(t0)
 1:
     # recv(handle, buf, 64)
     mv a0, s0
