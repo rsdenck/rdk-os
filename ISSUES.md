@@ -12,7 +12,7 @@ identificadores originais.
 | Alta | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | O escalonador pode avançar após a falha de um processo. Falta o init detectar a falha e recuperar o serviço. | Cliente volta a receber respostas IPC após falha e reinício supervisionados. |
 | Alta | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | A execução de processos depende de cooperação. O runtime de rede usa polling. | Tarefa sem yield é preemptada e IPC e rede continuam avançando. |
 | Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | Falta o driver VirtIO Block e a validação do caminho de I/O persistente. | Leitura, escrita e persistência verificadas no QEMU, com regressões sem disco. |
-| Média | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | A criação recebe um limite por endpoint, mas o envio usa a capacidade fixa. | Fila de uma posição e fila máxima com contrapressão e ordem FIFO testadas. |
+| Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
 
 ## MOUS no Aurora

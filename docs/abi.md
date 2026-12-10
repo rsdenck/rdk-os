@@ -26,7 +26,7 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | `1` | `SYSCALL_WRITE` | Escreve bytes na UART | `a0`=ptr, `a1`=len |
 | `2` | `SYSCALL_EXIT` | Encerra o processo corrente | Nenhum |
 | `3` | `SYSCALL_YIELD` | Cede a CPU (round-robin) | Nenhum |
-| `10` | `SYSCALL_IPC_ENDPOINT_CREATE` | Cria endpoint IPC | `a0`=nome_ptr, `a1`=nome_len, `a2`=rights |
+| `10` | `SYSCALL_IPC_ENDPOINT_CREATE` | Cria endpoint IPC | `a0`=nome_ptr, `a1`=nome_len, `a2`=rights, `a3`=capacidade da fila (0 usa 1; máximo atual 4) |
 | `11` | `SYSCALL_IPC_SEND` | Envia mensagem para endpoint | `a0`=handle_id, `a1`=msg_ptr, `a2`=msg_len |
 | `12` | `SYSCALL_IPC_RECV` | Recebe mensagem do endpoint | `a0`=handle_id, `a1`=buf_ptr, `a2`=buf_len |
 
@@ -38,6 +38,10 @@ Em caso de sucesso, `a0` contém:
 - O handle criado para endpoint_create
 
 Para `write`, um buffer inválido retorna `usize::MAX` e o tamanho aceito é limitado a 4096 bytes. A criação de endpoint também usa `usize::MAX` para falhas. O envio IPC usa o valor positivo de `IPCError`. A recepção usa `usize::MAX - código` no erro.
+
+Cada endpoint mantém sua própria capacidade. Pedidos acima do máximo atual
+são limitados a quatro mensagens; a fila retorna `QueueFull` quando alcança
+a capacidade configurada. O consumidor drena mensagens em ordem FIFO.
 
 ### Encerramento de processos e endpoints
 

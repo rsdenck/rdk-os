@@ -168,6 +168,11 @@ if ! grep -Fq "RDK:M5:LIFECYCLE:OK" <<< "$CLEAN_LOG"; then
   show_logs
   exit 1
 fi
+if ! grep -Fq "RDK:M5:IPC:QUEUE:OK" <<< "$CLEAN_LOG"; then
+  echo "[test-boot] FALHA: capacidade, contrapressão ou ordem da fila IPC sem comprovação."
+  show_logs
+  exit 1
+fi
 
 # The probe must be denied both through the syscall and by hardware.
 pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")

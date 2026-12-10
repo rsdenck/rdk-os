@@ -183,6 +183,44 @@ fn lifecycle_selftest() {
     uart_write_line("RDK:M5:LIFECYCLE:OK");
 }
 
+/// Verify per-endpoint backpressure, capacity clamping, FIFO and ring wrap.
+fn ipc_queue_selftest() {
+    assert!(ipc::create_endpoint("queue-zero", u32::MAX, 0).is_none());
+    let single = ipc::create_endpoint("queue-one", u32::MAX, 1).expect("capacity-one endpoint");
+    assert_eq!(ipc::get_endpoint(single).unwrap().capacity, 1);
+    assert_eq!(ipc::send(single, 7, b"a".as_ptr(), 1), Ok(()));
+    assert_eq!(ipc::send(single, 7, b"b".as_ptr(), 1), Err(ipc::IPCError::QueueFull));
+    let mut byte = [0u8; 1];
+    assert_eq!(ipc::recv(single, byte.as_mut_ptr(), 1), Ok(1));
+    assert_eq!(&byte, b"a");
+    assert_eq!(ipc::send(single, 7, b"b".as_ptr(), 1), Ok(()));
+    assert_eq!(ipc::recv(single, byte.as_mut_ptr(), 1), Ok(1));
+    assert_eq!(&byte, b"b");
+    assert_eq!(ipc::recv(single, byte.as_mut_ptr(), 1), Err(ipc::IPCError::NoMessages));
+
+    let four = ipc::create_endpoint("queue-four", u32::MAX, ipc::QUEUE_SLOTS + 5)
+        .expect("maximum-capacity endpoint");
+    assert_eq!(ipc::get_endpoint(four).unwrap().capacity, ipc::QUEUE_SLOTS);
+    for value in 0..ipc::QUEUE_SLOTS {
+        let message = [value as u8];
+        assert_eq!(ipc::send(four, 8, message.as_ptr(), 1), Ok(()));
+    }
+    assert_eq!(ipc::send(four, 8, b"x".as_ptr(), 1), Err(ipc::IPCError::QueueFull));
+    for value in 0..ipc::QUEUE_SLOTS {
+        assert_eq!(ipc::recv(four, byte.as_mut_ptr(), 1), Ok(1));
+        assert_eq!(byte[0], value as u8, "IPC FIFO order");
+    }
+    for value in 0..ipc::QUEUE_SLOTS {
+        let message = [(value + 10) as u8];
+        assert_eq!(ipc::send(four, 8, message.as_ptr(), 1), Ok(()));
+    }
+    for value in 0..ipc::QUEUE_SLOTS {
+        assert_eq!(ipc::recv(four, byte.as_mut_ptr(), 1), Ok(1));
+        assert_eq!(byte[0], (value + 10) as u8, "IPC FIFO after ring wrap");
+    }
+    uart_write_line("RDK:M5:IPC:QUEUE:OK");
+}
+
 fn load_user_image(addr: usize, code: &[u8]) {
     let dst = addr as *mut u8;
     unsafe {
@@ -259,6 +297,7 @@ pub extern "C" fn rust_main() -> ! {
     mem_init(USER_INIT_ADDR, USER_MEMORY_END);
     proc::init();
     lifecycle_selftest();
+    ipc_queue_selftest();
 
     // Processo init (modo usuário) - marcador de boot/usuário/exit controlado
     let init_pid = proc_create().expect("falha ao criar init");
@@ -433,10 +472,13 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 return dispatch_user(proc::schedule_next(pid).expect("yielding process is runnable"));
             }
             SYSCALL_IPC_ENDPOINT_CREATE => {
-                // a0=name_ptr, a1=name_len, a2=rights -> a0=handle_id or usize::MAX
+                // a0=name_ptr, a1=name_len, a2=rights, a3=queue_capacity (0 => 1)
+                // -> a0=handle_id or usize::MAX
                 let name_ptr = unsafe { (*tf).a0 } as *const u8;
                 let name_len = unsafe { (*tf).a1 };
                 let rights = unsafe { (*tf).a2 } as u8;
+                let requested_capacity = unsafe { (*tf).a3 };
+                let capacity = if requested_capacity == 0 { 1 } else { requested_capacity };
                 let pid = proc::current_pid();
                 let mut ret: usize = usize::MAX;
                 if user_buf_ok(name_ptr as usize, name_len, 32) {
@@ -448,7 +490,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                         i += 1;
                     }
                     if let Ok(name) = core::str::from_utf8(&name_buf[..n]) {
-                        ret = match ipc::create_endpoint_for_process(name, pid, rights) {
+                        ret = match ipc::create_endpoint_for_process_with_capacity(name, pid, rights, capacity) {
                             Some((_ep, h)) => h as usize,
                             None => usize::MAX,
                         };

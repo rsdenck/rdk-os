@@ -33,6 +33,7 @@ pub struct Endpoint {
     pub name: [u8; 32],
     pub owner_pid: u32,
     pub used: bool,
+    pub capacity: usize,
     pub head: usize,
     pub tail: usize,
     pub count: usize,
@@ -46,6 +47,7 @@ impl Endpoint {
             name: [0u8; 32],
             owner_pid: 0,
             used: false,
+            capacity: 0,
             head: 0,
             tail: 0,
             count: 0,
@@ -77,8 +79,7 @@ pub fn create_endpoint(name: &str, owner_pid: u32, max_queue_size: usize) -> Opt
     if max_queue_size == 0 {
         return None;
     }
-    // Fixed slot buffer; honor requested size by clamping to QUEUE_SLOTS (documented behavior)
-    let _ = max_queue_size.min(QUEUE_SLOTS);
+    let capacity = max_queue_size.min(QUEUE_SLOTS);
     unsafe {
         for i in 0..MAX_ENDPOINTS {
             if !ENDPOINTS[i].used {
@@ -95,6 +96,7 @@ pub fn create_endpoint(name: &str, owner_pid: u32, max_queue_size: usize) -> Opt
                     name: name_array,
                     owner_pid,
                     used: true,
+                    capacity,
                     head: 0,
                     tail: 0,
                     count: 0,
@@ -159,8 +161,17 @@ fn endpoint_index(id: u32) -> Option<usize> {
 }
 
 pub fn create_endpoint_for_process(name: &str, owner_pid: u32, rights: u8) -> Option<(u32, u32)> {
+    create_endpoint_for_process_with_capacity(name, owner_pid, rights, 1)
+}
+
+pub fn create_endpoint_for_process_with_capacity(
+    name: &str,
+    owner_pid: u32,
+    rights: u8,
+    capacity: usize,
+) -> Option<(u32, u32)> {
     let proc_ref = crate::proc::proc_get_mut(owner_pid)?;
-    let endpoint_id = create_endpoint(name, owner_pid, 1)?;
+    let endpoint_id = create_endpoint(name, owner_pid, capacity)?;
     let handle = crate::proc::Handle {
         id: 0,
         endpoint_id,
@@ -203,7 +214,7 @@ pub fn send(endpoint_id: u32, sender_pid: u32, buf: *const u8, len: usize) -> Re
         if ep.owner_pid == 0 {
             return Err(IPCError::EndpointClosed);
         }
-        if ep.count >= QUEUE_SLOTS {
+        if ep.count >= ep.capacity {
             return Err(IPCError::QueueFull);
         }
         let n = if len > MAX_MSG_SIZE { MAX_MSG_SIZE } else { len };
@@ -216,7 +227,7 @@ pub fn send(endpoint_id: u32, sender_pid: u32, buf: *const u8, len: usize) -> Re
         slot.len = n;
         slot.sender_pid = sender_pid;
         slot.used = true;
-        ep.tail = (ep.tail + 1) % QUEUE_SLOTS;
+        ep.tail = (ep.tail + 1) % ep.capacity;
         ep.count += 1;
     }
     Ok(())
@@ -245,7 +256,7 @@ pub fn recv(endpoint_id: u32, buf: *mut u8, buf_len: usize) -> Result<usize, IPC
         slot.used = false;
         slot.len = 0;
         slot.sender_pid = 0;
-        ep.head = (ep.head + 1) % QUEUE_SLOTS;
+        ep.head = (ep.head + 1) % ep.capacity;
         ep.count -= 1;
         Ok(out)
     }

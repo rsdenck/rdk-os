@@ -225,6 +225,7 @@ rdk-os/
 - [x] Provar cliente+serviço nativos em modo usuário com ping/pong real via syscall (`RDK:USER:CLI:SEND/ PONG`, `RDK:USER:SVC:RECV/SEND`)
 - [x] Provar negação explícita sem direito exigido em fluxo usuário real (`RDK:USER:CLI:DENY:OK`)
 - [x] Scheduler round-robin mínimo (yield/exit) para múltiplos processos usuário
+- [x] Capacidade IPC por endpoint com contrapressão, FIFO e wrap-around em QEMU (`RDK:M5:IPC:QUEUE:OK`)
 - [ ] Implementar processo init que supervisiona serviços em modo usuário (supervisor real)
 - [ ] Implementar delegação e revogação de capacidades
 - [ ] Provar que falha de serviço permite reinicialização
@@ -239,6 +240,7 @@ rdk-os/
 - `test-boot.sh` fortalecido: exige ordem boot/init/exit, falha em trap/FAIL/BAD e valida marcadores M5 do fluxo real.
 - Bug crítico de load address/jump table corrigido (link em `0x80000000` para QEMU raw `-kernel`). Ver `fix.md`.
 - A base de IPC e o escalonamento cooperativo foram demonstrados em QEMU. O M5 permanece aberto até comprovar a recuperação supervisionada de serviços.
+- Syscall `endpoint_create` recebe capacidade em `a3` (zero usa fila unitária); filas limitadas a quatro slots por endpoint e verificadas em QEMU.
 - Base de M6 disponível com CI, teste de boot e documentação de ABI e memória. A homologação do kernel segue pendente.
 - Avanço para M7: AI Core e AI Gateway com adaptadores OpenAI/Anthropic reais.
 
