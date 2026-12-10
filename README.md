@@ -208,16 +208,6 @@ O MOUS (sigla para interface visual do assistente) é o ponto de interação pri
 | aurora-primary | #61D9E8 |
 | aurora-ai | #A99BFF |
 | aurora-text | #F3F7FC |
-### 6.6 Acesso Remoto via IP:PORT
-
-O RDK OS suportir acesso remoto ao desktop via rede user-mode do QEMU:
-
-- Endereço IP: atribuído automaticamente pela rede user-mode do QEMU
-- Porta padrão: 5555 (forward SSH)
-- Comando de inicialização: `./run-qemu.sh --network`
-- Acesso SSH: `ssh localhost -p 5555`
-- O tráfego é forwardado do host para o guest através da rede user-mode do QEMU
-- Nota: O desktop gráfico não é exibido remotamente; o acesso é via linha de comando (CLI) através da ponte QEMU user-mode,
 | aurora-muted | #AAB8CA |
 | aurora-success | #37C99A |
 | aurora-warning | #F2B866 |
@@ -256,6 +246,12 @@ O RDK OS suportir acesso remoto ao desktop via rede user-mode do QEMU:
 - rdk-ai-desktop
 
 The final graphics backend and rendering technology remain subject to a dedicated technical evaluation.
+
+### 6.6 Rede nativa no QEMU
+
+O RDK OS obtém endereço por DHCPv4 e executa um aplicativo de diagnóstico
+TCP e UDP no convidado RV64. `./run-qemu.sh --network` expõe o echo em
+`127.0.0.1:47030` no host. Veja a [arquitetura e a validação da rede](docs/network.md).
 
 ## 7. Security and Cryptography
 

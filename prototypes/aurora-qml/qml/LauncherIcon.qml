@@ -2,92 +2,100 @@ import QtQuick 2.15
 
 Item {
     id: root
-    width: 64; height: 64
+    width: 64
+    height: 64
     property bool active: false
     property bool reducedMotion: false
+    property string symbolKind: "launcher"
     signal activated()
 
-    // Símbolo circular oficial simplificado (arco branco + 4 segmentos).
-    // A arte final deve usar img/rdk_logo_unica.webp como base.
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: symbolKind === "mous" ? "Abrir MOUS" : "Abrir Visão geral"
+    Accessible.onPressAction: root.activated()
+
     Rectangle {
         anchors.fill: parent
-        radius: width/2
+        radius: width / 2
         color: "#111318"
-        border.color: root.active ? "#FF6A00" : "#88F3F7FC"
-        border.width: 2
+        border.color: root.activeFocus ? "#FF6A00" : root.active ? "#AAB8CA" : "#586474"
+        border.width: root.activeFocus ? 2 : 1
     }
 
-    // Arco branco (representação)
-    Canvas {
-        id: arc
+    Image {
+        anchors.centerIn: parent
+        width: parent.width - 10
+        height: width
+        visible: root.symbolKind === "launcher"
+        source: "../assets/rdk-symbol.png"
+        fillMode: Image.PreserveAspectFit
+        mipmap: true
+    }
+
+    DockGlyph {
         anchors.fill: parent
-        onPaint: {
-            var ctx = getContext("2d");
-            ctx.clearRect(0,0,width,height);
-            ctx.strokeStyle = "#F3F7FC";
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(width/2, height/2, width/2 - 8, -2.2, 1.0);
-            ctx.stroke();
-            // quatro segmentos
-            var seg = ["#F3F7FC","#DDE5EE","#C9D3DD","#B8C4D0"];
-            for (var i=0;i<4;i++) {
-                ctx.strokeStyle = seg[i];
-                ctx.beginPath();
-                ctx.arc(width/2, height/2, width/2 - 18, -0.8 + i*0.55, -0.4 + i*0.55);
-                ctx.stroke();
-            }
-        }
-        Component.onCompleted: requestPaint()
+        visible: root.symbolKind !== "launcher"
+        kind: root.symbolKind
     }
 
-    // Reflexo laranja DENCK #FF6A00 percorre borda interna uma vez ao receber foco.
     Rectangle {
         id: reflex
-        width: 10; height: 10; radius: 5
+        width: 5
+        height: 5
+        radius: width / 2
         color: "#FF6A00"
-        visible: false
-        x: root.width/2 - 5
-        y: 4
+        visible: reflexAnim.running
     }
 
-    SequentialAnimation {
+    PathAnimation {
         id: reflexAnim
-        running: false
-        PropertyAction { target: reflex; property: "visible"; value: true }
-        PathAnimation {
-            target: reflex
-            duration: root.reducedMotion ? 0 : 700
-            path: Path {
-                startX: root.width/2; startY: 6
-                PathArc { x: root.width-6; y: root.height/2; radiusX: root.width/2-6; radiusY: root.height/2-6 }
-                PathArc { x: root.width/2; y: root.height-6; radiusX: root.width/2-6; radiusY: root.height/2-6 }
-                PathArc { x: 6; y: root.height/2; radiusX: root.width/2-6; radiusY: root.height/2-6 }
-                PathArc { x: root.width/2; y: 6; radiusX: root.width/2-6; radiusY: root.height/2-6 }
+        target: reflex
+        duration: 700
+        anchorPoint: Qt.point(reflex.width / 2, reflex.height / 2)
+        path: Path {
+            startX: root.width * 0.65
+            startY: root.height * 0.50
+            PathArc {
+                x: root.width * 0.50
+                y: root.height * 0.35
+                radiusX: root.width * 0.15
+                radiusY: root.height * 0.15
+                direction: PathArc.Counterclockwise
+            }
+            PathArc {
+                x: root.width * 0.35
+                y: root.height * 0.50
+                radiusX: root.width * 0.15
+                radiusY: root.height * 0.15
+                direction: PathArc.Counterclockwise
+            }
+            PathArc {
+                x: root.width * 0.50
+                y: root.height * 0.65
+                radiusX: root.width * 0.15
+                radiusY: root.height * 0.15
+                direction: PathArc.Counterclockwise
             }
         }
-        PropertyAction { target: reflex; property: "visible"; value: false }
-        onFinished: {
-            // notifica Rust: finish_launcher_reflex()
-            console.log("launcher.reflex.done")
-        }
     }
 
-    onActiveChanged: {
-        if (active && !reducedMotion) {
-            reflexAnim.restart()
-        } else {
+    function updateReflex() {
+        if (activeFocus && visible && !reducedMotion && symbolKind === "launcher")
+            reflexAnim.start()
+        else
             reflexAnim.stop()
-            reflex.visible = false
-        }
     }
+
+    onActiveFocusChanged: updateReflex()
+    onVisibleChanged: { if (!visible) reflexAnim.stop() }
+    onReducedMotionChanged: { if (reducedMotion) reflexAnim.stop() }
 
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
-        onEntered: root.activated()
+        onEntered: root.forceActiveFocus(Qt.MouseFocusReason)
         onClicked: root.activated()
     }
     Keys.onReturnPressed: root.activated()
-    activeFocusOnTab: true
+    Keys.onSpacePressed: root.activated()
 }

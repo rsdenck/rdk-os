@@ -10,106 +10,114 @@ ApplicationWindow {
     color: "#0B0B0D"
     title: "RDK Aurora"
 
-    // Estado vindo do Rust (ponte). No protótipo host, valores demo.
-    property string activeDockItem: "launcher"
-    property string autonomousState: "Repouso"
-    property string serviceStatus: "Unknown"
-    property string serviceMessage: "Nenhuma verificação realizada."
-    property bool reducedMotion: false
+    property var bridge: (typeof auroraBridge !== "undefined") ? auroraBridge : null
 
-    // ===== ESTRUTURA DE ÁREA DE TRABALHO 1280×720 =====
-    // Referência visual: img/Desktop Aurora - MOUS.png
+    readonly property string activeDockItem: bridge ? bridge.activeDockItem : "launcher"
+    readonly property string autonomousState: bridge ? bridge.autonomousState : "Repouso"
+    readonly property string serviceStatus: bridge ? bridge.serviceStatus : "Unknown"
+    readonly property string serviceMessage: bridge ? bridge.serviceMessage : "Modo local (sem bridge)"
+    readonly property bool reducedMotion: bridge ? bridge.reducedMotion : false
+    readonly property bool bootOk: bridge ? bridge.bootOk : false
+    readonly property string kernelMessage: bridge ? bridge.kernelMessage : "Kernel não conectado"
+    readonly property int ipcPingCount: bridge ? bridge.ipcPingCount : 0
+    readonly property int ipcRecvCount: bridge ? bridge.ipcRecvCount : 0
 
-    // --- Barra superior fina (altura ~21% = ~151px) ---
+    // Fundo
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#0B0B0D" }
+            GradientStop { position: 1.0; color: "#16213E" }
+        }
+    }
+
+    AuroraWallpaper {
+        anchors.fill: parent
+        reducedMotion: root.reducedMotion
+        z: 0
+    }
+
+    // Barra superior
     Rectangle {
         id: topBar
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 24
+        height: 28
         color: "#1A1A1A"
         border.color: "#77FFFFFF"
         border.width: 1
-    }
-
-    // --- Área de trabalho visível ---
-    Rectangle {
-        id: workArea
-        anchors.top: topBar.bottom
-        anchors.topMargin: 4
-        anchors.left: parent.left
-        anchors.leftMargin: 4
-        anchors.right: parent.right
-        anchors.rightMargin: 4
-        anchors.bottom: dock.bottom
-        anchors.bottomMargin: 24
-        color: "#0B0B0D"
-    }
-
-    // --- Visão Geral (esquerda, ~49% da largura = ~627px) ---
-    Rectangle {
-        id: overviewWindow
-        width: Math.floor(parent.width * 0.49)
-        height: workArea.height
-        x: 4
-        y: workArea.y
-        radius: 8
-        color: "#16213E"
-        border.color: "#77FFFFFF"
-        border.width: 1
         Text {
-            anchors.centerIn: parent
-            text: "Visão Geral"
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            text: "RDK OS • Aurora"
             color: "#F3F7FC"
-            font.pixelSize: 24
+            font.pixelSize: 12
         }
-    }
-
-    // --- Painel MOUS (direita, ~22% da largura = ~282px) ---
-    Rectangle {
-        id: mousPanel
-        width: Math.floor(parent.width * 0.22)
-        height: workArea.height
-        x: parent.width - width - 4
-        y: workArea.y
-        radius: 8
-        color: "#16213E"
-        border.color: "#77FFFFFF"
-        border.width: 1
         Text {
-            anchors.centerIn: parent
-            text: "MOUS"
-            color: "#A99BFF"
-            font.pixelSize: 24
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            text: bridge ? (root.bootOk ? "Kernel: OK" : "Kernel: aguardando") : "Kernel: local"
+            color: root.bootOk ? "#8EE6A0" : "#C9A86A"
+            font.pixelSize: 12
         }
     }
 
-    // --- Dock inferior centralizada (usando Dock original) ---
+    // Conteúdo principal
+    RowLayout {
+        anchors.top: topBar.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: dock.top
+        anchors.margins: 16
+        spacing: 16
+
+        // Área de visão geral
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: 12
+            color: "#16213E"
+            border.color: "#77FFFFFF"
+            border.width: 1
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: 20
+                spacing: 10
+                Text { text: "Visão Geral"; color: "#F3F7FC"; font.pixelSize: 24; font.weight: Font.DemiBold }
+                Text { text: "Sistema gráfico RDK Aurora conectado às camadas Rust."; color: "#AAB4C0"; font.pixelSize: 13; wrapMode: Text.Wrap; width: parent.width }
+                Rectangle { width: parent.width; height: 1; color: "#33FFFFFF" }
+                Text { text: "Boot: " + (root.bootOk ? "OK" : "Aguardando/Falha"); color: root.bootOk ? "#8EE6A0" : "#F2C97D"; font.pixelSize: 14 }
+                Text { text: "Mensagem: " + root.kernelMessage; color: "#C9D3DD"; font.pixelSize: 13; wrapMode: Text.Wrap; width: parent.width }
+                Text { text: "IPC: ping=" + root.ipcPingCount + " recv=" + root.ipcRecvCount; color: "#C9D3DD"; font.pixelSize: 13 }
+                Text { text: "Serviço: " + root.serviceStatus; color: "#C9D3DD"; font.pixelSize: 13 }
+                Text { text: root.serviceMessage; color: "#99A6B3"; font.pixelSize: 12; wrapMode: Text.Wrap; width: parent.width }
+            }
+        }
+
+        // Painel MOUS
+        MousPanel {
+            Layout.preferredWidth: 420
+            Layout.fillHeight: true
+            stateName: root.autonomousState
+            serviceStatus: root.serviceStatus
+            serviceMessage: root.serviceMessage
+            reducedMotion: root.reducedMotion
+            onCheckServices: { if (bridge) bridge.checkServices() }
+        }
+    }
+
     Dock {
         id: dock
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
+        anchors.bottomMargin: 16
         anchors.horizontalCenter: parent.horizontalCenter
-        Layout.preferredWidth: 960
-        Layout.fillHeight: true
         activeItem: root.activeDockItem
         onItemActivated: (name) => {
-            root.activeDockItem = name
-            console.log("dock.activate", name)
+            if (bridge) bridge.sendCommand(JSON.stringify({"FocusDockItem": name}))
         }
     }
-
-    // ===== TEMA COMUM =====
-    // Cores do tema Aurora
-    // Grafite: #0B0B0D (fundo principal)
-    // Superfícies: #16213E (cartões, áreas), #1A1A1A (barra superior)
-    // Texto principal: #F3F7FC
-    // Texto secundário: #AAB4C0
-    // Acento laranja DENCK: #FF6A00 (ícones ativos)
-    // Violeta MOUS: #A99BFF (elementos MOUS)
-    // Borda prata fina: #77FFFFFF
-    // Efeito vidro/fumê: cores com opacidade 22% (hex 22 prefixo)
-
-    // Reduced motion: quando root.reducedMotion=true, animações pausam
-    // O timer sinusoidal do MainBridge.obm respeita this config
 }

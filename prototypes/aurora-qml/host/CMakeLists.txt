@@ -10,5 +10,17 @@ add_executable(aurora-host
 )
 target_include_directories(aurora-host PRIVATE ../bridge)
 target_compile_definitions(aurora-host PRIVATE AURORA_QML_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../qml/MainBridge.qml")
-target_link_directories(aurora-host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../core/target/release)
-target_link_libraries(aurora-host PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick aurora_core pthread dl m)
+set(AURORA_CORE_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../core/target/release/libaurora_core.a")
+target_link_libraries(aurora-host PRIVATE Qt6::Gui Qt6::Qml Qt6::Quick "${AURORA_CORE_LIBRARY}" pthread dl m)
+
+install(TARGETS aurora-host RUNTIME DESTINATION bin)
+install(FILES
+  ../qml/MainBridge.qml
+  ../qml/AuroraButton.qml
+  ../qml/AuroraWallpaper.qml
+  ../qml/DockGlyph.qml
+  ../qml/LauncherIcon.qml
+  ../qml/MousOrb.qml
+  DESTINATION share/rdk-aurora/qml
+)
+install(FILES ../assets/rdk-symbol.png DESTINATION share/rdk-aurora/assets)

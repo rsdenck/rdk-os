@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Boot the RV64 guest and exercise its built-in TCP and UDP echo app."""
+
+import argparse
+from contextlib import contextmanager
+from ipaddress import IPv6Address
+import os
+from pathlib import Path
+import socket
+import struct
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def select_port():
+    with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
+        tcp.bind(("127.0.0.1", 0))
+        port = tcp.getsockname()[1]
+        udp.bind(("127.0.0.1", port))
+        return port
+
+
+def wait_for_marker(process, serial_path, marker):
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        serial = serial_path.read_bytes()
+        if process.poll() is not None:
+            raise RuntimeError("QEMU encerrou durante o boot")
+        if marker in serial and b"RDK:BOOT:OK" in serial:
+            return
+        time.sleep(0.05)
+    raise TimeoutError(f"marcador ausente na UART: {marker.decode()}")
+
+
+def check_scheduler_trace(serial_path):
+    serial = serial_path.read_bytes()
+    markers = (
+        b"RDK:NET:VIRTIO:OK",
+        b"RDK:BOOT:OK",
+        b"RDK:NET:USER_POLL:OK",
+        b"RDK:INIT:modo usuario OK",
+        b"RDK:USER:CLI:PONG:OK",
+        b"RDK:SCHED:HALT",
+    )
+    offset = 0
+    for marker in markers:
+        position = serial.find(marker, offset)
+        if position < 0:
+            raise RuntimeError(f"ordem inesperada na UART: {marker.decode()}")
+        offset = position + len(marker)
+
+
+def check_udp(endpoint):
+    with socket.socket(type=socket.SOCK_DGRAM) as client:
+        client.settimeout(2)
+        client.connect(endpoint)
+        for payload in (b"RDK UDP\x00", bytes(range(256)) * 5):
+            client.send(payload)
+            if client.recv(2048) != payload:
+                raise RuntimeError("datagrama UDP retornado com conteúdo incorreto")
+
+
+def check_tcp(endpoint):
+    payload = bytes(range(256)) * 32
+    with socket.create_connection(endpoint, timeout=3) as client:
+        client.sendall(payload)
+        # Half-close exercises delivery of remaining data before the guest FIN.
+        client.shutdown(socket.SHUT_WR)
+        reply = bytearray()
+        while len(reply) <= len(payload):
+            chunk = client.recv(4096)
+            if not chunk:
+                break
+            reply.extend(chunk)
+        if reply != payload:
+            raise RuntimeError(f"fluxo TCP retornou {len(reply)} de {len(payload)} bytes")
+
+
+def check_parallel(endpoint):
+    with socket.create_connection(endpoint, timeout=3) as held:
+        held.sendall(b"sync")
+        with held.makefile("rb") as stream:
+            if stream.read(4) != b"sync":
+                raise RuntimeError("primeira conexão TCP sem resposta")
+        check_tcp(endpoint)
+        check_tcp(endpoint)
+
+
+def ipv6_packet(src, dst, protocol, header, payload=b"", hop_limit=64):
+    length = len(header) + len(payload)
+    pseudo = src + dst + struct.pack("!I3xB", length, protocol)
+    data = pseudo + header + payload
+    if len(data) % 2:
+        data += b"\0"
+    total = sum(value for (value,) in struct.iter_unpack("!H", data))
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+    checksum = (~total & 0xFFFF) or 0xFFFF
+    offset = 6 if protocol == socket.IPPROTO_UDP else 2
+    header = header[:offset] + struct.pack("!H", checksum) + header[offset + 2:]
+    return struct.pack("!IHBB", 0x60000000, length, protocol, hop_limit) + src + dst + header + payload
+
+
+def send_ethernet(connection, frame):
+    connection.sendall(struct.pack("!I", len(frame)) + frame)
+
+
+def expect_ipv6(stream, guest, peer, protocol):
+    for _ in range(16):
+        prefix = stream.read(4)
+        if len(prefix) != 4:
+            break
+        size, = struct.unpack("!I", prefix)
+        if not 14 <= size <= 1514:
+            raise RuntimeError(f"comprimento Ethernet inesperado: {size}")
+        frame = stream.read(size)
+        if len(frame) >= 54 and frame.startswith(peer + guest + b"\x86\xdd") and frame[20] == protocol:
+            return frame[54:]
+    raise RuntimeError("resposta IPv6 ausente")
+
+
+@contextmanager
+def guest(args, env=None):
+    with tempfile.TemporaryDirectory(prefix="rdk-network-") as directory:
+        serial_path = Path(directory) / "qemu.log"
+        with serial_path.open("wb") as output, subprocess.Popen(
+            [str(ROOT / "run-qemu.sh"), *args],
+            cwd=ROOT,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        ) as qemu:
+            try:
+                yield qemu, serial_path
+            except (OSError, RuntimeError) as error:
+                raise SystemExit(f"{error}\n{serial_path.read_text(errors='replace')}") from error
+            finally:
+                if qemu.poll() is None:
+                    qemu.terminate()
+                    try:
+                        qemu.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        qemu.kill()
+                        qemu.wait()
+
+
+def check_ipv6():
+    guest_mac = bytes.fromhex("52 54 00 12 34 56")
+    peer_mac = bytes.fromhex("02 00 00 00 00 01")
+    src = IPv6Address("fe80::1").packed
+    dst = IPv6Address("fe80::5054:ff:fe12:3456").packed
+    multicast = IPv6Address("ff02::1:ff12:3456").packed
+    multicast_mac = bytes.fromhex("33 33 ff 12 34 56")
+    ipv6 = b"\x86\xdd"
+
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        listener.settimeout(5)
+        port = listener.getsockname()[1]
+        args = [
+            "-global", "virtio-mmio.force-legacy=false",
+            "-netdev", f"socket,id=v6,connect=127.0.0.1:{port}",
+            "-device", f"virtio-net-device,netdev=v6,mac={guest_mac.hex(':')}",
+            "-device", "qemu-xhci",
+        ]
+        with guest(args) as (qemu, log):
+            connection, _ = listener.accept()
+            with connection, connection.makefile("rb") as stream:
+                connection.settimeout(3)
+                wait_for_marker(qemu, log, b"RDK:NET:VIRTIO:OK")
+                wait_for_marker(qemu, log, b"RDK:USB:XHCI:OK")
+                neighbor_solicit = struct.pack("!BBHI", 135, 0, 0, 0) + dst + b"\x01\x01" + peer_mac
+                request = ipv6_packet(src, multicast, socket.IPPROTO_ICMPV6, neighbor_solicit, hop_limit=255)
+                send_ethernet(connection, multicast_mac + peer_mac + ipv6 + request)
+                advertisement = expect_ipv6(stream, guest_mac, peer_mac, socket.IPPROTO_ICMPV6)
+                if advertisement[:2] != b"\x88\0" or advertisement[8:24] != dst:
+                    raise RuntimeError("resposta de descoberta de vizinho IPv6 incorreta")
+
+                payload = b"RDK UDP sobre IPv6\0"
+                header = struct.pack("!HHHH", 55000, 47030, 8 + len(payload), 0)
+                request = ipv6_packet(src, dst, socket.IPPROTO_UDP, header, payload)
+                send_ethernet(connection, guest_mac + peer_mac + ipv6 + request)
+                reply = expect_ipv6(stream, guest_mac, peer_mac, socket.IPPROTO_UDP)
+                if reply[:6] != struct.pack("!HHH", 47030, 55000, 8 + len(payload)) or reply[8:] != payload:
+                    raise RuntimeError("resposta UDP sobre IPv6 incorreta")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serial-log", type=Path, help="salva a UART da prova IPv4")
+    args = parser.parse_args()
+    configured_port = os.environ.get("RDK_ECHO_HOST_PORT")
+    port = int(configured_port) if configured_port else select_port()
+    endpoint = ("127.0.0.1", port)
+    with guest(["--network"], {**os.environ, "RDK_ECHO_HOST_PORT": str(port)}) as (qemu, log):
+        wait_for_marker(qemu, log, b"RDK:SCHED:HALT")
+        wait_for_marker(qemu, log, b"RDK:NET:DHCP:BOUND")
+        check_scheduler_trace(log)
+        if b"RDK:USB:XHCI:OK" in log.read_bytes():
+            raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")
+        for label, check in (("UDP", check_udp), ("TCP", check_parallel)):
+            try:
+                check(endpoint)
+            except (OSError, RuntimeError) as error:
+                raise RuntimeError(f"{label}: {error}") from error
+        if args.serial_log:
+            args.serial_log.write_bytes(log.read_bytes())
+
+    check_ipv6()
+    print("RDK:NET:TEST:OK — rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI")
+
+
+if __name__ == "__main__":
+    main()

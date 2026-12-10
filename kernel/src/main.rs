@@ -15,6 +15,10 @@ mod init_bin;
 mod svc_bin;
 mod cli_bin;
 mod fb;
+#[cfg(not(test))]
+mod drivers;
+#[cfg(not(test))]
+mod net;
 
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
@@ -285,6 +289,8 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_line("+--------------------------------------+");
     uart_write_line("RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST");
 
+    drivers::probe();
+    net::init();
     uart_write_line("RDK:BOOT:OK");
 
     // Inicia pelo init (primeiro processo usuário)
@@ -313,6 +319,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
     }
 
     if cause == CAUSE_ECALL_U {
+        net::poll_from_user();
         let syscall_num = unsafe { (*tf).a7 };
         match syscall_num {
             SYSCALL_WRITE => {
@@ -351,7 +358,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                     return next_tf;
                 } else {
                     uart_write_line("RDK:SCHED:HALT");
-                    loop { unsafe { core::arch::asm!("wfi"); } }
+                    net::idle();
                 }
             }
             SYSCALL_YIELD => {

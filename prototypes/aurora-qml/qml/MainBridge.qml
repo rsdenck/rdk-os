@@ -6,126 +6,265 @@ ApplicationWindow {
     id: root
     width: 1280
     height: 720
+    minimumWidth: 800
+    minimumHeight: 580
     visible: true
     color: "#0B0B0D"
-    title: "RDK Aurora Prototype (Bridge)"
+    title: "RDK OS Aurora"
 
-    // auroraBridge é exposto pelo C++ (context property). Fallback para demo local.
-    property var bridge: (typeof auroraBridge !== "undefined") ? auroraBridge : null
+    readonly property var bridge: typeof auroraBridge !== "undefined" ? auroraBridge : null
+    readonly property bool bootOk: bridge ? bridge.bootOk : false
+    readonly property bool reducedMotion: bridge ? bridge.reducedMotion : false
+    readonly property string serviceMessage: bridge ? bridge.serviceMessage : "ERRO: auroraBridge ausente"
+    readonly property alias overviewBootText: bootRow.value
+    readonly property alias overviewNetworkText: networkRow.value
+    readonly property alias overviewIpcText: ipcRow.value
+    readonly property alias mousServiceText: serviceMessageLabel.text
+    property bool overviewOpen: true
+    property bool mousOpen: true
+    property string maximizedPanel: ""
 
-    // ===== ANIMAÇÃO SINUSOIDAL RDK AURORA =====
-    // Timer-based waves in the lower half of the screen
-    // Cores: grafite, ondas em tons mais claros
-    // Movement: slow sinusoidal, ~24 second cycle
-    // Pauses when reducedMotion=true
-
-    property real animaTempo: (new Date()).time / 1000
-    property real fase1: 0
-    property real fase2: 2 * Math.PI / 3
-    property real fase3: 4 * Math.PI / 3
-
-    property real amp1: 20
-    property real amp2: 30
-    property real amp3: 15
-
-    property real freq1: 0.5
-    property real freq2: 0.7
-    property real freq3: 0.3
-
-    property bool reducedMotion: false
-
-    // === TIMER DE ANIMAÇÃO ===
-    Timer {
-        id: ondaTimer
-        interval: 16
-        repeat: true
-        running: reducedMotion ? false : true
-        
-        onTriggered: {
-            var t = (new Date()).time / 1000
-            
-            // Layer 1 - onda principal (más próxima do dock)
-            onda1.y = parent.height - 70 + Math.sin(t * freq1 * Math.PI * 2 + fase1) * amp1 * 0.75
-            
-            // Layer 2 - onda secundária com fase diferente
-            onda2.y = parent.height - 60 + Math.sin(t * freq2 * Math.PI * 2 + fase2) * amp2 * 0.5
-            
-            // Layer 3 - onda terciária com fase deslocada
-            onda3.y = parent.height - 50 + Math.sin(t * freq3 * Math.PI * 2 + fase3) * amp3 * 0.25
+    function checkServices() {
+        if (bridge) {
+            bridge.refreshKernelStatus()
+            bridge.checkServices()
         }
     }
 
-    // === CAMADAS DE ONDAS ===
-    // Três retângulos de vidro fumê na metade inferior
-    // Positioned using x, y, width, height properties (avoiding anchor binding issues)
-
-    Rectangle {
-        id: onda1
-        x: 50
-        y: parent.height - 70
-        width: parent.width - 100
-        height: 50
-        color: "#171B20"
+    function openPanel(panel) {
+        if (maximizedPanel !== panel)
+            maximizedPanel = ""
+        if (panel === "launcher")
+            overviewOpen = true
+        else
+            mousOpen = true
+        if (bridge)
+            bridge.sendCommand(JSON.stringify({"FocusDockItem": panel}))
     }
 
-    Rectangle {
-        id: onda2
-        x: 80
-        y: parent.height - 60
-        width: parent.width - 140
-        height: 40
-        color: "#14181E"
-    }
+    component DesktopPanel: Pane {
+        id: panel
+        required property string panelName
+        required property string panelTitle
+        property color accent: "#FF6A00"
+        default property alias body: panelBody.data
+        signal dismissed()
 
-    Rectangle {
-        id: onda3
-        x: 100
-        y: parent.height - 50
-        width: parent.width - 180
-        height: 30
-        color: "#111520"
-    }
+        Layout.alignment: Qt.AlignTop
+        Layout.preferredHeight: root.maximizedPanel === panelName ? desktopArea.height : Math.min(360, desktopArea.height)
+        padding: 16
+        background: Rectangle {
+            radius: 14
+            color: "#EA1A1F28"
+            border.color: root.maximizedPanel === panel.panelName ? panel.accent : "#55647080"
+        }
 
-    // === GRADIENTE DE FUNDO ===
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#0B0B0D" }
-            GradientStop { position: 1.0; color: "#16213E" }
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                Label {
+                    Layout.fillWidth: true
+                    text: panel.panelTitle
+                    color: "#F3F7FC"
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                }
+
+                AuroraButton {
+                    text: "−"
+                    Accessible.name: "Minimizar " + panel.panelTitle
+                    onClicked: panel.dismissed()
+                }
+
+                AuroraButton {
+                    readonly property bool maximized: root.maximizedPanel === panel.panelName
+                    text: maximized ? "❐" : "□"
+                    Accessible.name: (maximized ? "Restaurar " : "Maximizar ") + panel.panelTitle
+                    onClicked: root.maximizedPanel = maximized ? "" : panel.panelName
+                }
+
+                AuroraButton {
+                    text: "×"
+                    Accessible.name: "Fechar " + panel.panelTitle
+                    onClicked: panel.dismissed()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: "#44647080"
+            }
+
+            ColumnLayout {
+                id: panelBody
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: 14
+            }
         }
     }
 
-    // === LINHA PRATEADA NO TOPO ===
-    Rectangle {
-        anchors.topMargin: 4
-        anchors.leftMargin: 4
-        anchors.rightMargin: 4
-        anchors.top: parent.top
-        width: parent.width
-        height: 1
-        color: "#77FFFFFF"
+    component StatusRow: RowLayout {
+        required property string label
+        required property string value
+        Layout.fillWidth: true
+
+        Label {
+            Layout.fillWidth: true
+            text: parent.label
+            color: "#F3F7FC"
+            font.pixelSize: 14
+        }
+
+        Label {
+            text: parent.value
+            color: "#C9D3DD"
+        }
     }
 
-    // === DOCK ÁREA ===
+    AuroraWallpaper {
+        reducedMotion: root.reducedMotion
+    }
+
+    header: ToolBar {
+        implicitHeight: 38
+        background: Rectangle { color: "#1A1F28" }
+        Label {
+            anchors.left: parent.left
+            anchors.leftMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            text: "RDK OS · Aurora"
+            color: "#F3F7FC"
+        }
+    }
+
     RowLayout {
-        anchors.fill: parent
-        anchors.margins: 24
+        id: desktopArea
+        anchors.top: parent.top
+        anchors.topMargin: 32
+        anchors.bottom: dock.top
+        anchors.bottomMargin: 24
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: root.maximizedPanel ? parent.width - 48 : Math.min(980, parent.width - 48)
         spacing: 24
-        Dock {
-            Layout.preferredWidth: 96; Layout.fillHeight: true
-            activeItem: bridge ? bridge.activeDockItem : "launcher"
-            onItemActivated: (name) => { if (bridge) bridge.sendCommand(JSON.stringify({"FocusDockItem": name})) }
+
+        DesktopPanel {
+            panelName: "launcher"
+            panelTitle: "Visão geral"
+            visible: root.overviewOpen && root.maximizedPanel !== "mous"
+            Layout.fillWidth: true
+            onDismissed: {
+                root.overviewOpen = false
+                root.maximizedPanel = ""
+            }
+
+            StatusRow {
+                id: bootRow
+                label: "Sistema"
+                value: root.bootOk ? "Boot confirmado" : "Boot sem confirmação"
+            }
+
+            StatusRow {
+                id: ipcRow
+                label: "IPC do convidado"
+                value: root.bridge
+                    ? "Ping: " + root.bridge.ipcPingCount + " · Recebidos: " + root.bridge.ipcRecvCount
+                    : "Sem dados"
+            }
+
+            StatusRow {
+                id: networkRow
+                label: "Rede do convidado"
+                readonly property string status: root.bridge ? root.bridge.networkStatus : "Unknown"
+                value: status === "Ipv4Configured" ? "IPv4 configurado por DHCP"
+                     : status === "VirtioReady" ? "VirtIO ativo · sem concessão IPv4"
+                     : "Sem dados de rede"
+            }
+
+            Label {
+                Layout.fillWidth: true
+                text: root.bridge ? root.bridge.kernelMessage : root.serviceMessage
+                color: "#AAB8CA"
+                wrapMode: Text.Wrap
+            }
+
+            Item { Layout.fillHeight: true }
         }
-        ColumnLayout {
-            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 16
-            Text { text: "RDK Aurora"; color: "#F3F7FC"; font.pixelSize: 28; font.weight: Font.Light }
-            Text { text: bridge ? "Estado vindo do Rust via ponte (auroraBridge)" : "ERRO: auroraBridge ausente (modo não permitido)"; color: bridge ? "#AAB4C0" : "#FF6A6A"; font.pixelSize: 14 }
-            AutonomousPanel {
-                Layout.fillWidth: true; Layout.fillHeight: true
-                stateName: bridge ? bridge.autonomousState : "SemPonte"
-                serviceStatus: bridge ? bridge.serviceStatus : "Unavailable"
-                serviceMessage: bridge ? bridge.serviceMessage : "ERRO: ponte auroraBridge ausente; UI não deve cair em demo silencioso."
-                onCheckServices: { if (bridge) bridge.checkServices(); else console.log("ERROR:no_bridge") }
+
+        DesktopPanel {
+            panelName: "mous"
+            panelTitle: "MOUS"
+            accent: "#A99BFF"
+            visible: root.mousOpen && root.maximizedPanel !== "launcher"
+            Layout.fillWidth: root.maximizedPanel === "mous" || !root.overviewOpen
+            Layout.preferredWidth: 320
+            onDismissed: {
+                root.mousOpen = false
+                root.maximizedPanel = ""
+            }
+
+            MousOrb {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 104
+                Layout.preferredHeight: 104
+                animate: !root.reducedMotion
+            }
+
+            AuroraButton {
+                Layout.fillWidth: true
+                text: "Verificar serviços"
+                selected: true
+                enabled: !!root.bridge
+                onClicked: root.checkServices()
+            }
+
+            Label {
+                id: serviceMessageLabel
+                Layout.fillWidth: true
+                text: root.serviceMessage
+                color: "#C9D3DD"
+                wrapMode: Text.Wrap
+            }
+
+            Item { Layout.fillHeight: true }
+        }
+    }
+
+    Rectangle {
+        id: dock
+        width: dockItems.implicitWidth + 24
+        height: 72
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        radius: 26
+        color: "#CC1A1F28"
+        border.color: "#55647080"
+
+        RowLayout {
+            id: dockItems
+            anchors.centerIn: parent
+            spacing: 12
+
+            LauncherIcon {
+                Layout.preferredWidth: 48
+                Layout.preferredHeight: 48
+                active: root.overviewOpen && root.maximizedPanel !== "mous"
+                reducedMotion: root.reducedMotion
+                onActivated: root.openPanel("launcher")
+            }
+
+            LauncherIcon {
+                Layout.preferredWidth: 48
+                Layout.preferredHeight: 48
+                symbolKind: "mous"
+                active: root.mousOpen && root.maximizedPanel !== "launcher"
+                reducedMotion: root.reducedMotion
+                onActivated: root.openPanel("mous")
             }
         }
     }

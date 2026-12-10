@@ -2,10 +2,9 @@
 # run-qemu.sh — Inicia o kernel RDK OS no QEMU virt (sem interface gráfica).
 #
 # Uso: ./run-qemu.sh [argumentos extras do qemu]
-#       ./run-qemu.sh --network      (habilir interface user-mode do QEMU)
+#       ./run-qemu.sh --network      (VirtIO e echo TCP/UDP em localhost:47030)
 #
-# O kernel é carregado em 0x80200000 (endereço de carga do QEMU virt) e a
-# saída da UART é redirecionada para o stdio (-nographic -serial stdio).
+# O kernel raw carrega em 0x80000000. A UART usa stdio.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -23,10 +22,14 @@ echo "[run-qemu] Kernel: $KERNEL"
 echo "[run-qemu] Pressione Ctrl+A, X para sair do QEMU."
 echo "------------------------------------------------------------"
 
-# Verificar se rede foi solicitada
-NETWORK_MODE=""
+NETWORK_ARGS=()
 if [[ "${1:-}" == "--network" ]]; then
-  NETWORK_MODE="-net user"
+  port="${RDK_ECHO_HOST_PORT:-47030}"
+  NETWORK_ARGS=(
+    -global virtio-mmio.force-legacy=false
+    -netdev "user,id=rdknet,hostfwd=tcp:127.0.0.1:$port-:47030,hostfwd=udp:127.0.0.1:$port-:47030"
+    -device virtio-net-device,netdev=rdknet
+  )
   shift
 fi
 
@@ -37,7 +40,7 @@ exec "$QEMU" \
   -cpu rv64 \
   -bios none \
   -kernel "$KERNEL" \
-  -nographic \
-  -serial stdio \
-  $NETWORK_MODE \
+  -display none \
+  -serial mon:stdio \
+  "${NETWORK_ARGS[@]}" \
   "$@"

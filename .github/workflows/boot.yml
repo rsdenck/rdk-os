@@ -1,58 +1,184 @@
-name: RDK OS - Boot Test
+name: RDK OS - CI/CD
 
 on:
   push:
     branches: [main]
+    tags: ['v[0-9]*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rdk-ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
-  boot-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
+  rust-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Checkout do repositorio
+      - name: Checkout SHA-256
         run: |
           git init --object-format=sha256 .
-          git remote add origin "https://github.com/${{ github.repository }}.git"
-          git fetch --depth=1 origin "${{ github.ref_name }}"
-          git checkout FETCH_HEAD
-
-      - name: Instalar Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-          target: riscv64gc-unknown-none-elf
-          components: llvm-tools-preview
-
-      - name: Instalar QEMU e cross-compiler
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Testar Rust de host e EDID
         run: |
+          for script in build.sh test-boot.sh run-qemu.sh scripts/*.sh prototypes/aurora-qml/host/test-bridge.sh; do
+            bash -n "$script"
+          done
+          cargo test --locked --workspace --exclude rdk-kernel
+          cargo test --locked --manifest-path prototypes/aurora-qml/core/Cargo.toml
+
+  boot-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout SHA-256
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Instalar dependências RV64
+        run: |
+          rustup target add riscv64gc-unknown-none-elf
+          rustup component add llvm-tools-preview
           sudo apt-get update -qq
-          sudo apt-get install -y -qq binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu
-          # qemu-system-riscv64: em Ubuntu >=25.10 fica em qemu-system-riscv; em versões antigas em qemu-system-misc
-          sudo apt-get install -y -qq qemu-system-misc qemu-system-riscv 2>/dev/null || \
-            sudo apt-get install -y -qq qemu-system-misc
-          command -v qemu-system-riscv64 || (echo "qemu-system-riscv64 not found"; ls /usr/bin/qemu-system-* 2>/dev/null || true; exit 1)
-
-      - name: Compilar o kernel
-        run: ./build.sh
-
-      - name: Executar teste de boot
-        run: ./test-boot.sh 30
-
-      - name: Anexar log serial em caso de falha
-        if: failure()
-        uses: actions/upload-artifact@v4
+          sudo apt-get install -y --no-install-recommends  \
+            binutils-riscv64-linux-gnu gcc-riscv64-linux-gnu qemu-system-misc
+      - name: Compilar e empacotar kernel
+        run: |
+          ./build.sh
+          version="sha-${GITHUB_SHA:0:12}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
+          ./scripts/package-release.sh kernel dist "$version"
+          mkdir -p "$RUNNER_TEMP/rdk-kernel"
+          tar -xzf dist/rdk-os-*-qemu-rv64.tar.gz -C "$RUNNER_TEMP/rdk-kernel" --strip-components=1
+          echo "KERNEL_BIN=$RUNNER_TEMP/rdk-kernel/kernel.bin" >> "$GITHUB_ENV"
+      - name: Testar boot, rede e drivers do pacote
+        run: |
+          ./test-boot.sh 10
+          python3 scripts/test-network.py --serial-log network.uart
+      - name: Guardar kernel para distribuição
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: serial-log
-          path: boot.log
-          if-no-files-found: ignore
-      - name: Fazer upload de todos os artefatos do QEMU
-        if: failure()
-        uses: actions/upload-artifact@v4
+          name: rdk-kernel-rv64
+          path: dist/rdk-os-*-qemu-rv64.tar.gz
+          if-no-files-found: error
+      - name: Guardar UART da prova de rede
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: qemu-logs
+          name: rdk-guest-uart
+          path: network.uart
+          if-no-files-found: error
+      - name: Guardar diagnóstico de boot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rdk-boot-logs
           path: |
+            boot.log
             qemu.stdout.log
             qemu.stderr.log
+
+  aurora-host:
+    runs-on: ubuntu-24.04
+    needs: boot-test
+    timeout-minutes: 15
+    steps:
+      - name: Checkout SHA-256
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Instalar dependências Qt
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            cmake g++ qt6-base-dev qt6-declarative-dev \
+            qml6-module-qtquick qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+            qml6-module-qtquick-window qml6-module-qtqml-workerscript
+      - name: Recuperar UART do convidado
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rdk-guest-uart
+      - name: Testar Aurora com dados do convidado
+        env:
+          AURORA_PROOF_DIR: aurora-proof
+        run: ./prototypes/aurora-qml/host/test-bridge.sh network.uart
+      - name: Empacotar e testar Aurora instalado
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+          AURORA_HEADLESS_PROOF: '1'
+        run: |
+          version="sha-${GITHUB_SHA:0:12}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
+          ./scripts/package-release.sh aurora dist "$version"
+          install_dir="$RUNNER_TEMP/rdk-aurora"
+          mkdir -p "$install_dir"
+          tar -xzf dist/rdk-aurora-*-linux-x86_64.tar.gz -C "$install_dir" --strip-components=1
+          RDK_SERVICE_STATUS_FILE="$PWD/aurora-proof/status-ok.json" \
+            RDK_KERNEL_STATUS_FILE="$PWD/aurora-proof/kernel.status.json" \
+            timeout 15 "$install_dir/bin/aurora-host" 2>&1 | tee aurora-proof/installed.log
+          grep -Fx "AURORA_PROOF_QML= $install_dir/share/rdk-aurora/qml/MainBridge.qml" aurora-proof/installed.log
+          grep -Fx 'AURORA_OVERVIEW_NETWORK= IPv4 configurado por DHCP' aurora-proof/installed.log
+      - name: Guardar Aurora para distribuição
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rdk-aurora-linux-x86_64
+          path: dist/rdk-aurora-*-linux-x86_64.tar.gz
+          if-no-files-found: error
+      - name: Guardar provas do Aurora
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rdk-aurora-proof
+          path: aurora-proof/
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [rust-tests, boot-test, aurora-host]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Recuperar kernel validado
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rdk-kernel-rv64
+          path: dist
+      - name: Recuperar Aurora validado
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: rdk-aurora-linux-x86_64
+          path: dist
+      - name: Publicar versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*)?$ ]]; then
+            echo "Tag de release inválida: $tag" >&2
+            exit 1
+          fi
+          cd dist
+          files=("rdk-os-$tag-qemu-rv64.tar.gz" "rdk-aurora-$tag-linux-x86_64.tar.gz")
+          sha256sum "${files[@]}" > SHA256SUMS
+          options=(--verify-tag --generate-notes)
+          if [[ "$tag" == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$tag" "${files[@]}" SHA256SUMS --repo "$GITHUB_REPOSITORY" "${options[@]}"

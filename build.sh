@@ -15,7 +15,7 @@ echo "[build] Compilando kernel para $TARGET (release)..."
 # resolva os caminhos relativos corretamente.
 (
   cd kernel
-  cargo build --release --target "$TARGET"
+  cargo build --locked --release --target "$TARGET"
 )
 
 # Localiza o rust-objcopy do toolchain ativo (fornecido por llvm-tools-preview).
