@@ -48,6 +48,10 @@ pacote Aurora executa no host.
 
 ## Publicação
 
+A publicação pelo GitHub Pages é proibida neste repositório. Não habilite
+Pages nem adicione workflows ou actions para publicar por Pages. Distribua
+builds por Releases e artifacts da CI, conforme os fluxos abaixo.
+
 A publicação automática ocorre quando uma tag `vMAIOR.MENOR.PATCH` ou
 `vMAIOR.MENOR.PATCH-SUFIXO` chega ao remoto e todos os jobs passam.
 Tags com sufixo geram pré-releases. Execute `sha256sum -c SHA256SUMS`

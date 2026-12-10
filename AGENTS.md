@@ -47,3 +47,4 @@
 - Versionar melhorias de código e documentação em commits focados, incluindo README e ROADMAP.
 - Rodar as verificações aplicáveis antes de commitar e publicar os commits validados em `origin`. Registrar a revisão e o resultado no relato da entrega.
 - Preservar os commits publicados. Em caso de regressão, vincular o issue e o commit de origem a um novo commit de correção ou reversão.
+- GitHub Pages é proibido neste repositório: não habilitar o recurso nem adicionar actions/workflows para publicar por Pages. Distribuir por GitHub Releases e artifacts de CI.
