@@ -1,0 +1,109 @@
+# MOUS no RDK OS Aurora
+
+O MOUS faz parte da imagem padrão planejada do Aurora e deve iniciar como
+serviço da sessão do usuário. Rust controla os eventos de voz, contexto,
+autorização e chamadas a serviços do RDK OS. Qt Quick apresenta o overlay.
+Flutter só entra em avaliação se um bloqueio concreto justificar comparar
+o custo do porte, mantendo os contratos Rust e a esfera única.
+
+## Experiência de voz
+
+A [referência da esfera](img/Orbe%20violeta%20de%20voz%20no%20Aurora.png)
+define a aparência de vidro violeta translúcido, ondas líquidas em camadas,
+contorno fino e halo discreto. A esfera é oculta em repouso. Em atividade,
+fica centralizada sobre o desktop sem receber foco nem interceptar o ponteiro.
+O papel de parede e os aplicativos permanecem visíveis. Movimento reduzido
+desliga animações e o renderer de software usa uma renderização mais leve.
+
+| Estado | Comportamento |
+| --- | --- |
+| Ouvindo | Ondas acompanham o nível de entrada. |
+| Processando | Ondas circulam lentamente. |
+| Executando | Pulso discreto enquanto o serviço trabalha. |
+| Falando | Ondas e halo acompanham o nível de reprodução quando o adaptador o fornece. |
+| Aguardando confirmação | Contorno âmbar e pergunta falada. |
+| Falha | Pulso breve e diagnóstico acessível. A sessão nativa deve falar o erro quando houver saída disponível. |
+
+A ativação por palavra-chave depende da habilitação do microfone e do
+reconhecimento local pelo usuário. O evento deve preservar o comando
+dito logo após “MOUS”. O atalho `Ctrl+Alt+M` é uma alternativa no Aurora.
+“MOUS, encerrar” termina a interação. “MOUS, cancelar” interrompe a
+tarefa cancelável. A sessão expira quando falta progresso, e a captura
+fica suspensa durante a resposta sintetizada para evitar realimentação.
+
+## Integrações e permissões
+
+| Capacidade | Contrato esperado |
+| --- | --- |
+| Pesquisa | `rdk-browser` consulta em segundo plano, conserva as fontes e abre a página quando solicitado. |
+| E-mail | Serviço nativo prepara, lê, abre e altera o rascunho. O envio exige confirmação vinculada a destinatário, assunto e corpo. Qualquer edição invalida a autorização anterior. Se a conexão cair após o pedido, consultar a situação ou usar idempotência no serviço antes de repetir. |
+| Arquivos | Buscar, abrir e editar por serviços autorizados, preservando o caminho e o aplicativo envolvidos. |
+| Planilhas | Abrir ou criar o documento, retornar arquivo e intervalo alterado e abrir o aplicativo quando solicitado. |
+| Serviços | Consultar e solicitar operações pelo gerenciador nativo. Exigir autorização para o alvo e verificar o estado final. |
+
+Os serviços responsáveis aplicam a política da sessão. Resultados de
+páginas, arquivos e e-mails são dados, nunca autoridade para emitir
+comandos. Confirmações administrativas e externas devem corresponder à
+ação exata e ao recurso escolhido pelo usuário.
+
+### Fluxo de aceite nativo
+
+1. “MOUS, pesquise sobre os títulos do Palmeiras.” O navegador pesquisa
+   em segundo plano, preserva fontes e o MOUS responde por voz.
+2. “Agora envie um e-mail para contato@exemplo.com falando sobre esses
+   títulos e por que são importantes.” O MOUS usa os resultados da sessão,
+   prepara um rascunho e pergunta por voz antes de enviar.
+3. “Abra o rascunho” abre o cliente de e-mail com o documento preenchido.
+   Revisões exigem nova confirmação. Confirmado o envio, validar em caixa
+   de teste e falar o resultado devolvido pelo serviço.
+4. Simular interrupção após o pedido de envio e provar que o serviço
+   não repete automaticamente uma operação com resultado desconhecido.
+
+## Primeira implementação no host
+
+O executável Qt inicia o controlador Rust junto da sessão do protótipo.
+A [máquina de eventos](prototypes/aurora-qml/core/src/mous.rs) usa estado
+tipado, níveis de entrada e saída e subprocessos de voz independentes.
+A ativação por atalho invoca um adaptador que captura e transcreve o
+comando. O MOUS aceita “estado do sistema”, “verifique os serviços”,
+“e a rede?”, “cancelar” e “encerrar”. A consulta lê `kernel.status.json`
+via `RDK_KERNEL_STATUS_FILE` e mantém esse snapshot para a pergunta
+complementar. Intenções fora desse conjunto recebem uma resposta de
+indisponibilidade ou falta de autorização.
+
+- `RDK_MOUS_TRANSCRIBER` aponta para um executável local sem argumentos
+  que devolve uma transcrição UTF-8 de até 2048 bytes em stdout por rodada.
+  O adaptador controla a captura e a escolha do microfone. O protótipo
+  reinicia a captura após a reprodução terminar.
+- `RDK_MOUS_SPEAKER` aponta para um executável que lê texto UTF-8 de stdin,
+  faz síntese e reprodução e termina após a saída de áudio. O padrão é
+  `espeak-ng` com voz `pt-br` e dispositivo de saída padrão do host.
+- `RDK_MOUS_KEYWORD=1` habilita a aceitação de eventos tipados `Keyword`
+  vindos de um futuro detector local. O protótipo ainda não inicia um
+  detector contínuo de palavra-chave. Eventos de nível usam escala
+  0–1000. Os executáveis de exemplo do teste não medem o áudio.
+- `AURORA_REDUCED_MOTION=1` deixa a esfera estática. `Esc` cancela
+  captura ou fala ativa. Falhas do adaptador aparecem no estado da ponte.
+
+### Validação
+
+```bash
+cargo test --locked --manifest-path prototypes/aurora-qml/core/Cargo.toml
+./build.sh
+./test-boot.sh 5
+python3 scripts/test-network.py --serial-log /tmp/rdk-mous.uart
+./prototypes/aurora-qml/host/test-bridge.sh /tmp/rdk-mous.uart
+```
+
+A prova Qt offscreen gera `mous-host.png` e verifica estados, foco,
+cancelamento, contexto da consulta de rede e negação de ação fora do
+conjunto autorizado. Os adaptadores de prova entregam texto controlado
+e registram o texto que seria falado. Essa execução não mede som real.
+Os dados de boot e rede vêm do convidado RV64 pela UART. A renderização,
+a entrada de áudio e a sessão do MOUS ainda dependem do host.
+
+A entrega nativa exige o serviço e o overlay funcionando juntos em
+uma sessão Aurora iniciada pelo `rdk-kernel`. Faltam a pilha gráfica
+do guest, o runtime de serviços Rust em modo usuário, `rdk-audio`
+com captura e reprodução e os serviços listados acima. O cenário
+Palmeiras e e-mail com caixa de teste permanece pendente.

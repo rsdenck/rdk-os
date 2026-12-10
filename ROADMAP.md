@@ -201,8 +201,8 @@ rdk-os/
 | M010 | MCP e Plugin System | ⏳ Pendente | Sistema de plugins, Model Context Protocol |
 | M011 | RDK Server Edition | ⏳ Pendente | Edição Server completa, serviços isolados |
 | M012 | Graphics Foundation and Compositor | 🔄 Em andamento | Drivers de base PCIe/xHCI em validação local. Saída gráfica, eventos HID e compositor do convidado pendentes. |
-| M013 | RDK Aurora Desktop | 🔄 Em andamento | Aurora no host com Visão geral, dock e painel MOUS. A prova automatizada exibe boot e contadores de IPC de um QEMU RV64 pela ponte Qt/Rust e captura o desktop no host. Renderização e entrada no guest seguem pendentes. Ver `docs/qa.md`. |
-| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query. |
+| M013 | RDK Aurora Desktop | 🔄 Em andamento | Aurora no host com Visão geral, dock e overlay MOUS. A prova automatizada exibe boot e contadores de IPC de um QEMU RV64 pela ponte Qt/Rust e captura o desktop no host. Renderização e entrada no guest seguem pendentes. Ver `docs/qa.md`. |
+| M014 | RDK Assistant | 🔄 Em andamento | Overlay e sessão Rust do MOUS validados no host para consulta ao snapshot do kernel. Áudio nativo, permissões por serviço e fluxo completo de voz pendentes. Ver `MOUS.md`. |
 | M015 | RDK OS Autonomous | 🔄 Em andamento | Implementando integração de provedores de IA (OpenAI/Anthropic/Gemini/NVIDIA/Ollama) com validação de chaves .env, policy engine com 3 regras, tool broker com fluxo evaluate→execute→register, execution supervisor pipeline. Suporte nativo a Ollama no RDK OS (serviço integrado ou compilado para RISC-V). Infraestrutura de 5 provedores compilando (rdk-ai-core, rdk-ai-gateway, rdk-ai-ollama). QA: policy engine 3 regras, tool broker flow, evidência em qa_report.md. |
 | M015 | System Integration and Security Audit | ⏳ Pendente | Integração completa, auditoria de segurança |
 
@@ -529,23 +529,19 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 
 ---
 
-### Marco 14: RDK Assistant
+### Marco 14: MOUS no RDK Aurora
 
-**Objetivo:** Assistente de IA integrado ao desktop.
+A interface de voz usa uma esfera única em Qt Quick e um serviço de
+sessão em Rust. A [diretriz do MOUS](MOUS.md) define estados, confirmação,
+contexto de voz e critérios de integração nativa. O [backlog do MOUS](ISSUES.md#mous-no-aurora) acompanha as dependências.
 
-**Tarefas:**
-- [ ] Implementar rdk-assistant
-- [ ] Integrar com RDK AI Gateway
-- [ ] Implementar interface de chat
-- [ ] Implementar voice input/output (opcional)
-- [ ] Implementar context awareness
-
-**Critério de Entrega:**
-- Usuário pode interagir com assistente de IA
-- Assistente pode acessar contexto do sistema
-- Assistente pode executar ações autorizadas
-
----
+| Entrega | Situação |
+|---|---|
+| Overlay, atalho, cancelamento e movimento reduzido | Implementados no protótipo do host Qt. |
+| Sessão Rust, consulta ao snapshot do kernel e continuação sobre rede | Implementadas no host. A prova usa adaptadores controlados e aceita a UART do QEMU como fonte dos dados. |
+| Captura, reconhecimento local, palavra-chave, síntese e reprodução na sessão nativa | Pendentes. O host tem contratos para adaptadores e saída opcional via eSpeak NG. Falta integrar `rdk-audio` e medir os níveis de áudio efetivamente capturado e reproduzido. |
+| Navegador, e-mail, arquivos, planilhas e gerenciador de serviços | Pendentes dos contratos autorizados do RDK OS. |
+| Inicialização do MOUS na imagem padrão do Aurora | Pendente da sessão no guest, do runtime gráfico e do carregamento de serviços Rust em modo usuário. |
 
 ### Marco 15: System Integration and Security Audit
 
@@ -595,7 +591,7 @@ RDK_AI_PROVIDER=openai  # ou anthropic
 | M011 | Edição Server completa |
 | M012 | Compositor gráfico, RDK Aurora |
 | M013 | Desktop completo |
-| M014 | RDK Assistant | 🔄 Em andamento | Assistente de IA integrado ao desktop com policy engine integrado; integração com rdk-ai-core via docs/desktop.md e docs/autonomous.md para policy engine e tool broker. QA: M5 selftest passing (CAP:OK, IPC:OK, CAP:DENY:OK), policy engine evaluation, service status query. |
+| M014 | RDK Assistant | 🔄 Em andamento | Overlay e sessão Rust do MOUS validados no host para consulta ao snapshot do kernel. Áudio nativo, permissões por serviço e fluxo completo de voz pendentes. Ver `MOUS.md`. |
 | M015 | Release 1.0.0, auditoria de segurança |
 
 ---

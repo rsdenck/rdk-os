@@ -5,6 +5,10 @@
 
 class AuroraBridgeQt : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString mousState READ mousState NOTIFY stateChanged)
+    Q_PROPERTY(double mousInputLevel READ mousInputLevel NOTIFY stateChanged)
+    Q_PROPERTY(double mousOutputLevel READ mousOutputLevel NOTIFY stateChanged)
+    Q_PROPERTY(QString mousDiagnostic READ mousDiagnostic NOTIFY stateChanged)
     Q_PROPERTY(QString activeDockItem READ activeDockItem NOTIFY stateChanged)
     Q_PROPERTY(QString autonomousState READ autonomousState NOTIFY stateChanged)
     Q_PROPERTY(QString serviceStatus READ serviceStatus NOTIFY stateChanged)
@@ -18,6 +22,10 @@ class AuroraBridgeQt : public QObject {
 public:
     explicit AuroraBridgeQt(QObject* parent = nullptr);
     ~AuroraBridgeQt();
+    QString mousState() const { return m_mousState; }
+    double mousInputLevel() const { return m_mousInputLevel; }
+    double mousOutputLevel() const { return m_mousOutputLevel; }
+    QString mousDiagnostic() const { return m_mousDiagnostic; }
     QString activeDockItem() const;
     QString autonomousState() const;
     QString serviceStatus() const;
@@ -37,6 +45,10 @@ signals:
 private:
     void refreshState(const QString& json);
     void* m_core = nullptr;
+    QString m_mousState = "Repouso";
+    double m_mousInputLevel = 0.0;
+    double m_mousOutputLevel = 0.0;
+    QString m_mousDiagnostic;
     QString m_activeDockItem = "launcher";
     QString m_autonomousState = "Repouso";
     QString m_serviceStatus = "Unknown";

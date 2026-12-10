@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 pub mod ffi;
+pub mod mous;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AutonomousState {
@@ -50,6 +51,7 @@ pub enum UiCommand {
     FocusDockItem(String),
     TriggerLauncher,
     CheckServices,
+    SetReducedMotion(bool),
     RefreshKernelStatus,
     SetKernelStatus {
         boot_ok: bool,
@@ -58,6 +60,7 @@ pub enum UiCommand {
         ipc_recv_count: u32,
     },
     AutonomousEvent(AutonomousEvent),
+    Mous(mous::VoiceEvent),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +91,8 @@ pub struct AuroraState {
     pub launcher_focused: bool,
     pub launcher_reflex_running: bool,
     pub autonomous: AutonomousState,
+    #[serde(default)]
+    pub mous: mous::VoiceState,
     pub service_status: ServiceStatus,
     pub service_message: String,
     pub reduced_motion: bool,
@@ -115,6 +120,7 @@ impl Default for AuroraState {
             launcher_focused: false,
             launcher_reflex_running: false,
             autonomous: AutonomousState::Repouso,
+            mous: mous::VoiceState::default(),
             service_status: ServiceStatus::Unknown,
             service_message: "Nenhuma verificação realizada.".to_string(),
             reduced_motion: false,
@@ -130,11 +136,12 @@ impl Default for AuroraState {
 
 pub struct AuroraCore {
     state: AuroraState,
+    voice: mous::VoiceSession,
 }
 
 impl AuroraCore {
     pub fn new() -> Self {
-        Self { state: AuroraState::default() }
+        Self { state: AuroraState::default(), voice: mous::VoiceSession::default() }
     }
 
     pub fn state(&self) -> &AuroraState {
@@ -176,6 +183,10 @@ impl AuroraCore {
                 self.state.launcher_reflex_running = !self.state.reduced_motion && self.state.panel_visible;
                 "launcher.triggered".to_string()
             }
+            UiCommand::SetReducedMotion(enabled) => {
+                self.set_reduced_motion(enabled);
+                "session.reduced-motion".to_string()
+            }
             UiCommand::CheckServices => {
                 self.state.service_status = ServiceStatus::Checking;
                 self.state.service_message = "Verificando serviços...".to_string();
@@ -199,6 +210,10 @@ impl AuroraCore {
                 "kernel.status.set".to_string()
             }
             UiCommand::AutonomousEvent(ev) => self.apply_autonomous(ev),
+            UiCommand::Mous(event) => {
+                self.state.mous = self.voice.update(event);
+                "mous.session".to_string()
+            }
         }
     }
 

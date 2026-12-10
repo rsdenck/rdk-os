@@ -15,6 +15,14 @@ identificadores originais.
 | Média | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | A criação recebe um limite por endpoint, mas o envio usa a capacidade fixa. | Fila de uma posição e fila máxima com contrapressão e ordem FIFO testadas. |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
 
+## MOUS no Aurora
+
+| Issue | Dependência pendente |
+|---|---|
+| [#17](https://github.com/rsdenck/rdk-os/issues/17) | Áudio nativo, reconhecimento local e níveis efetivos de captura e reprodução. |
+| [#18](https://github.com/rsdenck/rdk-os/issues/18) | Serviço e overlay funcionando na sessão Aurora dentro do guest RV64. |
+| [#19](https://github.com/rsdenck/rdk-os/issues/19) | Serviços autorizados, pesquisa, rascunho e envio verificado usando caixa de teste. |
+
 ## Evidência local
 
 A revisão de desenvolvimento `e049621` passou no build e nas provas

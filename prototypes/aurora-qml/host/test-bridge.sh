@@ -29,7 +29,7 @@ cat > "$TMP/status-ok.json" <<'JSON'
 JSON
 AURORA_HEADLESS_PROOF=1 AURORA_PROOF_SCREENSHOT="$TMP/aurora-host.png" RDK_SERVICE_STATUS_FILE="$TMP/status-ok.json" timeout 15 "$HOST" >"$TMP/ok.log" 2>&1 || { cat "$TMP/ok.log"; exit 1; }
 grep -q "AURORA_PROOF_STATUS= Ok" "$TMP/ok.log" || { echo "FAIL: success status missing"; cat "$TMP/ok.log"; exit 1; }
-grep -q "^AURORA_MOUS_MESSAGE=.*controlled test source" "$TMP/ok.log" || { echo "FAIL: origin missing"; cat "$TMP/ok.log"; exit 1; }
+grep -q "^AURORA_SERVICE_MESSAGE=.*controlled test source" "$TMP/ok.log" || { echo "FAIL: origin missing"; cat "$TMP/ok.log"; exit 1; }
 
 if grep -Eq 'QML.*(Error|loop detected)|ReferenceError|TypeError' "$TMP/ok.log"; then
     cat "$TMP/ok.log"
@@ -54,6 +54,57 @@ if [[ $# -gt 0 ]]; then
     else
         grep -Fx "AURORA_OVERVIEW_NETWORK= Sem dados de rede" "$TMP/ok.log"
     fi
+fi
+
+echo "[proof] MOUS overlay and voice adapter contracts"
+cat > "$TMP/transcriber" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+count=0
+if [[ -f "$MOUS_FIXTURES/count" ]]; then read -r count < "$MOUS_FIXTURES/count"; fi
+printf '%s\n' "$((count + 1))" > "$MOUS_FIXTURES/count"
+case "$count" in
+  0) printf 'MOUS, estado do sistema\n' ;;
+  1) printf 'e a rede?\n' ;;
+  2) printf 'envie um e-mail\n' ;;
+  *) exec sleep 6 ;;
+esac
+SH
+cat > "$TMP/speaker" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+cat >> "$MOUS_FIXTURES/spoken.txt"
+printf '\n' >> "$MOUS_FIXTURES/spoken.txt"
+exec sleep 0.35
+SH
+chmod +x "$TMP/transcriber" "$TMP/speaker"
+printf '0\n' > "$TMP/count"
+: > "$TMP/spoken.txt"
+AURORA_MOUS_PROOF=1 AURORA_MOUS_SCREENSHOT="$TMP/mous-host.png" MOUS_FIXTURES="$TMP" \
+    RDK_MOUS_TRANSCRIBER="$TMP/transcriber" RDK_MOUS_SPEAKER="$TMP/speaker" \
+    timeout 10 "$HOST" >"$TMP/mous.log" 2>&1 || { cat "$TMP/mous.log"; exit 1; }
+for state in Ouvindo Processando Executando Falando Repouso; do
+    grep -Fx "AURORA_MOUS_STATE= $state" "$TMP/mous.log"
+done
+test -s "$TMP/mous-host.png"
+test "$(wc -l < "$TMP/spoken.txt")" -eq 3
+grep -Fq "não está autorizada" "$TMP/spoken.txt"
+grep -Fx 'AURORA_MOUS_FOCUS_KEPT= true' "$TMP/mous.log"
+if [[ $# -gt 0 ]] && grep -Fq '"network_status":"Ipv4Configured"' "$TMP/kernel.status.json"; then
+    grep -Fx "O convidado recebeu um endereço IPv4 por DHCP." "$TMP/spoken.txt"
+fi
+if grep -Eq 'QML.*(Error|loop detected)|ReferenceError|TypeError' "$TMP/mous.log"; then
+    cat "$TMP/mous.log"
+    exit 1
+fi
+
+echo "[proof] MOUS unavailable capture"
+env -u RDK_MOUS_TRANSCRIBER -u RDK_MOUS_SPEAKER AURORA_MOUS_PROOF=1 \
+    timeout 10 "$HOST" >"$TMP/mous-no-audio.log" 2>&1 || { cat "$TMP/mous-no-audio.log"; exit 1; }
+grep -Fx 'AURORA_MOUS_STATE= Falha' "$TMP/mous-no-audio.log"
+if grep -Fxq 'AURORA_MOUS_STATE= Falando' "$TMP/mous-no-audio.log"; then
+    echo "FAIL: estado de fala sem adaptador de captura"
+    exit 1
 fi
 
 echo "[proof] source check: missing bridge diagnostic"

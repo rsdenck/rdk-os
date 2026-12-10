@@ -19,9 +19,10 @@ ApplicationWindow {
     readonly property alias overviewBootText: bootRow.value
     readonly property alias overviewNetworkText: networkRow.value
     readonly property alias overviewIpcText: ipcRow.value
-    readonly property alias mousServiceText: serviceMessageLabel.text
+    readonly property alias serviceFocusTarget: serviceCheckButton
+    readonly property alias overviewServiceText: serviceMessageLabel.text
+    readonly property bool mousVisible: orb.visible
     property bool overviewOpen: true
-    property bool mousOpen: true
     property string maximizedPanel: ""
 
     function checkServices() {
@@ -34,10 +35,7 @@ ApplicationWindow {
     function openPanel(panel) {
         if (maximizedPanel !== panel)
             maximizedPanel = ""
-        if (panel === "launcher")
-            overviewOpen = true
-        else
-            mousOpen = true
+        overviewOpen = true
         if (bridge)
             bridge.sendCommand(JSON.stringify({"FocusDockItem": panel}))
     }
@@ -155,7 +153,7 @@ ApplicationWindow {
         DesktopPanel {
             panelName: "launcher"
             panelTitle: "Visão geral"
-            visible: root.overviewOpen && root.maximizedPanel !== "mous"
+            visible: root.overviewOpen
             Layout.fillWidth: true
             onDismissed: {
                 root.overviewOpen = false
@@ -192,29 +190,8 @@ ApplicationWindow {
                 wrapMode: Text.Wrap
             }
 
-            Item { Layout.fillHeight: true }
-        }
-
-        DesktopPanel {
-            panelName: "mous"
-            panelTitle: "MOUS"
-            accent: "#A99BFF"
-            visible: root.mousOpen && root.maximizedPanel !== "launcher"
-            Layout.fillWidth: root.maximizedPanel === "mous" || !root.overviewOpen
-            Layout.preferredWidth: 320
-            onDismissed: {
-                root.mousOpen = false
-                root.maximizedPanel = ""
-            }
-
-            MousOrb {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: 104
-                Layout.preferredHeight: 104
-                animate: !root.reducedMotion
-            }
-
             AuroraButton {
+                id: serviceCheckButton
                 Layout.fillWidth: true
                 text: "Verificar serviços"
                 selected: true
@@ -253,19 +230,54 @@ ApplicationWindow {
             LauncherIcon {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: 48
-                active: root.overviewOpen && root.maximizedPanel !== "mous"
+                active: root.overviewOpen
                 reducedMotion: root.reducedMotion
                 onActivated: root.openPanel("launcher")
             }
 
-            LauncherIcon {
-                Layout.preferredWidth: 48
-                Layout.preferredHeight: 48
-                symbolKind: "mous"
-                active: root.mousOpen && root.maximizedPanel !== "launcher"
-                reducedMotion: root.reducedMotion
-                onActivated: root.openPanel("mous")
-            }
+
         }
+    }
+
+    function activateMous() {
+        if (bridge)
+            bridge.sendCommand('{"Mous":"Activate"}')
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Alt+M"
+        autoRepeat: false
+        onActivated: root.activateMous()
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: orb.visible
+        onActivated: root.bridge.sendCommand('{"Mous":"Cancel"}')
+    }
+
+    Timer {
+        interval: 45
+        repeat: true
+        running: root.bridge && root.bridge.mousState !== "Repouso"
+        onTriggered: root.bridge.sendCommand('{"Mous":"Tick"}')
+    }
+
+    MousOrb {
+        id: orb
+        anchors.centerIn: parent
+        z: 50
+        width: Math.min(root.width, root.height) * 0.46
+        height: width
+        voiceState: root.bridge ? root.bridge.mousState : "Repouso"
+        inputLevel: root.bridge ? root.bridge.mousInputLevel : 0
+        outputLevel: root.bridge ? root.bridge.mousOutputLevel : 0
+        accessibleStatus: root.bridge ? root.bridge.mousDiagnostic : ""
+        animate: !root.reducedMotion
+        simple: GraphicsInfo.api === GraphicsInfo.Software
+        visible: opacity > 0
+        opacity: voiceState === "Repouso" ? 0 : 1
+        scale: 0.94 + opacity * 0.06
+        Behavior on opacity { NumberAnimation { duration: root.reducedMotion ? 0 : 180 } }
     }
 }

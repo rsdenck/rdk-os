@@ -56,6 +56,13 @@ void AuroraBridgeQt::refreshState(const QString& json) {
     auto doc = QJsonDocument::fromJson(json.toUtf8());
     auto obj = doc.object();
     auto state = obj.contains("state") ? obj.value("state").toObject() : obj;
+    const auto mous = state.value("mous").toObject();
+    if (!mous.isEmpty()) {
+        m_mousState = mous.value("state").toString();
+        m_mousInputLevel = mous.value("input_level").toDouble();
+        m_mousOutputLevel = mous.value("output_level").toDouble();
+        m_mousDiagnostic = mous.value("diagnostic").toString();
+    }
     m_activeDockItem = state.value("active_dock_item").toString(m_activeDockItem);
     m_autonomousState = state.value("autonomous").toString(m_autonomousState);
     // service_status may be string or object enum from serde
