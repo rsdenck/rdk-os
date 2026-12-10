@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-boot.sh — Teste de boot automatizado do RDK OS no QEMU virt.
+# test-boot.sh — Teste de boot do RDK OS no QEMU virt (imagem raw ou ELF).
 #
 # Valida, em ordem:
 #   1) boot concluído (RDK:BOOT:OK)

@@ -5,6 +5,17 @@ fn main() {
     println!("cargo:rerun-if-env-changed=RDK_AS");
     println!("cargo:rerun-if-env-changed=RISCV_AS");
 
+    // Linker scripts are passed through rustflags, outside Cargo's source
+    // dependency graph. Track and fingerprint the script so an incremental
+    // build cannot silently retain an ELF produced with older permissions.
+    let linker_script = std::path::Path::new("src/linker.x");
+    println!("cargo:rerun-if-changed={}", linker_script.display());
+    let linker_bytes = std::fs::read(linker_script).expect("read linker script");
+    let linker_fingerprint = linker_bytes.iter().fold(0xcbf29ce484222325u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+    });
+    println!("cargo:rustc-env=RDK_LINKER_SCRIPT_FINGERPRINT={linker_fingerprint:016x}");
+
     let out_dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
     let assembler = std::env::var("RDK_AS")
         .or_else(|_| std::env::var("RISCV_AS"))

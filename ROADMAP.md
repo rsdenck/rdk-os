@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | 🔄 Em andamento | Init userspace autoriza uma recuperação limitada após evento IPC e permanece ativo; política de falhas repetidas, múltiplos serviços e capabilities ainda faltam |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | Completar as regressões de ciclo de vida e executar a homologação dedicada no PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida ELF sem segmentos LOAD RWX, boot com BSS zerado, regressões e empacotamento; faltam regressões completas de ciclo de vida e homologação dedicada no PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -329,12 +329,14 @@ métrica em que ela for demonstrada.
 **Objetivo:** Automatizar compilação e testes, documentar tudo, validar boot completo.
 
 **Tarefas:**
-- [ ] GitHub Actions automatizado (build + teste de QEMU)
-- [ ] Capturar UART e preservar log em caso de falha
-- [ ] Documentar boot, ABI, mapa de memória, syscalls, capacidades
-- [ ] Validar boot completo com init rodando
-- [ ] Validar escalonamento de dois processos
-- [ ] Validar contenção de falha de serviço
+- [x] GitHub Actions automatizado para testes Rust, build, pacote, QEMU e Aurora host
+- [x] Capturar UART e preservar logs em caso de falha
+- [x] Documentar boot, ABI, mapa de memória, syscalls e capabilities
+- [x] Validar boot completo com init rodando
+- [x] Validar escalonamento de processos e IPC autorizado/negado
+- [x] Validar contenção, uma recuperação e exaustão do orçamento de restart
+- [x] Separar LOAD ELF RX, R e RW, rejeitar segmento RWX no build, zerar BSS antes do uso da stack e testar boot raw/ELF em QEMU
+- [ ] Validar permissões ELF efetivas com um loader/ambiente que aplique os flags (QEMU raw não as aplica)
 
 **Critério de Entrega:**
 - Build limpo inicia em QEMU RV64

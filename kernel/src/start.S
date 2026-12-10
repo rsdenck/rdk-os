@@ -5,6 +5,16 @@
 .global _start
 .type _start, @function
 _start:
+    # Clear BSS before using the kernel stack or global state. This avoids
+    # exposing stale RAM contents as initial kernel state on non-QEMU loaders.
+    la t0, _rdk_bss_start
+    la t1, _rdk_bss_end
+1:
+    bgeu t0, t1, 2f
+    sd zero, 0(t0)
+    addi t0, t0, 8
+    j 1b
+2:
     # Stack inicial do kernel
     la sp, _initial_stack_space
     li t0, 32768
@@ -22,9 +32,9 @@ _start:
 
     call rust_main
 
-1:
+3:
     wfi
-    j 1b
+    j 3b
 
 # ---------------------------------------------------------------------------
 # trap_vector — entrada de trap em M-mode.

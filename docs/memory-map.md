@@ -4,6 +4,14 @@ O kernel M-mode inicia em QEMU virt com 256 MiB de RAM e é carregado
 em `0x80000000`. Os limites de código, dados e BSS são definidos por
 `kernel/src/linker.x` e variam com o build.
 
+No ELF distribuível, código fica em LOAD RX, literais e imagens de apps em
+LOAD R, e dados/BSS em LOAD RW, com alinhamento de página entre os segmentos.
+`build.sh` valida as três classes e rejeita LOAD RWX. O `_start` limpa o
+intervalo BSS antes de usar a stack ou estado global. CI testa boot com
+`kernel.bin` raw e com o ELF. QEMU executa em M-mode e não aplica às páginas
+as permissões dos headers ELF; a verificação do build confirma o layout para
+loaders que as imponham.
+
 | Região | Início | Fim exclusivo | Uso |
 |---|---:|---:|---|
 | Imagem do kernel | `0x80000000` | `_kernel_end` | Código, dados, BSS e stack de 32 KiB |

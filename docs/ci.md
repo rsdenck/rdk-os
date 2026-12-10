@@ -9,7 +9,7 @@ versionados.
 | Verificação | Cobertura |
 |---|---|
 | Rust e SDK | Testes do workspace de host, parser EDID e núcleo Rust do Aurora |
-| Kernel RV64 | Build bare metal, pacote QEMU, boot, init, IPC e negação por capability |
+| Kernel RV64 | ELF com LOAD RX/R/RW e sem RWX, pacote QEMU, boot raw/ELF, init, IPC e negação por capability |
 | Rede e drivers | DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6 e identificação PCIe/xHCI |
 | Aurora Qt | Ponte QML/Qt/Rust offscreen com a UART do teste de rede, captura e execução do pacote instalado |
 | Release | Imagens testadas, metadados do commit e `SHA256SUMS` |
@@ -27,6 +27,7 @@ cargo test --locked --workspace --exclude rdk-kernel
 cargo test --locked --manifest-path prototypes/aurora-qml/core/Cargo.toml
 ./build.sh
 ./test-boot.sh 10
+KERNEL_BIN=target/riscv64gc-unknown-none-elf/release/rdk-kernel ./test-boot.sh 10
 python3 scripts/test-network.py --serial-log /tmp/rdk-network.uart
 ./prototypes/aurora-qml/host/test-bridge.sh /tmp/rdk-network.uart
 ```

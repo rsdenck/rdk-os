@@ -71,7 +71,13 @@ const H: usize = 360;
 #[link_section = ".bss"]
 static mut FB_PIXELS: [u32; W * H] = [0; W * H];
 
-fn px(x: usize, y: usize, c: u32) { unsafe { if x < W && y < H { FB_PIXELS[y * W + x] = c; } } }
+fn px(x: usize, y: usize, c: u32) {
+    if x < W && y < H {
+        // The boot hart draws once before handing the framebuffer to DMA.
+        // Raw pointers avoid creating implicit references to this mutable global.
+        unsafe { core::ptr::addr_of_mut!(FB_PIXELS).cast::<u32>().add(y * W + x).write(c); }
+    }
+}
 fn fill_rect(x0: usize, y0: usize, w: usize, h: usize, c: u32) {
     let mut y = y0; while y < y0+h && y < H { let mut x=x0; while x < x0+w && x < W { px(x,y,c); x+=1;} y+=1; }
 }
@@ -130,7 +136,7 @@ pub fn init_aurora_panel() {
         draw_text(160,170,b"QEMU RV64 GUEST",0xFFF3F7FC,0xFF1A1A2E);
         draw_text(160,200,b"PQC: ENFORCED",0xFFFF6A00,0xFF1A1A2E);
 
-        let cfg = RamfbCfg { addr: (FB_PIXELS.as_ptr() as u64).to_be(), fourcc: u32::from_be_bytes(*b"XR24").to_be(), flags: 0, width: (W as u32).to_be(), height: (H as u32).to_be(), stride: ((W*4) as u32).to_be() };
+        let cfg = RamfbCfg { addr: (core::ptr::addr_of!(FB_PIXELS).cast::<u32>() as u64).to_be(), fourcc: u32::from_be_bytes(*b"XR24").to_be(), flags: 0, width: (W as u32).to_be(), height: (H as u32).to_be(), stride: ((W*4) as u32).to_be() };
         dma_write(file.select, (&cfg as *const RamfbCfg) as *const u8, core::mem::size_of::<RamfbCfg>() as u32);
     }
 }

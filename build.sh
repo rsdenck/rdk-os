@@ -38,6 +38,29 @@ if [[ ! -f "$ELF" ]]; then
   exit 1
 fi
 
+# Raw QEMU boot ignores ELF segment permissions, but distributed ELF images
+# must keep executable memory non-writable for loaders that enforce them.
+READELF="riscv64-linux-gnu-readelf"
+if ! command -v "$READELF" >/dev/null 2>&1; then
+  echo "[build] ERRO: $READELF não encontrado; instale binutils-riscv64-linux-gnu." >&2
+  exit 1
+fi
+if ! "$READELF" -lW "$ELF" | awk '
+  $1 == "LOAD" {
+    flags = $7 $8 $9
+    gsub(/[^RWE]/, "", flags)
+    if (index(flags, "W") && index(flags, "E")) bad = 1
+    if (index(flags, "R") && index(flags, "E") && !index(flags, "W")) rx = 1
+    if (index(flags, "R") && !index(flags, "W") && !index(flags, "E")) ro = 1
+    if (index(flags, "R") && index(flags, "W") && !index(flags, "E")) rw = 1
+  }
+  END { exit (bad || !rx || !ro || !rw) }
+'; then
+  echo "[build] ERRO: ELF deve ter segmentos LOAD RX, R e RW separados, sem segmento RWX." >&2
+  "$READELF" -lW "$ELF" >&2 || true
+  exit 1
+fi
+
 echo "[build] Extraindo imagem binária (kernel.bin)..."
 "$OBJCOPY" -O binary "$ELF" kernel.bin
 

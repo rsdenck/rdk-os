@@ -4,7 +4,7 @@
 - **Marco atual:** M004 concluído; M005 em andamento. IPC com fila limitada por endpoint, isolamento PMP, IDs monotônicos e uma recuperação autorizada pelo init userspace passaram em QEMU. O init permanece ativo após o restart; política de falhas repetidas, múltiplos serviços e delegação/revogação de capabilities faltam.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
 - **Validação local:** `./build.sh` e `./test-boot.sh 15` passam.
-- **CI:** GitHub Actions `RDK OS - CI/CD` verde no `main` para `b95d6a3` (run `48595255111`).
+- **CI:** GitHub Actions `RDK OS - CI/CD` verde no `main` para `917a907` (run `48611770860`).
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).
@@ -27,7 +27,8 @@
 - `mtvec` aponta para `trap_vector` em `kernel/src/start.S`; `trap_vector` salva em `TrapFrame` e chama `trap_handler(tf_ptr) -> tf_ptr`.
 - `mscratch` guarda ponteiro do `TrapFrame` do processo atual; `0` = trap vindo do kernel.
 - `context_restore` configura `mscratch`, restaura `mepc/mstatus` e faz `mret`. Para entrar em U-mode: `mstatus = MPIE|MPP=U` (`0x80`).
-- **PMP** precisa permitir U-mode: `setup_pmp_allow_all()` em `main.rs` (NAPOT RWX).
+- **PMP** é reprogramado por processo em `user_mem.rs` com TOR: código RX, stack RW e demais regiões negadas em U-mode. O kernel M-mode continua com acesso físico amplo.
+- O linker mantém ELF LOAD RX, R e RW em segmentos separados; `build.sh` rejeita LOAD RWX ou a ausência de qualquer classe. `_start` zera o BSS antes de usar a stack. QEMU não aplica flags ELF às páginas; validar permissões efetivas em um loader que as imponha ainda falta.
 - **Endereço de carga (CRÍTICO):** QEMU `-bios none -kernel kernel.bin` (raw) carrega em `0x80000000`. O `linker.x` deve usar `0x80000000`. Se linkar em `0x80200000`, código PC-relativo pode "funcionar" mas jump tables/endereços absolutos quebram (sintoma: `illegal instruction`, `epc`/ponteiros com offset errado).
 - Init de usuário é blob PC-relativo copiado para `0x80400000` (`USER_INIT_ADDR`), stack em `0x80410000`.
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
