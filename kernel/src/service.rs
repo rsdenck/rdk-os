@@ -7,6 +7,10 @@ use core::cell::UnsafeCell;
 
 pub const MAX_SERVICES: usize = 16;
 pub const MAX_SERVICE_HANDLES: usize = 4;
+pub const MAX_RESTART_ATTEMPTS: u8 = 1;
+pub const EVENT_MESSAGE_SIZE: usize = 8;
+pub const EVENT_FAULT: u32 = 1;
+pub const EVENT_RESTARTS_EXHAUSTED: u32 = 2;
 
 #[derive(Clone, Copy)]
 pub struct HandleGrant {
@@ -34,6 +38,7 @@ pub struct RestartPlan {
 pub struct FaultNotice {
     pub supervisor_pid: u32,
     pub event_endpoint_id: u32,
+    pub event_kind: u32,
     pub service_pid: u32,
 }
 
@@ -122,23 +127,31 @@ pub fn clean_exit(pid: u32) {
     }
 }
 
-/// Notify the registered userspace supervisor that a service faulted.
+/// Notify the registered supervisor of a fault or exhausted restart budget.
 pub fn faulted(pid: u32) -> Option<FaultNotice> {
     unsafe {
         for service in (&mut *SERVICES.0.get()).iter_mut() {
             if !service.used || service.pid != pid {
                 continue;
             }
-            if service.fault_pending || service.attempts >= service.restart_limit {
-                *service = Service::EMPTY;
+            if service.fault_pending {
                 return None;
             }
-            service.fault_pending = true;
-            return Some(FaultNotice {
+            let exhausted = service.attempts >= service.restart_limit;
+            let notice = FaultNotice {
                 supervisor_pid: service.supervisor_pid,
                 event_endpoint_id: service.event_endpoint_id,
+                event_kind: if exhausted { EVENT_RESTARTS_EXHAUSTED } else { EVENT_FAULT },
                 service_pid: pid,
-            });
+            };
+            if exhausted {
+                // Retire the service before notifying userspace, so stale or
+                // duplicated requests cannot revive an exhausted instance.
+                *service = Service::EMPTY;
+            } else {
+                service.fault_pending = true;
+            }
+            return Some(notice);
         }
     }
     None

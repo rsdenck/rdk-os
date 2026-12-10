@@ -11,6 +11,7 @@ user_svc_start:
     addi sp, sp, -64
     mv s0, a0              # h_recv_ping
     mv s1, a1              # h_send_pong
+    mv s2, a2              # generation: first faults immediately, restart faults after pong
     beqz a2, 1f            # restarted generation runs normally
     # First generation intentionally faults to prove supervisor recovery.
     li t0, 0
@@ -60,6 +61,10 @@ user_svc_start:
     li a7, 1
     ecall
 
+    # Fault a second time after delivering the reply. The one-restart budget
+    # must be exhausted and reported to init instead of restarting in a loop.
+    beqz s2, 5f
+
     li a7, 2               # exit
     ecall
 2:
@@ -80,6 +85,9 @@ user_svc_start:
     ecall
     li a7, 2
     ecall
+5:
+    li t0, 0
+    ld t1, 0(t0)           # intentional second fault: supervisor must report exhaustion
 
 .balign 8
 msg_recv:  .ascii "RDK:USER:SVC:RECV:OK\r\n"

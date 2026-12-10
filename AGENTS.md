@@ -13,7 +13,7 @@
 - M4: `TrapFrame`/processos/handles (`kernel/src/proc.rs`), trap vector M-mode (`kernel/src/start.S`), init usuário (`kernel/src/init.S`/`init_bin.rs`) executa `write` e `exit` via `ecall`.
 - M5 (base): `kernel/src/ipc.rs` com endpoints, ring buffer de até quatro mensagens por endpoint e validação por direitos; provas `RDK:M5:CAP:OK`, `RDK:M5:IPC:OK`, `RDK:M5:CAP:DENY:OK`, `RDK:M5:IPC:QUEUE:OK`.
 - M5 (syscalls): `endpoint_create/send/recv` (10/11/12) e `service_restart` (13); operações IPC validam handle/direito e faixa de memória. Restart exige o PID supervisor registrado e um fault pendente.
-- M5 (supervisão): `kernel/src/service.rs` envia evento IPC ao init; o init solicita syscall 13, e o kernel cria PID monotônico, restaura imagem/handles e preserva IDs de endpoint (`RDK:INIT:SUPERVISED_RESTART:OK`). QEMU confirma que o init volta a aguardar IPC (`RDK:INIT:SUPERVISOR:READY`); cada serviço ainda tem limite de uma tentativa.
+- M5 (supervisão): `kernel/src/service.rs` envia eventos IPC tipados ao init; kind 1 permite decisão de restart e kind 2 informa orçamento esgotado. QEMU confirma PID novo, handles/endpoints restaurados, segunda falha reportada e ausência de restart ilimitado; o init segue ativo.
 - M5 (fluxo usuário): UART prova negação da syscall de restart a cliente não supervisor e ping/pong após o serviço supervisionado ser reconstruído.
 
 ## Comandos
@@ -33,7 +33,7 @@
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M005)
-1. Definir política segura para falhas repetidas, reportar exaustão e supervisionar pelo menos dois serviços.
+1. Projetar política com backoff e supervisionar pelo menos dois serviços simultaneamente.
 2. Implementar `grant/revoke` de capabilities e provas autorizadas/negadas em userspace.
 3. Adicionar espera/wake IPC e preempção por temporizador, mantendo a rede responsiva.
 4. Avançar alocação dinâmica e recuperação de páginas por processo (issue #10).

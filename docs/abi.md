@@ -44,10 +44,15 @@ Cada endpoint mantém sua própria capacidade. Pedidos acima do máximo atual
 são limitados a quatro mensagens; a fila retorna `QueueFull` quando alcança
 a capacidade configurada. O consumidor drena mensagens em ordem FIFO.
 
-Quando um serviço registrado falha, o kernel envia ao endpoint de eventos
-do supervisor uma mensagem de quatro bytes: o PID do serviço em little-endian.
-Somente o PID supervisor registrado pode solicitar restart pela syscall 13;
-o kernel mantém a reconstrução do processo, dos handles e dos endpoints.
+Quando um serviço registrado falha, o kernel envia ao endpoint de eventos do
+supervisor uma mensagem de oito bytes: `event_kind:u32` seguido de
+`service_pid:u32`, ambos little-endian. `event_kind=1` solicita decisão de
+restart ao init; `event_kind=2` informa que o limite configurado de tentativas
+foi esgotado. O init reporta a exaustão e permanece ativo, mas não tenta
+reiniciar o serviço. Somente o PID supervisor registrado pode solicitar
+restart pela syscall 13; o kernel mantém a reconstrução do processo, dos
+handles e dos endpoints. O limite atual da prova QEMU é uma tentativa por
+serviço.
 
 ### Encerramento de processos e endpoints
 

@@ -108,7 +108,7 @@ if printf '%s\n' "$CLEAN_LOG" | grep -Fq "RDK:TRAP:unexpected"; then
   show_logs
   exit 1
 fi
-if printf '%s\n' "$CLEAN_LOG" | grep -Eq "RDK:M5:.*:FAIL|RDK:IPC:.*:FAIL|RDK:CAP:.*:FAIL|RDK:USER:.*:(FAIL|BAD)"; then
+if printf '%s\n' "$CLEAN_LOG" | grep -Eq "RDK:M5:.*:FAIL|RDK:IPC:.*:FAIL|RDK:CAP:.*:FAIL|RDK:USER:.*:(FAIL|BAD)|RDK:INIT:EVENT:INVALID"; then
   echo "[test-boot] FALHA: marcador de falha M5/IPC/USER detectado."
   show_logs
   exit 1
@@ -190,12 +190,14 @@ service_restart=$(awk '/RDK:M5:SERVICE:RESTART:OK/ {print NR; exit}' <<< "$CLEAN
 service_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x00000000/ {print NR; exit}' <<< "$CLEAN_LOG")
 init_supervised=$(awk '/RDK:INIT:SUPERVISED_RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 init_ready_line=$(awk '/RDK:INIT:SUPERVISOR:READY/ {print NR; exit}' <<< "$CLEAN_LOG")
+service_exhausted=$(awk '/RDK:INIT:SERVICE:RESTARTS_EXHAUSTED/ {print NR; exit}' <<< "$CLEAN_LOG")
+init_ready_after_exhaustion=$(awk '/RDK:INIT:SUPERVISOR:READY/ {count++; if (count == 2) {print NR; exit}}' <<< "$CLEAN_LOG")
 restart_ids=$(sed -n 's/.*RDK:M5:SERVICE:RESTART:OK old=\(0x[0-9a-f]*\) new=\(0x[0-9a-f]*\) attempt=.*/\1 \2/p' <<< "$CLEAN_LOG" | head -n1)
 restart_old_pid="${restart_ids%% *}"
 restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
-if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 4 ]] ||
-   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < cli_supervisor_deny && cli_supervisor_deny < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && init_ready_line < cli_send && cli_send < cli_deny )); then
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 5 ]] ||
+   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < cli_supervisor_deny && cli_supervisor_deny < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && init_ready_line < cli_send && cli_send < cli_deny && cli_deny < svc_recv && svc_recv < svc_send && svc_send < cli_pong && cli_pong < service_exhausted && service_exhausted < init_ready_after_exhaustion )); then
   echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação."
   show_logs
   exit 1

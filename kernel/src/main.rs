@@ -317,7 +317,9 @@ fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
     let next = proc::schedule_next(pid);
     proc::proc_exit(pid);
     if let Some(notice) = notice {
-        let message = notice.service_pid.to_le_bytes();
+        let mut message = [0u8; service::EVENT_MESSAGE_SIZE];
+        message[..4].copy_from_slice(&notice.event_kind.to_le_bytes());
+        message[4..].copy_from_slice(&notice.service_pid.to_le_bytes());
         if proc::proc_get(notice.supervisor_pid).is_none() ||
             ipc::send(notice.event_endpoint_id, 0, message.as_ptr(), message.len()).is_err()
         {
@@ -420,7 +422,7 @@ pub extern "C" fn rust_main() -> ! {
             service::HandleGrant { endpoint_id: ep_ping, rights: svc_recv_rights },
             service::HandleGrant { endpoint_id: ep_pong, rights: svc_send_rights },
         ],
-        1,
+        service::MAX_RESTART_ATTEMPTS,
         init_pid,
         service_events_endpoint,
     ), "register supervised service");
