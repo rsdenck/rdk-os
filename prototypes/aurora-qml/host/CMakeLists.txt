@@ -8,6 +8,12 @@ add_executable(aurora-host
   ../bridge/AuroraBridgeQt.cpp
   ../bridge/AuroraBridgeQt.h
 )
+set(AURORA_IMAGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../img")
+qt_add_resources(aurora-host "aurora-wallpaper"
+  PREFIX "/rdk-aurora"
+  BASE "${AURORA_IMAGE_DIR}"
+  FILES "${AURORA_IMAGE_DIR}/desktop_fundo.png"
+)
 target_include_directories(aurora-host PRIVATE ../bridge)
 target_compile_definitions(aurora-host PRIVATE AURORA_QML_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../qml/MainBridge.qml")
 set(AURORA_CORE_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../core/target/release/libaurora_core.a")

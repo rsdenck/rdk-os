@@ -10,7 +10,7 @@
 **Última atualização:** isolamento físico por processo, imagem RX, stack RW e recuperação do escalonador após falhas de U-mode validados em QEMU RV64.
 
 ---
-- ✅ Implementar fundos animados RDK Aurora com camadas de ondas sinusoidais na metade inferior da tela
+- ✅ Integrar o papel de parede padrão fornecido em `img/desktop_fundo.png` ao host e ao pacote Aurora.
 - ✅ Validar DHCPv4 e echo TCP/UDP no convidado RV64 via VirtIO, com portas encaminhadas para o loopback do host
 - ✅ Estrutura de fundação: camada base grafite + gradiente suave, pronta para animação futura de ondas
 

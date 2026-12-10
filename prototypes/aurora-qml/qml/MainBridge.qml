@@ -21,6 +21,7 @@ ApplicationWindow {
     readonly property alias overviewIpcText: ipcRow.value
     readonly property alias serviceFocusTarget: serviceCheckButton
     readonly property alias overviewServiceText: serviceMessageLabel.text
+    readonly property bool wallpaperReady: wallpaper.status === Image.Ready
     readonly property bool mousVisible: orb.visible
     readonly property string voiceTopic: bridge ? bridge.mousPanel : "None"
     readonly property bool voicePinned: bridge ? bridge.mousPinnedRight : false
@@ -139,7 +140,7 @@ ApplicationWindow {
     }
 
     AuroraWallpaper {
-        reducedMotion: root.reducedMotion
+        id: wallpaper
     }
 
     header: ToolBar {

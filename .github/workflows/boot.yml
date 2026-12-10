@@ -136,6 +136,7 @@ jobs:
             timeout 15 "$install_dir/bin/aurora-host" 2>&1 | tee aurora-proof/installed.log
           grep -Fx "AURORA_PROOF_QML= $install_dir/share/rdk-aurora/qml/MainBridge.qml" aurora-proof/installed.log
           grep -Fx 'AURORA_OVERVIEW_NETWORK= IPv4 configurado por DHCP' aurora-proof/installed.log
+          grep -Fx 'AURORA_WALLPAPER_READY= true' aurora-proof/installed.log
       - name: Guardar Aurora para distribuição
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -28,6 +28,7 @@ cat > "$TMP/status-ok.json" <<'JSON'
 {"status":"ok","message":"init=ok rdk-ai-gateway=ok rdk-ai-core=ok (controlled test source)"}
 JSON
 AURORA_HEADLESS_PROOF=1 AURORA_PROOF_SCREENSHOT="$TMP/aurora-host.png" RDK_SERVICE_STATUS_FILE="$TMP/status-ok.json" timeout 15 "$HOST" >"$TMP/ok.log" 2>&1 || { cat "$TMP/ok.log"; exit 1; }
+grep -Fx 'AURORA_WALLPAPER_READY= true' "$TMP/ok.log"
 grep -q "AURORA_PROOF_STATUS= Ok" "$TMP/ok.log" || { echo "FAIL: success status missing"; cat "$TMP/ok.log"; exit 1; }
 grep -q "^AURORA_SERVICE_MESSAGE=.*controlled test source" "$TMP/ok.log" || { echo "FAIL: origin missing"; cat "$TMP/ok.log"; exit 1; }
 

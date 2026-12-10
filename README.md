@@ -156,6 +156,8 @@ The core must not assume that all providers implement identical APIs or features
 
 ### RDK Aurora Desktop Preview
 
+![Papel de parede padrão do Aurora](img/desktop_fundo.png)
+
 ### 6.5 MOUS
 
 MOUS é o assistente de voz do Aurora. A interface é uma esfera violeta
@@ -173,6 +175,8 @@ Veja a [diretriz, execução e critérios de aceite](MOUS.md).
 As duas primeiras referências orientam a esfera única e seu deslocamento
 ao lado do painel ativo. Os percentuais na imagem do monitor são
 ilustrativos. A última imagem registra o conceito inicial com painel.
+
+[Demonstração animada do MOUS acompanhando a edição de uma planilha](img/MOUS-editando-planilha.gif)
 
 ### 6.1 Official Color Tokens
 | Token | Hex |

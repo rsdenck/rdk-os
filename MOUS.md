@@ -55,6 +55,16 @@ fica suspensa durante a resposta sintetizada para evitar realimentação.
   [referência](img/MOUS%20mostra%20CPU%20e%20mem%C3%B3ria.png) são
   ilustrativos.
 
+### Referência de movimento com uma planilha
+
+O [GIF da planilha](img/MOUS-editando-planilha.gif) é a referência para
+a entrada da esfera, o deslocamento desacelerado até o aplicativo e o
+pulso de voz ao lado da área em edição. A esfera deve conservar espaço
+para o documento e acompanhar a região que o MOUS descreve, sem tomar
+o foco. O [fundo do Aurora](img/desktop_fundo.png) permanece visível
+atrás da sessão. A edição de planilhas depende do serviço autorizado
+previsto no [issue #19](https://github.com/rsdenck/rdk-os/issues/19).
+
 ## Integrações e permissões
 
 | Capacidade | Contrato esperado |

@@ -124,6 +124,7 @@ int main(int argc, char *argv[]) {
             qInfo().noquote() << "AURORA_PROOF_MESSAGE=" << bridge.serviceMessage();
             qInfo().noquote() << "AURORA_PROOF_AUTONOMOUS=" << bridge.autonomousState();
 
+            qInfo().noquote() << "AURORA_WALLPAPER_READY=" << window->property("wallpaperReady").toBool();
             qInfo().noquote() << "AURORA_OVERVIEW_BOOT=" << window->property("overviewBootText").toString();
             qInfo().noquote() << "AURORA_OVERVIEW_IPC=" << window->property("overviewIpcText").toString();
             qInfo().noquote() << "AURORA_OVERVIEW_NETWORK=" << window->property("overviewNetworkText").toString();
