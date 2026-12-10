@@ -369,6 +369,11 @@ pub fn demo_check_services_flow(core: &mut AuroraCore) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    // These tests alter process-wide environment variables read by the bridge.
+    // Serialize them so parallel test execution cannot cross-contaminate paths.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn launcher_reflex_runs_once_on_focus() {
@@ -431,6 +436,7 @@ mod tests {
 
     #[test]
     fn service_status_real_file_overrides_demo() {
+        let _env_guard = ENV_LOCK.lock().expect("environment test lock poisoned");
         let mut c = AuroraCore::new();
         let path = std::env::temp_dir().join("rdk_service_status_test.json");
         std::fs::write(&path, r#"{"status":"ok","message":"init=ok real"}"#).unwrap();
@@ -447,6 +453,7 @@ mod tests {
 
     #[test]
     fn service_status_fallback_demo_when_missing() {
+        let _env_guard = ENV_LOCK.lock().expect("environment test lock poisoned");
         let mut c = AuroraCore::new();
         std::env::set_var("RDK_SERVICE_STATUS_FILE", "/tmp/rdk-nope-missing.json");
         let result = check_services();
@@ -457,6 +464,7 @@ mod tests {
 
     #[test]
     fn kernel_status_file_refreshes_state() {
+        let _env_guard = ENV_LOCK.lock().expect("environment test lock poisoned");
         let mut c = AuroraCore::new();
         let path = std::env::temp_dir().join("rdk_kernel_status_test.json");
         std::fs::write(&path, r#"{"boot_ok":true,"kernel_message":"RDK:BOOT:OK","ipc_ping_count":3,"ipc_recv_count":2}"#).unwrap();

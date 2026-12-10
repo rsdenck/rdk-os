@@ -40,8 +40,12 @@ service_fault:
     sub a1, a1, a0
     li a7, 1
     ecall
-    li a7, 2                   # esta prova supervisiona um evento; runtime contínuo virá depois
+    lla a0, supervisor_ready
+    lla a1, supervisor_ready_end
+    sub a1, a1, a0
+    li a7, 1
     ecall
+    j supervisor_wait
 
 supervisor_failed:
     lla a0, restart_fail
@@ -49,8 +53,7 @@ supervisor_failed:
     sub a1, a1, a0
     li a7, 1
     ecall
-    li a7, 2
-    ecall
+    j supervisor_wait
 
 started:
     .ascii "RDK:INIT:modo usuario OK\r\n"
@@ -58,6 +61,9 @@ started_end:
 restart_ok:
     .ascii "RDK:INIT:SUPERVISED_RESTART:OK\r\n"
 restart_ok_end:
+supervisor_ready:
+    .ascii "RDK:INIT:SUPERVISOR:READY\r\n"
+supervisor_ready_end:
 restart_fail:
     .ascii "RDK:USER:INIT:SUPERVISOR:FAIL\r\n"
 restart_fail_end:

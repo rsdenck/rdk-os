@@ -1,7 +1,7 @@
 # RDK OS - Contexto para agentes
 
 ## Estado atual (2026-12-10)
-- **Marco atual:** M004 concluído; M005 em andamento. IPC com fila limitada por endpoint, isolamento PMP, IDs de processo monotônicos e uma recuperação solicitada pelo init userspace passaram em QEMU. O init atual trata um evento e encerra; supervisão persistente/múltiplos serviços e delegação/revogação de capabilities faltam.
+- **Marco atual:** M004 concluído; M005 em andamento. IPC com fila limitada por endpoint, isolamento PMP, IDs monotônicos e uma recuperação autorizada pelo init userspace passaram em QEMU. O init permanece ativo após o restart; política de falhas repetidas, múltiplos serviços e delegação/revogação de capabilities faltam.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
 - **Validação local:** `./build.sh` e `./test-boot.sh 15` passam.
 - **CI:** GitHub Actions `RDK OS - CI/CD` verde no `main` (último run verificado antes desta entrega: `48583423363`).
@@ -13,7 +13,7 @@
 - M4: `TrapFrame`/processos/handles (`kernel/src/proc.rs`), trap vector M-mode (`kernel/src/start.S`), init usuário (`kernel/src/init.S`/`init_bin.rs`) executa `write` e `exit` via `ecall`.
 - M5 (base): `kernel/src/ipc.rs` com endpoints, ring buffer de até quatro mensagens por endpoint e validação por direitos; provas `RDK:M5:CAP:OK`, `RDK:M5:IPC:OK`, `RDK:M5:CAP:DENY:OK`, `RDK:M5:IPC:QUEUE:OK`.
 - M5 (syscalls): `endpoint_create/send/recv` (10/11/12) e `service_restart` (13); operações IPC validam handle/direito e faixa de memória. Restart exige o PID supervisor registrado e um fault pendente.
-- M5 (supervisão): `kernel/src/service.rs` envia evento IPC ao init; o init solicita syscall 13, e o kernel cria PID monotônico, restaura imagem/handles e preserva IDs de endpoint (`RDK:INIT:SUPERVISED_RESTART:OK`). A prova do init é one-shot.
+- M5 (supervisão): `kernel/src/service.rs` envia evento IPC ao init; o init solicita syscall 13, e o kernel cria PID monotônico, restaura imagem/handles e preserva IDs de endpoint (`RDK:INIT:SUPERVISED_RESTART:OK`). QEMU confirma que o init volta a aguardar IPC (`RDK:INIT:SUPERVISOR:READY`); cada serviço ainda tem limite de uma tentativa.
 - M5 (fluxo usuário): UART prova negação da syscall de restart a cliente não supervisor e ping/pong após o serviço supervisionado ser reconstruído.
 
 ## Comandos
@@ -33,7 +33,7 @@
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M005)
-1. Manter o init supervisor ativo e adicionar política para falhas repetidas e pelo menos dois serviços.
+1. Definir política segura para falhas repetidas, reportar exaustão e supervisionar pelo menos dois serviços.
 2. Implementar `grant/revoke` de capabilities e provas autorizadas/negadas em userspace.
 3. Adicionar espera/wake IPC e preempção por temporizador, mantendo a rede responsiva.
 4. Avançar alocação dinâmica e recuperação de páginas por processo (issue #10).

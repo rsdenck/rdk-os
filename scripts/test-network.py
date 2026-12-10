@@ -42,8 +42,8 @@ def check_scheduler_trace(serial_path):
         b"RDK:BOOT:OK",
         b"RDK:NET:USER_POLL:OK",
         b"RDK:INIT:modo usuario OK",
+        b"RDK:INIT:SUPERVISOR:READY",
         b"RDK:USER:CLI:PONG:OK",
-        b"RDK:SCHED:HALT",
     )
     offset = 0
     for marker in markers:
@@ -198,7 +198,8 @@ def main():
     port = int(configured_port) if configured_port else select_port()
     endpoint = ("127.0.0.1", port)
     with guest(["--network"], {**os.environ, "RDK_ECHO_HOST_PORT": str(port)}) as (qemu, log):
-        wait_for_marker(qemu, log, b"RDK:SCHED:HALT")
+        # The init supervisor remains scheduled after recovering the service.
+        wait_for_marker(qemu, log, b"RDK:INIT:SUPERVISOR:READY")
         wait_for_marker(qemu, log, b"RDK:NET:DHCP:BOUND")
         check_scheduler_trace(log)
         if b"RDK:USB:XHCI:OK" in log.read_bytes():

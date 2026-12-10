@@ -4,7 +4,7 @@
 # Valida, em ordem:
 #   1) boot concluído (RDK:BOOT:OK)
 #   2) init em modo usuário executou (RDK:INIT:modo usuario OK)
-#   3) init saiu de forma controlada (RDK:PROC:exit)
+#   3) init supervisor continua ativo após recuperar serviço
 #
 # Também falha se houver marcadores de erro/pânico.
 # Preserva log serial (boot.log) e stderr/stdout do QEMU.
@@ -27,7 +27,7 @@ PANIC_MARKER="RDK:BOOT:PANIC"
 SELFTEST_FAIL_MARKER="RDK:BOOT:SELFTEST_FAIL"
 BOOT_OK_MARKER="RDK:BOOT:OK"
 INIT_OK_MARKER="RDK:INIT:modo usuario OK"
-INIT_EXIT_MARKER="RDK:PROC:exit"
+INIT_READY_MARKER="RDK:INIT:SUPERVISOR:READY"
 
 if [[ ! -f "$KERNEL" ]]; then
   echo "[test-boot] ERRO: $KERNEL não encontrado. Rode ./build.sh primeiro." >&2
@@ -114,10 +114,11 @@ if printf '%s\n' "$CLEAN_LOG" | grep -Eq "RDK:M5:.*:FAIL|RDK:IPC:.*:FAIL|RDK:CAP
   exit 1
 fi
 
-# Ordem obrigatória: BOOT_OK -> INIT_OK -> INIT_EXIT
+# Ordem obrigatória: BOOT_OK -> INIT_OK -> init supervisor READY.
 boot_line=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "$BOOT_OK_MARKER" | head -n1 | cut -d: -f1 || true)
 init_line=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "$INIT_OK_MARKER" | head -n1 | cut -d: -f1 || true)
-exit_line=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "$INIT_EXIT_MARKER" | head -n1 | cut -d: -f1 || true)
+init_pid=$(sed -n 's/.*RDK:PROC:init pid=\(0x[0-9a-f]*\).*/\1/p' <<< "$CLEAN_LOG" | head -n1)
+init_ready=$(printf '%s\n' "$CLEAN_LOG" | grep -nF "$INIT_READY_MARKER" | head -n1 | cut -d: -f1 || true)
 
 if [[ -z "$boot_line" ]]; then
   echo "[test-boot] FALHA: marcador de boot não encontrado ($BOOT_OK_MARKER)."
@@ -129,14 +130,19 @@ if [[ -z "$init_line" ]]; then
   show_logs
   exit 1
 fi
-if [[ -z "$exit_line" ]]; then
-  echo "[test-boot] FALHA: marcador de saída controlada do init não encontrado ($INIT_EXIT_MARKER)."
+if [[ -z "$init_pid" || -z "$init_ready" ]]; then
+  echo "[test-boot] FALHA: PID do init ou estado supervisor persistente ausente."
   show_logs
   exit 1
 fi
 
-if ! (( boot_line < init_line && init_line < exit_line )); then
-  echo "[test-boot] FALHA: ordem inválida dos marcadores (boot=$boot_line init=$init_line exit=$exit_line)."
+if ! (( boot_line < init_line && init_line < init_ready )); then
+  echo "[test-boot] FALHA: ordem inválida dos marcadores (boot=$boot_line init=$init_line ready=$init_ready)."
+  show_logs
+  exit 1
+fi
+if grep -Fq "RDK:PROC:exit pid=$init_pid" <<< "$CLEAN_LOG"; then
+  echo "[test-boot] FALHA: init supervisor encerrou após a recuperação (pid=$init_pid)."
   show_logs
   exit 1
 fi
@@ -183,18 +189,19 @@ pmp_exec=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000001 addr=0x8072fffc
 service_restart=$(awk '/RDK:M5:SERVICE:RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x00000000/ {print NR; exit}' <<< "$CLEAN_LOG")
 init_supervised=$(awk '/RDK:INIT:SUPERVISED_RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
+init_ready_line=$(awk '/RDK:INIT:SUPERVISOR:READY/ {print NR; exit}' <<< "$CLEAN_LOG")
 restart_ids=$(sed -n 's/.*RDK:M5:SERVICE:RESTART:OK old=\(0x[0-9a-f]*\) new=\(0x[0-9a-f]*\) attempt=.*/\1 \2/p' <<< "$CLEAN_LOG" | head -n1)
 restart_old_pid="${restart_ids%% *}"
 restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
-if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_restart" || -z "$init_supervised" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 4 ]] ||
-   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < cli_supervisor_deny && cli_supervisor_deny < service_restart && service_restart < init_supervised && init_supervised < exit_line && exit_line < cli_send && cli_send < cli_deny )); then
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 4 ]] ||
+   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < cli_supervisor_deny && cli_supervisor_deny < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && init_ready_line < cli_send && cli_send < cli_deny )); then
   echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação."
   show_logs
   exit 1
 fi
 
-echo "[test-boot] SUCESSO: boot, init, barreira PMP, contenção de falha e IPC verificados."
+echo "[test-boot] SUCESSO: boot, init supervisor persistente, barreira PMP, recuperação e IPC verificados."
 echo "--- Conteúdo do log (serial) ---"
 cat "$LOG_FILE"
 exit 0

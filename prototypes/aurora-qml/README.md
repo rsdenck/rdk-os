@@ -62,7 +62,7 @@ Dependências para portar Qt Quick ao guest:
 - Evidência (2 estados): `screenshots/aurora-guest-qemu-rv64-2states.txt` e `screenshots/aurora-guest-qemu-rv64-2states.png`.
   - `RDK:AURORA:STATE=1 service.status=PENDENTE`
   - `RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST`
-- Marcadores da mesma execução: `RDK:FB:AURORA:OK`, `RDK:BOOT:OK`, IPC ping/pong/deny, exits, `RDK:SCHED:HALT`.
+- Marcadores da mesma execução: `RDK:FB:AURORA:OK`, `RDK:BOOT:OK`, IPC ping/pong/deny, saída dos processos de teste e `RDK:INIT:SUPERVISOR:READY`.
 - Limite: **não é janela Qt/QML renderizada no guest**. É prova nativa de execução/estado no guest QEMU RV64 via UART.
 
 ## Framebuffer gráfico nativo no guest (bloqueado, causa comprovada)

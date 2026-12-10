@@ -3,7 +3,7 @@
 ## Linha de base (kernel/QEMU RV64)
 - Build: `cd rdk-os && ./build.sh`
 - Boot: `cd rdk-os && ./test-boot.sh 15`
-- Critério: marcador `RDK:BOOT:OK` e sequência IPC (`RDK:USER:CLI:PONG:OK`, `RDK:SCHED:HALT`).
+- Critério: marcador `RDK:BOOT:OK`, sequência IPC (`RDK:USER:CLI:PONG:OK`) e init supervisor ativo (`RDK:INIT:SUPERVISOR:READY`).
 
 ## Prova 1: Integração QML + Qt + Rust (host, headless)
 Separada do teste nativo em QEMU.
