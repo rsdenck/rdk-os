@@ -201,6 +201,10 @@ def main():
         # The init supervisor remains scheduled after recovering the service.
         wait_for_marker(qemu, log, b"RDK:INIT:SUPERVISOR:READY")
         wait_for_marker(qemu, log, b"RDK:NET:DHCP:BOUND")
+        # A timer-preempted user scheduler can reach the same stable ordering
+        # after a different number of quanta. Wait for the final IPC proof
+        # before asserting the complete UART trace instead of racing the guest.
+        wait_for_marker(qemu, log, b"RDK:USER:CLI:PONG:OK")
         check_scheduler_trace(log)
         if b"RDK:USB:XHCI:OK" in log.read_bytes():
             raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")
