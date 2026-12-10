@@ -4,7 +4,7 @@
 - **Marco atual:** M004 concluído; M005 em andamento. IPC com fila limitada por endpoint, isolamento PMP, IDs monotônicos e uma recuperação autorizada pelo init userspace passaram em QEMU. O init permanece ativo após o restart; política de falhas repetidas, múltiplos serviços e delegação/revogação de capabilities faltam.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
 - **Validação local:** `./build.sh` e `./test-boot.sh 15` passam.
-- **CI:** GitHub Actions `RDK OS - CI/CD` verde no `main` (último run verificado antes desta entrega: `48583423363`).
+- **CI:** GitHub Actions `RDK OS - CI/CD` verde no `main` para `b95d6a3` (run `48595255111`).
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).
