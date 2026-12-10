@@ -3,7 +3,7 @@
 ## Estado atual (2026-12-10)
 - **Marco atual:** M005 concluído em QEMU RV64. IPC com fila, isolamento PMP, capabilities atenuadas e revogáveis, backoff monotônico exponencial e init supervisionando dois serviços passaram; M006 segue em validação e homologação.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
-- **Validação local:** `./build.sh`, `./test-boot.sh 20`, `cargo test --locked -p rdk-kernel` e a prova de rede passam.
+- **Validação local:** `./build.sh`, `./test-boot.sh 20` (inclui preempção CLINT de tarefa U-mode sem yield), `cargo test --locked -p rdk-kernel`, workspace Rust e `scripts/test-network.py` passam.
 - **CI:** GitHub Actions `RDK OS - CI/CD` verde no `main` para `6d03aab` (run `48619925538`): testes Rust, boot/rede/drivers e Aurora host instalado.
 
 ## O que funciona
@@ -14,6 +14,7 @@
 - M5 (base): `kernel/src/ipc.rs` com endpoints, ring buffer de até quatro mensagens por endpoint e validação por direitos; provas `RDK:M5:CAP:OK`, `RDK:M5:IPC:OK`, `RDK:M5:CAP:DENY:OK`, `RDK:M5:IPC:QUEUE:OK`.
 - M5 (syscalls): `endpoint_create/send/recv` (10/11/12), `service_restart` (13), `cap_delegate` (14) e `cap_revoke` (15); direitos de grant são atenuados e o restart respeita backoff monotônico.
 - M5 (supervisão): `kernel/src/service.rs` envia eventos IPC tipados ao init; backoff usa `rdtime`, tentativas e limites pertencem ao serviço. QEMU supervisiona dois serviços independentes, reconstrói processos/handles/endpoints, informa exaustões e mantém o init ativo.
+- M006 (timer): CLINT no QEMU virt gera interrupção de máquina a cada 100.000 ticks; o trap preempta processo U-mode sem alterar seu PC, recoloca-o como Ready e despacha outro processo. Boot prova progresso do init enquanto uma tarefa sem yield roda.
 - M5 (fluxo usuário): UART prova transferir uma capability, usá-la e depois receber negação após revogação; também valida handles/PIDs inválidos, cliente não supervisor e ping/pong após restart.
 
 ## Comandos
@@ -33,11 +34,12 @@
 - Init de usuário é blob PC-relativo copiado para `0x80400000` (`USER_INIT_ADDR`), stack em `0x80410000`.
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
-## Próximos passos (M005)
-1. Implementar espera/wake de IPC e preempção por temporizador, mantendo a rede responsiva (issue #13).
+## Próximos passos (M006)
+1. Integrar espera/wake de IPC e provar continuidade da rede sob carga de preempção (issue #13).
 2. Avançar alocação dinâmica e recuperação de páginas por processo (issue #10).
-3. Homologar o ciclo completo em uma instância dedicada no PVE (issue #15).
-4. Atualizar `ROADMAP.md`/`ISSUES.md` a cada validação; commitar e validar CI.
+3. Validar permissões ELF efetivas em um loader que aplique os flags RX/R/RW.
+4. Homologar o ciclo completo em uma instância dedicada no PVE (issue #15).
+5. Atualizar `ROADMAP.md`/`ISSUES.md` a cada validação; commitar e validar CI.
 
 ## Erros conhecidos / histórico
 - Ver `fix.md` (CI SHA-256 checkout, pacote QEMU no Ubuntu 24.04+, bug de load address/jump table, remoção de co-author trailer).

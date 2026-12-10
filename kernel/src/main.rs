@@ -31,6 +31,8 @@ extern "C" {
     static user_svc_end: u8;
     static user_cli_start: u8;
     static user_cli_end: u8;
+    static user_spin_start: u8;
+    static user_spin_end: u8;
     static isolation_probe_start: u8;
     static isolation_probe_end: u8;
 }
@@ -42,6 +44,10 @@ const CSR_MTVAL: usize = 0x343;
 const CSR_MSTATUS: usize = 0x300;
 
 const CAUSE_ECALL_U: usize = 8;
+const CAUSE_MACHINE_TIMER: usize = (1usize << (usize::BITS - 1)) | 7;
+const TIMER_QUANTUM_TICKS: u64 = 100_000; // 10 ms on QEMU virt's 10 MHz CLINT clock.
+const CLINT_MTIME: usize = 0x0200_bff8;
+const CLINT_MTIMECMP: usize = 0x0200_4000;
 
 const SYSCALL_WRITE: usize = 1;
 const SYSCALL_EXIT: usize = 2;
@@ -60,8 +66,30 @@ const USER_SVC_ADDR: usize = 0x8050_0000;
 const USER_CLI_ADDR: usize = 0x8060_0000;
 const USER_PROBE_ADDR: usize = 0x8070_0000;
 const USER_SVC2_ADDR: usize = 0x8080_0000;
+const USER_SPIN_ADDR: usize = 0x8090_0000;
 const USER_PROBE_COUNT: usize = 3;
-const USER_MEMORY_END: usize = USER_SVC2_ADDR + user_mem::REGION_SIZE;
+const USER_MEMORY_END: usize = USER_SPIN_ADDR + user_mem::REGION_SIZE;
+
+static mut TIMER_PROBE_PID: u32 = u32::MAX;
+static mut TIMER_PROOF_EMITTED: bool = false;
+
+/// Arm the QEMU virt CLINT machine timer before entering U-mode.
+#[cfg(not(test))]
+fn timer_init() {
+    let now = unsafe { core::ptr::read_volatile(CLINT_MTIME as *const u64) };
+    unsafe {
+        core::ptr::write_volatile(CLINT_MTIMECMP as *mut u64, now.wrapping_add(TIMER_QUANTUM_TICKS));
+        core::arch::asm!("csrs mie, {mask}", mask = in(reg) (1usize << 7), options(nomem, nostack));
+    }
+}
+
+#[cfg(not(test))]
+fn timer_ack_and_rearm() {
+    let now = unsafe { core::ptr::read_volatile(CLINT_MTIME as *const u64) };
+    unsafe {
+        core::ptr::write_volatile(CLINT_MTIMECMP as *mut u64, now.wrapping_add(TIMER_QUANTUM_TICKS));
+    }
+}
 
 #[inline(always)]
 fn csrr(csr: usize) -> usize {
@@ -390,6 +418,10 @@ pub extern "C" fn rust_main() -> ! {
     let svc2_pid = proc_create().expect("falha ao criar svc2");
     // Processo cliente (usuário): envia ping, testa negação, recebe pong
     let cli_pid = proc_create().expect("falha ao criar cli");
+    // A tarefa deliberadamente nunca faz yield. O timer deve preemptá-la
+    // para que os processos cooperativos continuem progredindo.
+    let spin_pid = proc_create().expect("falha ao criar timer preemption probe");
+    unsafe { TIMER_PROBE_PID = spin_pid; }
 
     // Capabilities de teste: init pode delegar SEND de forma atenuada e revogá-la.
     let (cap_endpoint, cap_source_handle) = ipc::create_endpoint_for_process(
@@ -452,6 +484,7 @@ pub extern "C" fn rust_main() -> ! {
 
     let svc_code = unsafe { linked_image(&raw const user_svc_start, &raw const user_svc_end) };
     let cli_code = unsafe { linked_image(&raw const user_cli_start, &raw const user_cli_end) };
+    let spin_code = unsafe { linked_image(&raw const user_spin_start, &raw const user_spin_end) };
     prepare_user(svc_pid, USER_SVC_ADDR, svc_code, svc_h_recv as usize, svc_h_send as usize, 1, 0);
     assert!(service::register(
         svc_pid,
@@ -489,6 +522,7 @@ pub extern "C" fn rust_main() -> ! {
         service_events_endpoint,
     ), "register second supervised service");
     prepare_user(cli_pid, USER_CLI_ADDR, cli_code, cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize, svc_pid as usize);
+    prepare_user(spin_pid, USER_SPIN_ADDR, spin_code, 0, 0, 0, 0);
     proc_get_mut(cli_pid).expect("cli process").tf.a4 = cli_cap_recv as usize;
     proc_get_mut(cli_pid).expect("cli process").tf.a5 = cli_cap_ack as usize;
     unsafe { core::arch::asm!("fence.i", options(nostack)) };
@@ -541,6 +575,7 @@ pub extern "C" fn rust_main() -> ! {
 
     drivers::probe();
     net::init();
+    timer_init();
     uart_write_line("RDK:BOOT:OK");
 
     unsafe { context_restore(dispatch_user(init_pid)) }
@@ -562,6 +597,20 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
         (*tf).sstatus = mstatus;
         (*tf).stval = tval;
         (*tf).scause = cause;
+    }
+
+    if cause == CAUSE_MACHINE_TIMER {
+        timer_ack_and_rearm();
+        let pid = proc::current_pid();
+        if pid != 0 {
+            proc::proc_set_state(pid, ProcState::Ready);
+        }
+        let next = proc::schedule_next(pid).expect("timer interrupt with runnable process");
+        if pid == unsafe { TIMER_PROBE_PID } && next != pid && !unsafe { TIMER_PROOF_EMITTED } {
+            unsafe { TIMER_PROOF_EMITTED = true; }
+            uart_write_line("RDK:M006:TIMER:PREEMPT:OK");
+        }
+        return dispatch_user(next);
     }
 
     if cause == CAUSE_ECALL_U {

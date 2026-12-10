@@ -298,4 +298,16 @@ isolation_probe_exec:
     sw zero, 0(t0)             # stack is writable
     jalr zero, t0, 0            # stack cannot be executed
 isolation_probe_end:
+.section .rodata.user_spin, "a"
+.option push
+.option norelax
+.balign 4
+.global user_spin_start
+.global user_spin_end
+user_spin_start:
+1:
+    addi t0, t0, 1
+    j 1b
+user_spin_end:
+.option pop
 .option pop

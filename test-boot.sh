@@ -28,6 +28,7 @@ SELFTEST_FAIL_MARKER="RDK:BOOT:SELFTEST_FAIL"
 BOOT_OK_MARKER="RDK:BOOT:OK"
 INIT_OK_MARKER="RDK:INIT:modo usuario OK"
 INIT_READY_MARKER="RDK:INIT:SUPERVISOR:READY"
+TIMER_PREEMPT_MARKER="RDK:M006:TIMER:PREEMPT:OK"
 
 if [[ ! -f "$KERNEL" ]]; then
   echo "[test-boot] ERRO: $KERNEL não encontrado. Rode ./build.sh primeiro." >&2
@@ -186,6 +187,11 @@ if ! grep -Fq "RDK:M5:IPC:QUEUE:OK" <<< "$CLEAN_LOG"; then
   show_logs
   exit 1
 fi
+if ! grep -Fq "$TIMER_PREEMPT_MARKER" <<< "$CLEAN_LOG"; then
+  echo "[test-boot] FALHA: o timer não preemptou a tarefa userspace sem yield."
+  show_logs
+  exit 1
+fi
 
 # The probe must be denied both through the syscall and by hardware.
 pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
@@ -215,7 +221,7 @@ if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || 
   exit 1
 fi
 
-echo "[test-boot] SUCESSO: boot, capabilities, init supervisor persistente, barreira PMP, recuperação e IPC verificados."
+echo "[test-boot] SUCESSO: boot, timer preemptivo, capabilities, init supervisor persistente, barreira PMP, recuperação e IPC verificados."
 echo "--- Conteúdo do log (serial) ---"
 cat "$LOG_FILE"
 exit 0

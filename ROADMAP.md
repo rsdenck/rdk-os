@@ -145,8 +145,8 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M002 | rdkctl diagnose boot | ✅ Concluído | CLI no Linux hospedeiro que lê log serial, classifica estado do boot, provedor mock determinístico |
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
-| M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Política global de autorização, bloqueio/wake e preempção continuam nos marcos de policy e interrupções. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | CI automatizada de Rust/kernel/RV64/rede/Aurora, documentação de boot/ABI/memória/capabilities e regressões de lifecycle/M005. Faltam loader que aplique permissões ELF efetivas e homologação dedicada no PVE. |
+| M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | CI automatizada, regressões de lifecycle/M005 e primeira preempção CLINT em QEMU RV64 demonstradas. Faltam espera/wake de IPC, continuidade de rede sob carga, loader que aplique permissões ELF efetivas e homologação dedicada no PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida ELF sem segmentos LOAD RWX, boot com BSS zerado, regressões e empacotamento; faltam regressões completas de ciclo de vida e homologação dedicada no PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida ELF sem segmentos LOAD RWX, boot com BSS zerado, regressões e empacotamento. QEMU agora prova preempção de U-mode por CLINT com tarefa sem yield; integração de espera/wake, rede concorrente e homologação dedicada no PVE continuam pendentes. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -280,10 +280,13 @@ rdk-os/
   reciclagem acima da capacidade das tabelas.
 - [ ] Validar alocação dinâmica e recuperação de páginas para processos
   iniciados em U-mode. Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
-- [ ] Validar delegação e revogação de capabilities e reinício de serviço
-  sob supervisão do init.
-- [ ] Validar preempção por temporizador, interrupções e regressões de rede
-  e armazenamento durante a execução dos processos.
+- [x] Validar delegação e revogação de capabilities e reinício de serviço
+  sob supervisão do init (QEMU RV64; ver issues #11 e #12).
+- [x] Validar interrupção CLINT e preempção round-robin de tarefa U-mode
+  sem yield em QEMU (`RDK:M006:TIMER:PREEMPT:OK`).
+- [ ] Integrar espera/wake de IPC e validar rede e armazenamento sob carga
+  concorrente de preempção; o teste de rede atual passa, mas ainda não mede
+  continuidade durante tráfego sustentado com processos U-mode concorrentes.
 - [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
   em uma instância de homologação dedicada no PVE. O convidado usa
   QEMU RV64. A etapa gráfica segue os marcos M012 e M013.
@@ -341,6 +344,7 @@ métrica em que ela for demonstrada.
 - [x] Validar boot completo com init rodando
 - [x] Validar escalonamento de processos e IPC autorizado/negado
 - [x] Validar contenção, uma recuperação e exaustão do orçamento de restart
+- [x] Validar preempção CLINT de tarefa U-mode sem yield em QEMU RV64
 - [x] Separar LOAD ELF RX, R e RW, rejeitar segmento RWX no build, zerar BSS antes do uso da stack e testar boot raw/ELF em QEMU
 - [ ] Validar permissões ELF efetivas com um loader/ambiente que aplique os flags (QEMU raw não as aplica)
 

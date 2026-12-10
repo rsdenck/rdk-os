@@ -10,7 +10,7 @@ identificadores originais.
 | Alta | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | O exit limpa slots e recursos fixos, e a reutilização do slot agora recebe PID monotônico novo. Faltam alocação dinâmica e recuperação de páginas para processos U-mode. | Ciclos repetidos de criação e saída, sem reutilizar identidade, com limpeza verificada; ciclo de páginas segue pendente. |
 | Resolvido | [#11](https://github.com/rsdenck/rdk-os/issues/11) · Capabilities IPC | ABI U-mode de delegação/revogação implementada com direitos estritamente atenuados, sem delegação transitiva; revogação remove cópias diretas e saída do concedente recolhe concessões. | QEMU prova deny sem direito, deny de escalada, transferência, uso real, revogação e negação do handle revogado; PID/handle inválidos também são recusados. `docs/capabilities.md`. |
 | Resolvido | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | Backoff monotônico exponencial e duas entradas de serviço supervisionadas pelo mesmo init. Orçamentos de restart independentes; exaustão não causa loop de restart e init permanece ativo. | QEMU prova três restarts (tentativas 1 e 2), dois eventos de exaustão, ping/pong, capability e init persistente; unidade Rust valida atrasos 1x/2x/4x e teto 64x. |
-| Alta | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | A execução de processos depende de cooperação. O runtime de rede usa polling. | Tarefa sem yield é preemptada e IPC e rede continuam avançando. |
+| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | CLINT já preempta tarefas U-mode sem yield em QEMU e a regressão de rede passa. Ainda faltam espera/wake de IPC e evidência de progresso de rede sob tráfego sustentado enquanto tarefas são preemptadas. | Tarefa sem yield é preemptada e IPC bloqueante, tráfego de rede e serviços continuam progredindo sob carga; validar também armazenamento. |
 | Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | Falta o driver VirtIO Block e a validação do caminho de I/O persistente. | Leitura, escrita e persistência verificadas no QEMU, com regressões sem disco. |
 | Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
@@ -46,6 +46,17 @@ Os critérios dos issues #11 e #12 passaram localmente com `./build.sh`,
 `cargo test --locked --workspace --exclude rdk-kernel` e
 `python3 scripts/test-network.py`. A suíte QEMU comprova dois serviços,
 três restarts no total, backoff, duas exaustões, grant/use/revoke/deny e
-continuidade do init. M006 ainda precisa de preempção por temporizador,
-homologação no PVE e validação das permissões ELF em um loader que aplique
-os flags dos segmentos.
+continuidade do init. M006 já tem preempção CLINT inicial em QEMU; ainda
+faltam espera/wake de IPC, carga concorrente sustentada, homologação no PVE e
+validação das permissões ELF em um loader que aplique os flags dos segmentos.
+
+## Progresso M006 — preempção CLINT
+
+QEMU RV64 validou o comparador CLINT `mtime/mtimecmp` em M-mode. Uma tarefa
+userspace intencionalmente infinita (sem syscall de yield) foi interrompida,
+marcou `RDK:M006:TIMER:PREEMPT:OK` e permitiu que init, serviços e o ping/pong
+IPC completassem. `./build.sh`, `./test-boot.sh 20`, os testes Rust do kernel e
+workspace e `scripts/test-network.py` passaram. A prova de rede percorre DHCPv4,
+TCP/UDP IPv4, NDP/UDP IPv6 link-local e PCIe/xHCI; falta executá-la sob tráfego
+sustentado concorrente com a tarefa preemptiva. O escalonador ainda é
+cooperativo em syscalls/yield, sem bloqueio/wake de IPC.
