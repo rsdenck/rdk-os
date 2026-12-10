@@ -39,6 +39,18 @@ Em caso de sucesso, `a0` contém:
 
 Para `write`, um buffer inválido retorna `usize::MAX` e o tamanho aceito é limitado a 4096 bytes. A criação de endpoint também usa `usize::MAX` para falhas. O envio IPC usa o valor positivo de `IPCError`. A recepção usa `usize::MAX - código` no erro.
 
+### Encerramento de processos e endpoints
+
+Na saída normal ou após uma exceção de usuário, o kernel limpa o slot
+físico do processo, libera a entrada da tabela e descarta seus handles.
+Os endpoints do processo deixam de ser encontrados por nome e recusam
+novos envios. Receptores com handles já abertos podem consumir mensagens
+pendentes. Após o esvaziamento, a recepção retorna `EndpointClosed`.
+O kernel libera o endpoint quando o último handle desaparece.
+
+`EndpointClosed` tem valor 12. `send` retorna 12 e `recv` retorna
+`usize::MAX - 12`, conforme a convenção atual da ABI IPC.
+
 ## Estrutura de TrapFrame
 
 Definida em `kernel/src/proc.rs`, a estrutura salva os registradores inteiros durante um trap:

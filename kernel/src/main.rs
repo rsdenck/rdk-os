@@ -133,6 +133,56 @@ fn m5_selftest() {
     }
 }
 
+/// Exercise reuse beyond the process and IPC table capacities on the boot hart.
+fn lifecycle_selftest() {
+    let probe = user_mem::UserRegion::new(USER_PROBE_ADDR);
+    let last_stack_byte = (probe.stack_top() - 1) as *mut u8;
+    for _ in 0..=proc::MAX_PROCS.max(ipc::MAX_ENDPOINTS) {
+        let pid = proc_create().expect("lifecycle process slot");
+        proc_get_mut(pid).expect("lifecycle process").user_region = Some(probe);
+        let (endpoint, _) = ipc::create_endpoint_for_process("lifecycle", pid, proc::HandleRight::all())
+            .expect("lifecycle endpoint slot");
+
+        unsafe { last_stack_byte.write_volatile(0xa5) };
+        proc::proc_exit(pid);
+        assert!(proc::proc_get(pid).is_none(), "released process slot");
+        assert!(ipc::get_endpoint(endpoint).is_none(), "released endpoint");
+        assert_eq!(unsafe { last_stack_byte.read_volatile() }, 0, "scrubbed user stack");
+    }
+
+    let full = proc_create().expect("process for handle exhaustion");
+    let (kept, _) = ipc::create_endpoint_for_process("lifecycle-kept", full, proc::HandleRight::all())
+        .expect("initial endpoint");
+    let handles = &mut proc_get_mut(full).expect("full process").handle_table;
+    while handles.add(proc::Handle {
+        id: 0, endpoint_id: kept, rights: proc::HandleRight::Receive as u8, owner_pid: full,
+    }).is_some() {}
+    assert!(ipc::create_endpoint_for_process("lifecycle-rollback", full, proc::HandleRight::all()).is_none());
+    assert!(ipc::find_endpoint_by_name("lifecycle-rollback").is_none(), "failed handle allocation released endpoint");
+    assert!(ipc::get_endpoint(kept).is_some(), "existing endpoint preserved");
+    proc::proc_exit(full);
+
+    let owner = proc_create().expect("IPC owner");
+    let receiver = proc_create().expect("IPC receiver");
+    let (endpoint, _) = ipc::create_endpoint_for_process("lifecycle-drain", owner, proc::HandleRight::all())
+        .expect("drain endpoint");
+    proc_get_mut(receiver).expect("receiver handles").handle_table.add(proc::Handle {
+        id: 0, endpoint_id: endpoint, rights: proc::HandleRight::Receive as u8, owner_pid: receiver,
+    }).expect("receive handle");
+    assert_eq!(ipc::send(endpoint, owner, b"p".as_ptr(), 1), Ok(()));
+    proc::proc_exit(owner);
+    assert!(ipc::find_endpoint_by_name("lifecycle-drain").is_none());
+    assert_eq!(ipc::send(endpoint, receiver, b"p".as_ptr(), 1), Err(ipc::IPCError::EndpointClosed));
+    let mut data = [0];
+    assert_eq!(ipc::recv(endpoint, data.as_mut_ptr(), data.len()), Ok(1));
+    assert_eq!(&data, b"p");
+    assert_eq!(ipc::recv(endpoint, data.as_mut_ptr(), data.len()), Err(ipc::IPCError::EndpointClosed));
+    proc::proc_exit(receiver);
+    assert!(ipc::get_endpoint(endpoint).is_none(), "last orphaned handle released");
+
+    uart_write_line("RDK:M5:LIFECYCLE:OK");
+}
+
 fn load_user_image(addr: usize, code: &[u8]) {
     let dst = addr as *mut u8;
     unsafe {
@@ -182,9 +232,12 @@ fn dispatch_user(pid: u32) -> *mut TrapFrame {
 
 fn finish_user(pid: u32) -> *mut TrapFrame {
     proc::proc_set_state(pid, ProcState::Exited);
-    if let Some(next) = proc::schedule_next(pid) {
+    let next = proc::schedule_next(pid);
+    proc::proc_exit(pid);
+    if let Some(next) = next {
         return dispatch_user(next);
     }
+    proc::set_current_pid(0);
     uart_write_line("RDK:SCHED:HALT");
     net::idle()
 }
@@ -205,6 +258,7 @@ fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize) -
 pub extern "C" fn rust_main() -> ! {
     mem_init(USER_INIT_ADDR, USER_MEMORY_END);
     proc::init();
+    lifecycle_selftest();
 
     // Processo init (modo usuário) - marcador de boot/usuário/exit controlado
     let init_pid = proc_create().expect("falha ao criar init");

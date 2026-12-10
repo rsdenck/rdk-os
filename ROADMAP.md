@@ -262,9 +262,13 @@ rdk-os/
   acesso em U-mode é contida enquanto os outros processos continuam.
 - [x] Separar imagem RX da stack RW, com intervalo inacessível entre elas,
   e verificar falhas de escrita em código e execução na stack.
-- [ ] Validar alocação e recuperação de memória no ciclo de vida do processo.
-- [ ] Validar delegação e revogação de capabilities, limpeza de recursos
-  no exit e reinício de serviço sob supervisão do init.
+- [x] Limpar slots físicos fixos na saída, liberar handles e reciclar
+  endpoints após a última referência. Testar drenagem de mensagens e
+  reciclagem acima da capacidade das tabelas.
+- [ ] Validar alocação dinâmica e recuperação de páginas para processos
+  iniciados em U-mode. Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
+- [ ] Validar delegação e revogação de capabilities e reinício de serviço
+  sob supervisão do init.
 - [ ] Validar preempção por temporizador, interrupções e regressões de rede
   e armazenamento durante a execução dos processos.
 - [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada

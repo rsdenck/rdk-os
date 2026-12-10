@@ -42,6 +42,13 @@ impl UserRegion {
                 .is_some_and(|end| end <= self.stack_top())
     }
 
+    /// Zero a slot that the kernel has taken away from its previous owner.
+    ///
+    /// The caller must own the entire physical slot and run in M-mode.
+    pub unsafe fn scrub(self) {
+        unsafe { core::ptr::write_bytes(self.base as *mut u8, 0, REGION_SIZE) };
+    }
+
     /// Set TOR bounds with RX image, inaccessible gap and RW stack.
     pub fn activate(self) {
         const TOR: usize = 1 << 3;

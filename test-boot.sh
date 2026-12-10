@@ -163,6 +163,12 @@ if ! (( cli_send < cli_deny && cli_send < svc_recv && svc_recv < svc_send && svc
   exit 1
 fi
 
+if ! grep -Fq "RDK:M5:LIFECYCLE:OK" <<< "$CLEAN_LOG"; then
+  echo "[test-boot] FALHA: reciclagem de processos e endpoints sem comprovação."
+  show_logs
+  exit 1
+fi
+
 # The probe must be denied both through the syscall and by hardware.
 pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x80400000/ {print NR; exit}' <<< "$CLEAN_LOG")

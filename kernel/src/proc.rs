@@ -207,14 +207,34 @@ pub fn proc_create() -> Option<u32> {
     Some(pid)
 }
 
+/// Release a process on the scheduler hart after its final transition to M-mode.
 pub fn proc_exit(pid: u32) {
-    let index = (pid as usize) - 1;
-    if index < MAX_PROCS {
-        unsafe {
-            PROC_TABLE[index] = None;
+    let Some(index) = (pid as usize).checked_sub(1).filter(|&index| index < MAX_PROCS) else {
+        return;
+    };
+
+    // Copy the region out before removing the process and its handles.
+    let Some(region) = (unsafe { PROC_TABLE[index].as_ref().map(|process| process.user_region) }) else {
+        return;
+    };
+    unsafe {
+        PROC_TABLE[index] = None;
+        if let Some(region) = region {
+            region.scrub();
         }
-        free_pid(index);
     }
+    crate::ipc::owner_exited(pid);
+    free_pid(index);
+}
+
+pub fn endpoint_has_handles(endpoint_id: u32) -> bool {
+    (0..MAX_PROCS).any(|index| unsafe {
+        PROC_TABLE[index].as_ref().is_some_and(|process| {
+            process.handle_table.handles.iter().flatten().any(|handle| {
+                handle.endpoint_id == endpoint_id
+            })
+        })
+    })
 }
 
 pub fn proc_get(pid: u32) -> Option<&'static Process> {

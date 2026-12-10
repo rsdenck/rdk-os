@@ -54,7 +54,7 @@ impl Endpoint {
     }
 }
 
-const MAX_ENDPOINTS: usize = 64;
+pub const MAX_ENDPOINTS: usize = 64;
 
 static mut ENDPOINTS: [Endpoint; MAX_ENDPOINTS] = [Endpoint::empty(); MAX_ENDPOINTS];
 static mut NEXT_ENDPOINT_ID: u32 = 1;
@@ -114,7 +114,7 @@ pub fn find_endpoint_by_name(name: &str) -> Option<u32> {
     unsafe {
         let mut i = 0usize;
         while i < MAX_ENDPOINTS {
-            if ENDPOINTS[i].used && name_eq(&ENDPOINTS[i].name, bytes) {
+            if ENDPOINTS[i].used && ENDPOINTS[i].owner_pid != 0 && name_eq(&ENDPOINTS[i].name, bytes) {
                 return Some(ENDPOINTS[i].id);
             }
             i += 1;
@@ -159,16 +159,40 @@ fn endpoint_index(id: u32) -> Option<usize> {
 }
 
 pub fn create_endpoint_for_process(name: &str, owner_pid: u32, rights: u8) -> Option<(u32, u32)> {
-    let endpoint_id = create_endpoint(name, owner_pid, 1)?;
     let proc_ref = crate::proc::proc_get_mut(owner_pid)?;
+    let endpoint_id = create_endpoint(name, owner_pid, 1)?;
     let handle = crate::proc::Handle {
         id: 0,
         endpoint_id,
         rights,
         owner_pid,
     };
-    let handle_id = proc_ref.handle_table.add(handle)?;
-    Some((endpoint_id, handle_id))
+    match proc_ref.handle_table.add(handle) {
+        Some(handle_id) => Some((endpoint_id, handle_id)),
+        None => {
+            let index = endpoint_index(endpoint_id).expect("new endpoint");
+            unsafe { ENDPOINTS[index] = Endpoint::empty() };
+            None
+        }
+    }
+}
+
+/// Retire endpoints owned by the exiting process. Existing receivers may drain
+/// queued messages. Orphaned entries are freed once the last handle is gone.
+pub fn owner_exited(pid: u32) {
+    for index in 0..MAX_ENDPOINTS {
+        let endpoint = unsafe { &mut ENDPOINTS[index] };
+        if !endpoint.used {
+            continue;
+        }
+
+        if endpoint.owner_pid == pid {
+            endpoint.owner_pid = 0;
+        }
+        if endpoint.owner_pid == 0 && !crate::proc::endpoint_has_handles(endpoint.id) {
+            *endpoint = Endpoint::empty();
+        }
+    }
 }
 
 /// Envia mensagem para endpoint (fila ring buffer).
@@ -176,6 +200,9 @@ pub fn send(endpoint_id: u32, sender_pid: u32, buf: *const u8, len: usize) -> Re
     let idx = endpoint_index(endpoint_id).ok_or(IPCError::EndpointNotFound)?;
     unsafe {
         let ep = &mut ENDPOINTS[idx];
+        if ep.owner_pid == 0 {
+            return Err(IPCError::EndpointClosed);
+        }
         if ep.count >= QUEUE_SLOTS {
             return Err(IPCError::QueueFull);
         }
@@ -201,7 +228,11 @@ pub fn recv(endpoint_id: u32, buf: *mut u8, buf_len: usize) -> Result<usize, IPC
     unsafe {
         let ep = &mut ENDPOINTS[idx];
         if ep.count == 0 {
-            return Err(IPCError::NoMessages);
+            return Err(if ep.owner_pid == 0 {
+                IPCError::EndpointClosed
+            } else {
+                IPCError::NoMessages
+            });
         }
         let slot = &mut ep.slots[ep.head];
         let n = if slot.len > buf_len { buf_len } else { slot.len };
@@ -234,4 +265,5 @@ pub enum IPCError {
     QueueFull = 9,
     NoMessages = 10,
     InvalidArg = 11,
+    EndpointClosed = 12,
 }
