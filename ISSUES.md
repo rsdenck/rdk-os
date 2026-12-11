@@ -46,9 +46,10 @@ Os critérios dos issues #11 e #12 passaram localmente com `./build.sh`,
 `cargo test --locked --workspace --exclude rdk-kernel` e
 `python3 scripts/test-network.py`. A suíte QEMU comprova dois serviços,
 três restarts no total, backoff, duas exaustões, grant/use/revoke/deny e
-continuidade do init. M006 já tem preempção CLINT inicial em QEMU; ainda
-faltam espera/wake de IPC, carga concorrente sustentada, homologação no PVE e
-validação das permissões ELF em um loader que aplique os flags dos segmentos.
+continuidade do init. M006 já tem preempção CLINT, espera/wake de IPC e polling
+VirtIO por timer em QEMU. A regressão também valida carga UDP sustentada e TCP
+simultâneo; seguem pendentes armazenamento sob carga, interrupções reais de
+dispositivo, homologação no PVE e permissões ELF aplicadas por um loader.
 
 ## Progresso M006 — preempção CLINT
 
@@ -69,8 +70,14 @@ VirtIO limitado foi conectado ao timer. Depois da correção, `./build.sh`,
 `./test-boot.sh 20`, testes Rust do kernel/workspace e `scripts/test-network.py`
 passaram; a regressão exige `RDK:M006:NET:TIMER_POLL:OK` e valida DHCPv4,
 TCP/UDP IPv4, NDP/UDP IPv6 e xHCI com a tarefa U-mode sem yield presente.
-Carga de rede sustentada, métricas de latência e armazenamento continuam
-pendentes.
+Uma regressão adicional manteve UDP por 3 s com payloads variados de até 1400
+bytes e validou quatro sessões TCP simultâneas (8 KiB por sessão), enquanto a
+tarefa U-mode sem yield permanecia ativa. Duas execuções passaram: 298 respostas
+UDP / 208159 bytes em cada execução e 32768 bytes TCP simultâneos. O teste
+imprime p50/p95 de RTT medido host→guest→host (aprox. 10 ms neste QEMU); essa
+métrica inclui host, QEMU e a rede de teste, não representa latência isolada do
+kernel. Armazenamento sob carga e interrupções próprias do dispositivo ainda
+estão pendentes.
 
 Na CI `48645893083`, o teste de rede conferiu a UART antes do ping/pong final;
 `48647081410` mostrou que o limite de 10 s do boot também podia terminar

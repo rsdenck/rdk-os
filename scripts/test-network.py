@@ -54,39 +54,58 @@ def check_scheduler_trace(serial_path):
 
 
 def check_udp(endpoint):
+    samples = []
+    packets = 0
+    total_bytes = 0
     with socket.socket(type=socket.SOCK_DGRAM) as client:
-        client.settimeout(2)
+        client.settimeout(1)
         client.connect(endpoint)
-        for payload in (b"RDK UDP\x00", bytes(range(256)) * 5):
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            size = 1 + ((packets * 137) % 1400)
+            payload = bytes((packets + offset) & 0xFF for offset in range(size))
+            started = time.perf_counter()
             client.send(payload)
             if client.recv(2048) != payload:
                 raise RuntimeError("datagrama UDP retornado com conteúdo incorreto")
-
-
-def check_tcp(endpoint):
-    payload = bytes(range(256)) * 32
-    with socket.create_connection(endpoint, timeout=3) as client:
-        client.sendall(payload)
-        # Half-close exercises delivery of remaining data before the guest FIN.
-        client.shutdown(socket.SHUT_WR)
-        reply = bytearray()
-        while len(reply) <= len(payload):
-            chunk = client.recv(4096)
-            if not chunk:
-                break
-            reply.extend(chunk)
-        if reply != payload:
-            raise RuntimeError(f"fluxo TCP retornou {len(reply)} de {len(payload)} bytes")
+            samples.append((time.perf_counter() - started) * 1000)
+            packets += 1
+            total_bytes += size
+    if packets < 8:
+        raise RuntimeError(f"carga UDP curta: somente {packets} respostas em 3 s")
+    ordered = sorted(samples)
+    p50 = ordered[len(ordered) // 2]
+    p95 = ordered[min(len(ordered) - 1, (len(ordered) * 95) // 100)]
+    print(f"RDK:NET:LOAD:UDP packets={packets} bytes={total_bytes} host_rtt_ms_p50={p50:.2f} host_rtt_ms_p95={p95:.2f}")
 
 
 def check_parallel(endpoint):
-    with socket.create_connection(endpoint, timeout=3) as held:
-        held.sendall(b"sync")
-        with held.makefile("rb") as stream:
-            if stream.read(4) != b"sync":
-                raise RuntimeError("primeira conexão TCP sem resposta")
-        check_tcp(endpoint)
-        check_tcp(endpoint)
+    clients = []
+    payloads = [bytes((index + offset) & 0xFF for offset in range(8192)) for index in range(4)]
+    try:
+        for _ in payloads:
+            client = socket.create_connection(endpoint, timeout=5)
+            client.settimeout(10)
+            clients.append(client)
+        for client, payload in zip(clients, payloads):
+            client.sendall(payload)
+            client.shutdown(socket.SHUT_WR)
+
+        for index, (client, expected) in enumerate(zip(clients, payloads)):
+            reply = bytearray()
+            while len(reply) <= len(expected):
+                chunk = client.recv(4096)
+                if not chunk:
+                    break
+                reply.extend(chunk)
+            if reply != expected:
+                raise RuntimeError(
+                    f"sessão TCP concorrente {index} retornou {len(reply)} de {len(expected)} bytes"
+                )
+    finally:
+        for client in clients:
+            client.close()
+    print(f"RDK:NET:LOAD:TCP sessions={len(payloads)} bytes={sum(map(len, payloads))}")
 
 
 def ipv6_packet(src, dst, protocol, header, payload=b"", hop_limit=64):

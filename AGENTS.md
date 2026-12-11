@@ -35,7 +35,7 @@
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M006)
-1. Medir tráfego sustentado, latência e interrupções de rede/armazenamento sob carga preemptiva (issue #13).
+1. Ampliar a carga sustentada para duração/volume configuráveis e medir entrega/perda; a regressão atual cobre UDP por 3 s e quatro sessões TCP simultâneas, com RTT ponta a ponta do host (issue #13).
 2. Avançar alocação dinâmica e recuperação de páginas por processo (issue #10).
 3. Validar permissões ELF efetivas em um loader que aplique os flags RX/R/RW.
 4. Homologar o ciclo completo em uma instância dedicada no PVE (issue #15).
