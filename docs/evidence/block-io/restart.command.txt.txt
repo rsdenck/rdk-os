@@ -1,0 +1,1 @@
+['qemu-system-riscv64', '-machine', 'virt', '-cpu', 'rv64', '-m', '256M', '-bios', 'none', '-kernel', '/opt/rdkos/rdk-os/kernel.bin', '-nographic', '-monitor', 'none', '-global', 'virtio-mmio.force-legacy=false', '-drive', 'file=/tmp/rdk-io-07h6saum/test.raw,format=raw,if=none,id=d,cache=writeback', '-device', 'virtio-blk-device,drive=d']

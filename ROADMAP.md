@@ -813,3 +813,11 @@ Fila DMA, leitura/escrita/flush e persistência seguem pendentes no issue #14.
 A regressão de descoberta de armazenamento agora integra a CI do pacote e
 preserva UART, configuração e hash do kernel. Acrescentada prova de rejeição
 do transporte legado. I/O de setores e persistência continuam pendentes.
+
+### M006: I/O DMA, flush e persistência em QEMU
+
+Transporte VirtIO Block síncrono implementado e validado no boot com disco
+descartável: leitura/escrita, flush, 20 ciclos de fila, somente leitura, limites
+e persistência entre guests. [Evidências](docs/evidence/block-io.md).
+Ainda faltam API de serviço/userspace, IRQ, concorrência, recuperação por
+timeout e persistência sob falhas físicas. Não conclui M006 nem o issue #14.
