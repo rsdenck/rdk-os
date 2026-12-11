@@ -205,6 +205,7 @@ def main():
         # after a different number of quanta. Wait for the final IPC proof
         # before asserting the complete UART trace instead of racing the guest.
         wait_for_marker(qemu, log, b"RDK:USER:CLI:PONG:OK")
+        wait_for_marker(qemu, log, b"RDK:M006:NET:TIMER_POLL:OK")
         check_scheduler_trace(log)
         if b"RDK:USB:XHCI:OK" in log.read_bytes():
             raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")

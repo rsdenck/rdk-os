@@ -28,7 +28,7 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | `3` | `SYSCALL_YIELD` | Cede a CPU (round-robin) | Nenhum |
 | `10` | `SYSCALL_IPC_ENDPOINT_CREATE` | Cria endpoint IPC | `a0`=nome_ptr, `a1`=nome_len, `a2`=rights, `a3`=capacidade da fila (0 usa 1; máximo atual 4) |
 | `11` | `SYSCALL_IPC_SEND` | Envia mensagem para endpoint | `a0`=handle_id, `a1`=msg_ptr, `a2`=msg_len |
-| `12` | `SYSCALL_IPC_RECV` | Recebe mensagem do endpoint | `a0`=handle_id, `a1`=buf_ptr, `a2`=buf_len |
+| `12` | `SYSCALL_IPC_RECV` | Recebe mensagem; espera quando a fila está vazia | `a0`=handle_id, `a1`=buf_ptr, `a2`=buf_len |
 | `13` | `SYSCALL_SERVICE_RESTART` | Supervisor solicita restart após receber evento | `a0`=service_pid; retorna novo PID, `0` se negado/falha ou `usize::MAX` enquanto o backoff está ativo |
 | `14` | `SYSCALL_CAP_DELEGATE` | Concede a outro processo um subconjunto de direitos do handle | `a0`=source_handle, `a1`=target_pid, `a2`=rights; retorna handle no alvo ou `usize::MAX` |
 | `15` | `SYSCALL_CAP_REVOKE` | Revoga handles derivados diretamente da capability fonte | `a0`=source_handle; retorna quantidade removida ou `usize::MAX` |
@@ -68,8 +68,23 @@ Antes de cada tentativa permitida, o init recebe `usize::MAX` se o
 backoff ainda não venceu e cede a CPU com `yield` (syscall 3). O kernel aplica
 backoff exponencial usando `rdtime`: 100.000 ticks (10 ms no QEMU virt a 10 MHz)
 para a primeira tentativa, dobrando por tentativa e limitado a 64 vezes a base.
-Esse atraso é cooperativo; sem preempção por timer, outro processo deve ceder a
-CPU para o init voltar a verificar o prazo.
+O CLINT preempta tarefas U-mode no QEMU virt; a integração do backoff com
+temporizadores independentes de plataforma permanece pendente.
+
+### IPC receive e wake
+
+`IPC_RECV` valida o handle, o direito `Receive` e todo o intervalo gravável
+antes de consultar a fila. Se ela estiver vazia e o endpoint permanecer aberto,
+o processo entra em `Blocked` associado ao endpoint; o PC salvo permanece no
+`ecall`, para repetir a recepção sem perder argumentos quando acordar. Um envio
+bem-sucedido acorda um único receptor. O encerramento do dono acorda todos os
+receptores pendentes para que observem `EndpointClosed`. Tentativas inválidas,
+fila cheia e endpoint inexistente não bloqueiam.
+
+Se não houver processo pronto após um bloqueio ou saída, o escalonador restaura
+um contexto idle M-mode com interrupções habilitadas. O timer continua a
+preempção e o polling de rede; ao acordar um processo, a próxima interrupção
+retorna diretamente ao contexto U-mode elegível.
 
 ### Encerramento de processos e endpoints
 

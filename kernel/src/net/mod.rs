@@ -31,6 +31,7 @@ struct Runtime {
     dhcp: SocketHandle,
     echo: apps::Echo,
     serviced_user_ecall: bool,
+    serviced_timer_tick: bool,
 }
 
 fn ticks() -> u64 {
@@ -86,6 +87,7 @@ pub fn init() {
         dhcp,
         echo,
         serviced_user_ecall: false,
+        serviced_timer_tick: false,
     };
     unsafe { (&raw mut RUNTIME).write(Some(runtime)) };
     uart_write_line("RDK:NET:VIRTIO:OK");
@@ -102,21 +104,16 @@ pub fn poll_from_user() {
     }
 }
 
-pub fn idle() -> ! {
-    // SAFETY: the last process has exited and only this hart polls the device.
+/// Poll the device from the periodic timer so network progress does not
+/// depend on a userspace process issuing syscalls or yielding.
+pub fn poll_from_timer() {
+    // SAFETY: the single hart enters the trap handler with MIE cleared.
     if let Some(runtime) = unsafe { &mut *(&raw mut RUNTIME) } {
-        loop {
-            runtime.poll();
-
-            // Keep servicing sockets when there are no user traps.
-            let until = ticks().wrapping_add(TICKS_PER_MILLISECOND);
-            while (ticks().wrapping_sub(until) as i64) < 0 {
-                core::hint::spin_loop();
-            }
+        runtime.poll();
+        if !runtime.serviced_timer_tick {
+            runtime.serviced_timer_tick = true;
+            uart_write_line("RDK:M006:NET:TIMER_POLL:OK");
         }
-    }
-    loop {
-        unsafe { asm!("wfi", options(nomem, nostack)) };
     }
 }
 

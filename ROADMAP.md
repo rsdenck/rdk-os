@@ -146,7 +146,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | CI automatizada, regressões de lifecycle/M005 e primeira preempção CLINT em QEMU RV64 demonstradas. Faltam espera/wake de IPC, continuidade de rede sob carga, loader que aplique permissões ELF efetivas e homologação dedicada no PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | CI automatizada, preempção CLINT, IPC bloqueante/wake e polling VirtIO por timer demonstrados em QEMU RV64. Regressão DHCP/TCP/UDP/IPv6/xHCI passa enquanto uma tarefa U-mode não cooperativa roda. Faltam carga sustentada, armazenamento, loader com permissões ELF efetivas e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida ELF sem segmentos LOAD RWX, boot com BSS zerado, regressões e empacotamento. QEMU agora prova preempção de U-mode por CLINT com tarefa sem yield; integração de espera/wake, rede concorrente e homologação dedicada no PVE continuam pendentes. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida ELF sem segmentos LOAD RWX, boot com BSS zerado, regressões e empacotamento. QEMU prova preempção CLINT, bloqueio/wake IPC e rede DHCP/TCP/UDP/IPv6 com tarefa sem yield; carga sustentada, armazenamento e homologação dedicada no PVE continuam pendentes. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -284,9 +284,12 @@ rdk-os/
   sob supervisão do init (QEMU RV64; ver issues #11 e #12).
 - [x] Validar interrupção CLINT e preempção round-robin de tarefa U-mode
   sem yield em QEMU (`RDK:M006:TIMER:PREEMPT:OK`).
-- [ ] Integrar espera/wake de IPC e validar rede e armazenamento sob carga
-  concorrente de preempção; o teste de rede atual passa, mas ainda não mede
-  continuidade durante tráfego sustentado com processos U-mode concorrentes.
+- [x] Implementar bloqueio/wake de `IPC_RECV`; testar seleção por endpoint,
+  wake por mensagem, wake no fechamento e progresso do supervisor em QEMU.
+- [x] Validar DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6 e xHCI com uma tarefa U-mode
+  sem yield ativa; polling VirtIO limitado é acionado pelo timer.
+- [ ] Medir tráfego sustentado, latência e interrupções de rede e armazenamento
+  sob carga preemptiva; homologar também o driver de armazenamento.
 - [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
   em uma instância de homologação dedicada no PVE. O convidado usa
   QEMU RV64. A etapa gráfica segue os marcos M012 e M013.

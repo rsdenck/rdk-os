@@ -10,6 +10,7 @@ pub enum ProcState {
     Unused,
     Ready,
     Running,
+    Blocked,
     Exited,
 }
 
@@ -54,6 +55,7 @@ pub struct Process {
     pub state: ProcState,
     pub tf: TrapFrame,
     pub pending: u32,
+    pub wait_endpoint: Option<u32>,
     pub user_region: Option<crate::user_mem::UserRegion>,
     pub handle_table: HandleTable,
 }
@@ -65,6 +67,7 @@ impl Process {
             state: ProcState::Unused,
             tf: TrapFrame::zeroed(),
             pending: 0,
+            wait_endpoint: None,
             user_region: None,
             handle_table: HandleTable::new(),
         }
@@ -289,7 +292,89 @@ pub fn schedule_next(after_pid: u32) -> Option<u32> {
 }
 
 pub fn proc_set_state(pid: u32, state: ProcState) {
-    if let Some(p) = proc_get_mut(pid) { p.state = state; }
+    if let Some(p) = proc_get_mut(pid) {
+        p.state = state;
+        if state != ProcState::Blocked {
+            p.wait_endpoint = None;
+        }
+    }
+}
+
+/// Put a running process to sleep until a message is available on an endpoint.
+pub fn block_on_endpoint(pid: u32, endpoint_id: u32) -> bool {
+    let Some(process) = proc_get_mut(pid) else { return false };
+    if process.state != ProcState::Running || endpoint_id == 0 {
+        return false;
+    }
+    process.wait_endpoint = Some(endpoint_id);
+    process.state = ProcState::Blocked;
+    true
+}
+
+/// Wake one receiver for a newly queued message. One send wakes one waiter.
+pub fn wake_one_endpoint_waiter(endpoint_id: u32) -> bool {
+    for index in 0..MAX_PROCS {
+        let process = unsafe { PROC_TABLE[index].as_mut() };
+        if let Some(process) = process {
+            if process.state == ProcState::Blocked && process.wait_endpoint == Some(endpoint_id) {
+                process.wait_endpoint = None;
+                process.state = ProcState::Ready;
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Wake all receivers when their endpoint owner exits and the endpoint closes.
+pub fn wake_endpoint_waiters(endpoint_id: u32) -> usize {
+    let mut woken = 0;
+    for index in 0..MAX_PROCS {
+        let process = unsafe { PROC_TABLE[index].as_mut() };
+        if let Some(process) = process {
+            if process.state == ProcState::Blocked && process.wait_endpoint == Some(endpoint_id) {
+                process.wait_endpoint = None;
+                process.state = ProcState::Ready;
+                woken += 1;
+            }
+        }
+    }
+    woken
+}
+
+#[cfg(test)]
+mod wait_tests {
+    use super::*;
+
+    #[test]
+    fn endpoint_waiters_block_and_wake_without_losing_wait_state() {
+        let first = proc_create().expect("first waiter");
+        let second = proc_create().expect("second waiter");
+        let unrelated = proc_create().expect("unrelated process");
+        proc_set_state(first, ProcState::Running);
+        proc_set_state(second, ProcState::Running);
+        proc_set_state(unrelated, ProcState::Running);
+
+        assert!(block_on_endpoint(first, 41));
+        assert!(block_on_endpoint(second, 41));
+        assert!(block_on_endpoint(unrelated, 42));
+        assert_eq!(proc_get(first).unwrap().state, ProcState::Blocked);
+        assert_eq!(proc_get(first).unwrap().wait_endpoint, Some(41));
+        assert!(schedule_next(unrelated).is_none());
+        assert!(wake_one_endpoint_waiter(42));
+        assert_eq!(proc_get(unrelated).unwrap().state, ProcState::Ready);
+
+        assert!(wake_one_endpoint_waiter(41));
+        assert_eq!(proc_get(first).unwrap().state, ProcState::Ready);
+        assert_eq!(proc_get(second).unwrap().state, ProcState::Blocked);
+        assert_eq!(wake_endpoint_waiters(41), 1);
+        assert_eq!(proc_get(second).unwrap().state, ProcState::Ready);
+        assert_eq!(proc_get(unrelated).unwrap().state, ProcState::Ready);
+
+        proc_exit(first);
+        proc_exit(second);
+        proc_exit(unrelated);
+    }
 }
 
 /// Retorna (endpoint_id, rights) se o handle pertence ao processo.

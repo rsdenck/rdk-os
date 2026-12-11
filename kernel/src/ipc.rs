@@ -60,6 +60,17 @@ pub const MAX_ENDPOINTS: usize = 64;
 
 static mut ENDPOINTS: [Endpoint; MAX_ENDPOINTS] = [Endpoint::empty(); MAX_ENDPOINTS];
 static mut NEXT_ENDPOINT_ID: u32 = 1;
+static mut WAIT_WAKE_PROOF: u8 = 0;
+
+/// Record an actual blocking receive for the QEMU wait/wake regression proof.
+pub fn note_blocked_receive() {
+    unsafe {
+        if WAIT_WAKE_PROOF == 0 {
+            WAIT_WAKE_PROOF = 1;
+            crate::uart::uart_write_line("RDK:M006:IPC:WAIT:OK");
+        }
+    }
+}
 
 fn name_eq(stored: &[u8; 32], name: &[u8]) -> bool {
     let mut i = 0usize;
@@ -199,6 +210,7 @@ pub fn owner_exited(pid: u32) {
 
         if endpoint.owner_pid == pid {
             endpoint.owner_pid = 0;
+            crate::proc::wake_endpoint_waiters(endpoint.id);
         }
     }
     collect_orphans();
@@ -255,6 +267,19 @@ pub fn send(endpoint_id: u32, sender_pid: u32, buf: *const u8, len: usize) -> Re
         slot.used = true;
         ep.tail = (ep.tail + 1) % ep.capacity;
         ep.count += 1;
+    }
+    if crate::proc::wake_one_endpoint_waiter(endpoint_id) {
+        let should_report = unsafe {
+            if WAIT_WAKE_PROOF == 1 {
+                WAIT_WAKE_PROOF = 2;
+                true
+            } else {
+                false
+            }
+        };
+        if should_report {
+            crate::uart::uart_write_line("RDK:M006:IPC:WAKE:OK");
+        }
     }
     Ok(())
 }

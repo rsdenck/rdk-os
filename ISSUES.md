@@ -10,7 +10,7 @@ identificadores originais.
 | Alta | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | O exit limpa slots e recursos fixos, e a reutilização do slot agora recebe PID monotônico novo. Faltam alocação dinâmica e recuperação de páginas para processos U-mode. | Ciclos repetidos de criação e saída, sem reutilizar identidade, com limpeza verificada; ciclo de páginas segue pendente. |
 | Resolvido | [#11](https://github.com/rsdenck/rdk-os/issues/11) · Capabilities IPC | ABI U-mode de delegação/revogação implementada com direitos estritamente atenuados, sem delegação transitiva; revogação remove cópias diretas e saída do concedente recolhe concessões. | QEMU prova deny sem direito, deny de escalada, transferência, uso real, revogação e negação do handle revogado; PID/handle inválidos também são recusados. `docs/capabilities.md`. |
 | Resolvido | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | Backoff monotônico exponencial e duas entradas de serviço supervisionadas pelo mesmo init. Orçamentos de restart independentes; exaustão não causa loop de restart e init permanece ativo. | QEMU prova três restarts (tentativas 1 e 2), dois eventos de exaustão, ping/pong, capability e init persistente; unidade Rust valida atrasos 1x/2x/4x e teto 64x. |
-| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | CLINT já preempta tarefas U-mode sem yield em QEMU e a regressão de rede passa. Ainda faltam espera/wake de IPC e evidência de progresso de rede sob tráfego sustentado enquanto tarefas são preemptadas. | Tarefa sem yield é preemptada e IPC bloqueante, tráfego de rede e serviços continuam progredindo sob carga; validar também armazenamento. |
+| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | CLINT preempta U-mode, IPC bloqueia/acorda receptores e o timer executa polling VirtIO limitado. DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6 e xHCI passaram com tarefa sem yield ativa; falta teste de tráfego sustentado/latência e armazenamento. | Tarefa sem yield é preemptada e IPC bloqueante, tráfego de rede e serviços continuam progredindo sob carga; validar também armazenamento. |
 | Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | Falta o driver VirtIO Block e a validação do caminho de I/O persistente. | Leitura, escrita e persistência verificadas no QEMU, com regressões sem disco. |
 | Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
@@ -55,11 +55,22 @@ validação das permissões ELF em um loader que aplique os flags dos segmentos.
 QEMU RV64 validou o comparador CLINT `mtime/mtimecmp` em M-mode. Uma tarefa
 userspace intencionalmente infinita (sem syscall de yield) foi interrompida,
 marcou `RDK:M006:TIMER:PREEMPT:OK` e permitiu que init, serviços e o ping/pong
-IPC completassem. `./build.sh`, `./test-boot.sh 20`, os testes Rust do kernel e
-workspace e `scripts/test-network.py` passaram. A prova de rede percorre DHCPv4,
-TCP/UDP IPv4, NDP/UDP IPv6 link-local e PCIe/xHCI; falta executá-la sob tráfego
-sustentado concorrente com a tarefa preemptiva. O escalonador ainda é
-cooperativo em syscalls/yield, sem bloqueio/wake de IPC.
+IPC completassem. Na entrega inicial, `./build.sh`, `./test-boot.sh 20`, os
+testes Rust e `scripts/test-network.py` passaram. A prova de rede cobre DHCPv4,
+TCP/UDP IPv4, NDP/UDP IPv6 link-local e PCIe/xHCI; ainda falta validar a mesma
+prova sob tráfego sustentado concorrente com a tarefa preemptiva.
+
+IPC agora marca processos `Blocked` no `recv` vazio e acorda um receptor após
+envio; saída do dono acorda todos os receptores para observar `EndpointClosed`.
+O teste unitário cobre seleção por endpoint e múltiplos waiters. O primeiro
+teste de rede após essa mudança encontrou timeout UDP: com todos os serviços
+bloqueados, polling apenas em traps de usuário não recebia pacotes. O polling
+VirtIO limitado foi conectado ao timer. Depois da correção, `./build.sh`,
+`./test-boot.sh 20`, testes Rust do kernel/workspace e `scripts/test-network.py`
+passaram; a regressão exige `RDK:M006:NET:TIMER_POLL:OK` e valida DHCPv4,
+TCP/UDP IPv4, NDP/UDP IPv6 e xHCI com a tarefa U-mode sem yield presente.
+Carga de rede sustentada, métricas de latência e armazenamento continuam
+pendentes.
 
 Na CI `48645893083`, o teste de rede conferiu a UART antes do ping/pong final;
 `48647081410` mostrou que o limite de 10 s do boot também podia terminar

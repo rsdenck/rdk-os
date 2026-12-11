@@ -14,7 +14,7 @@
 - M5 (base): `kernel/src/ipc.rs` com endpoints, ring buffer de até quatro mensagens por endpoint e validação por direitos; provas `RDK:M5:CAP:OK`, `RDK:M5:IPC:OK`, `RDK:M5:CAP:DENY:OK`, `RDK:M5:IPC:QUEUE:OK`.
 - M5 (syscalls): `endpoint_create/send/recv` (10/11/12), `service_restart` (13), `cap_delegate` (14) e `cap_revoke` (15); direitos de grant são atenuados e o restart respeita backoff monotônico.
 - M5 (supervisão): `kernel/src/service.rs` envia eventos IPC tipados ao init; backoff usa `rdtime`, tentativas e limites pertencem ao serviço. QEMU supervisiona dois serviços independentes, reconstrói processos/handles/endpoints, informa exaustões e mantém o init ativo.
-- M006 (timer): CLINT no QEMU virt gera interrupção de máquina a cada 100.000 ticks; o trap preempta processo U-mode sem alterar seu PC, recoloca-o como Ready e despacha outro processo. Boot prova progresso do init enquanto uma tarefa sem yield roda.
+- M006 (timer/IPC): CLINT no QEMU virt gera interrupção de máquina a cada 100.000 ticks; o trap preempta processo U-mode sem alterar seu PC. `IPC_RECV` bloqueia processos e mensagens os acordam. Polling VirtIO limitado roda pelo timer, permitindo rede mesmo sem syscalls de processos prontos.
 - M5 (fluxo usuário): UART prova transferir uma capability, usá-la e depois receber negação após revogação; também valida handles/PIDs inválidos, cliente não supervisor e ping/pong após restart.
 
 ## Comandos
@@ -35,7 +35,7 @@
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M006)
-1. Integrar espera/wake de IPC e provar continuidade da rede sob carga de preempção (issue #13).
+1. Medir tráfego sustentado, latência e interrupções de rede/armazenamento sob carga preemptiva (issue #13).
 2. Avançar alocação dinâmica e recuperação de páginas por processo (issue #10).
 3. Validar permissões ELF efetivas em um loader que aplique os flags RX/R/RW.
 4. Homologar o ciclo completo em uma instância dedicada no PVE (issue #15).

@@ -106,6 +106,7 @@ fn csrr(csr: usize) -> usize {
 #[link_section = ".bss"]
 #[used]
 static mut _initial_stack_space: [u8; 32768] = [0; 32768];
+static mut KERNEL_IDLE_TF: TrapFrame = TrapFrame::zeroed();
 
 /// Símbolo do linker: fim da imagem do kernel (código + dados + BSS).
 /// Definido pelo linker script em `_kernel_end = .;` no final da seção .bss.
@@ -280,6 +281,25 @@ fn user_buf_ok(ptr: usize, len: usize, max: usize) -> bool {
     len <= max && user_range_ok(ptr, len)
 }
 
+extern "C" fn kernel_idle_loop() -> ! {
+    loop {
+        unsafe {
+            core::arch::asm!("csrsi mstatus, 8", "wfi", "csrci mstatus, 8", options(nomem, nostack));
+        }
+    }
+}
+
+fn kernel_idle_context() -> *mut TrapFrame {
+    let tf = unsafe { &mut *(&raw mut KERNEL_IDLE_TF) };
+    if tf.sepc == 0 {
+        let stack_top = unsafe { &raw mut _initial_stack_space as *mut u8 as usize } + 32768;
+        tf.sp = stack_top;
+        tf.sepc = kernel_idle_loop as *const () as usize;
+        tf.sstatus = (3 << 11) | 0x80; // MPP=M and enable interrupts after mret.
+    }
+    tf
+}
+
 /// The assembler and linker place each start/end pair around one PIC image.
 unsafe fn linked_image(start: *const u8, end: *const u8) -> &'static [u8] {
     let len = (end as usize).checked_sub(start as usize).expect("user image bounds");
@@ -363,8 +383,8 @@ fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
         return dispatch_user(next);
     }
     proc::set_current_pid(0);
-    uart_write_line("RDK:SCHED:HALT");
-    net::idle()
+    uart_write_line("RDK:SCHED:IDLE");
+    kernel_idle_context()
 }
 
 fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize, a3: usize) -> TrapFrame {
@@ -601,16 +621,23 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
 
     if cause == CAUSE_MACHINE_TIMER {
         timer_ack_and_rearm();
+        net::poll_from_timer();
         let pid = proc::current_pid();
         if pid != 0 {
             proc::proc_set_state(pid, ProcState::Ready);
         }
-        let next = proc::schedule_next(pid).expect("timer interrupt with runnable process");
-        if pid == unsafe { TIMER_PROBE_PID } && next != pid && !unsafe { TIMER_PROOF_EMITTED } {
-            unsafe { TIMER_PROOF_EMITTED = true; }
-            uart_write_line("RDK:M006:TIMER:PREEMPT:OK");
+        if let Some(next) = proc::schedule_next(pid) {
+            if pid == unsafe { TIMER_PROBE_PID } && next != pid && !unsafe { TIMER_PROOF_EMITTED } {
+                unsafe { TIMER_PROOF_EMITTED = true; }
+                uart_write_line("RDK:M006:TIMER:PREEMPT:OK");
+            }
+            return dispatch_user(next);
         }
-        return dispatch_user(next);
+        if pid == 0 {
+            return tf;
+        }
+        proc::set_current_pid(0);
+        return kernel_idle_context();
     }
 
     if cause == CAUSE_ECALL_U {
@@ -722,6 +749,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let buf_len = unsafe { (*tf).a2 };
                 let pid = proc::current_pid();
                 let mut ret: usize = usize::MAX - (ipc::IPCError::InvalidArg as usize);
+                let mut blocked_endpoint = None;
                 if buf_len <= ipc::MAX_MSG_SIZE && (buf_len == 0 ||
                     user_region().is_some_and(|region| region.writable(buf_ptr as usize, buf_len))) {
                     ret = match proc::proc_handle_rights(pid, handle_id) {
@@ -731,12 +759,28 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                             } else {
                                 match ipc::recv(ep_id, buf_ptr, buf_len) {
                                     Ok(n) => n,
+                                    Err(ipc::IPCError::NoMessages) => {
+                                        blocked_endpoint = Some(ep_id);
+                                        usize::MAX - (ipc::IPCError::NoMessages as usize)
+                                    }
                                     Err(e) => usize::MAX - (e as usize),
                                 }
                             }
                         }
                         None => usize::MAX - (ipc::IPCError::HandleNotFound as usize),
                     };
+                }
+                if let Some(endpoint_id) = blocked_endpoint {
+                    if proc::block_on_endpoint(pid, endpoint_id) {
+                        ipc::note_blocked_receive();
+                        // Retry the same ecall when a sender wakes this process.
+                        // The saved user registers and PC are deliberately unchanged.
+                        if let Some(next) = proc::schedule_next(pid) {
+                            return dispatch_user(next);
+                        }
+                        proc::set_current_pid(0);
+                        return kernel_idle_context();
+                    }
                 }
                 unsafe {
                     (*tf).a0 = ret;
