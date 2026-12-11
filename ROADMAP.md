@@ -588,6 +588,44 @@ contexto de voz e critérios de integração nativa. O [backlog do MOUS](ISSUES.
 
 ## 5. Critérios de Entrega
 
+### Regra obrigatória de evidências e prova de conceito
+
+Esta regra se aplica a **todos os marcos existentes e futuros**, suas tarefas e
+subentregas, incluindo revisão dos marcos historicamente concluídos. Nenhuma
+etapa pode ser declarada concluída apenas por código escrito, compilação,
+checklist, imagem ilustrativa ou CI verde.
+
+Para concluir qualquer etapa, registrar no repositório:
+
+1. Escopo e critérios de aceite observáveis, com dependências explícitas.
+2. Prova de conceito funcional integrada: executar o fluxo real de ponta a ponta
+   no ambiente exigido pelo marco e observar o efeito no serviço responsável.
+3. Commit completo testado, data, comandos reproduzíveis, configuração da
+   plataforma, versões e identificação dos artefatos utilizados.
+4. Resultado esperado e observado para cada critério; links para logs, testes,
+   artefatos de CI e capturas quando pertinentes. Evidências devem ser
+   preservadas; artefato expirado exige restauração ou nova validação.
+5. Casos de falha, negação de autorização, limites e recuperação aplicáveis ao
+   recurso. Justificar explicitamente qualquer caso não aplicável.
+6. Limitações, regressões e issues abertos. Critério obrigatório pendente impede
+   conclusão; mudar o escopo exige registrar a decisão e o backlog correspondente.
+
+Identificar sempre **host**, **guest QEMU com rdk-kernel** ou **hardware físico**.
+Mocks comprovam apenas o contrato simulado e não concluem integrações reais.
+Aurora/MOUS nativos exigem execução na sessão do guest; prova no host permanece
+classificada como protótipo. Ferramentas destinadas ao host são validadas nele.
+
+Estados: **Pendente**, **Em desenvolvimento**, **Em validação**, **Concluído com
+ evidências** ou **Bloqueado** (com dependência e issue). Uma regressão reabre a
+validação afetada. Os rótulos históricos de conclusão de M001–M005 preservam o
+registro anterior, mas sua conformidade com esta regra está **em revisão de
+evidências** até que cada critério tenha um registro completo. Não presumir
+aprovação retroativa nem apagar resultados já comprovados.
+
+Usar [o modelo de evidências](docs/evidence-template.md) para cada entrega.
+A tabela abaixo resume o escopo; esta regra e os critérios detalhados são
+obrigatórios cumulativamente para todos os marcos.
+
 ### Critérios Gerais (todos os marcos)
 - [ ] Código original (não cópia de outros sistemas)
 - [ ] Documentação em português claro, sem travessões

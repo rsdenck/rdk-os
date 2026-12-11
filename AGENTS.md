@@ -50,3 +50,11 @@
 - Rodar as verificações aplicáveis antes de commitar e publicar os commits validados em `origin`. Registrar a revisão e o resultado no relato da entrega.
 - Preservar os commits publicados. Em caso de regressão, vincular o issue e o commit de origem a um novo commit de correção ou reversão.
 - GitHub Pages é proibido neste repositório: não habilitar o recurso nem adicionar actions/workflows para publicar por Pages. Distribuir por GitHub Releases e artifacts de CI.
+
+## Evidências obrigatórias em todas as etapas
+
+Aplicar a regra da seção 5 do ROADMAP.md a todo marco, tarefa e subentrega.
+Exigir PoC funcional integrada, commit testado, reprodução, ambiente, evidências
+preservadas, falhas/segurança/recuperação e limitações. Usar
+`docs/evidence-template.md`. CI verde ou protótipo host não concluem integração
+guest. Conclusões históricas precisam de revisão explícita das evidências.

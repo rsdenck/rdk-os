@@ -123,3 +123,11 @@ desfazê-lo na exaustão. A reserva agora usa compare/exchange com checked_add,
 rejeita cursor não inicializado/desalinhado e mantém o cursor na falha. Testes
 cobrem exaustão repetida e overflow. Isso não implementa recuperação de páginas
 nem habilita SMP; essas pendências do issue #10 continuam abertas.
+
+### Backlog transversal: auditoria de evidências
+
+Revisar M001–M005 e todas as entregas parciais conforme a seção 5 do roadmap.
+Para cada critério, recuperar ou produzir registro reproduzível com PoC
+funcional, commit, ambiente e artefatos preservados. Os resultados históricos
+permanecem registrados; a conformidade documental está em revisão. Aplicar
+a mesma exigência a M006 e a todos os marcos posteriores.
