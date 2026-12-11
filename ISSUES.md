@@ -131,3 +131,9 @@ Para cada critério, recuperar ou produzir registro reproduzível com PoC
 funcional, commit, ambiente e artefatos preservados. Os resultados históricos
 permanecem registrados; a conformidade documental está em revisão. Aplicar
 a mesma exigência a M006 e a todos os marcos posteriores.
+
+### M006: descoberta de disco no guest
+
+Descoberta VirtIO Block moderno e capacidade validadas em QEMU RV64 com e
+sem disco. [Registro reproduzível](docs/evidence/block-discovery.md).
+Fila DMA, leitura/escrita/flush e persistência seguem pendentes no issue #14.

@@ -803,3 +803,9 @@ incluindo overflow aritmético. Cinco testes do kernel, build RV64 e boot QEMU
 passaram. Esta é a base do issue #14; ainda não há transporte VirtIO Block,
 fila DMA nem prova de persistência. A CI anterior (`2bad196`) passou no run
 [48824648323](https://github.com/rsdenck/rdk-os/actions/runs/48824648323).
+
+### M006: descoberta de disco no guest
+
+Descoberta VirtIO Block moderno e capacidade validadas em QEMU RV64 com e
+sem disco. [Registro reproduzível](docs/evidence/block-discovery.md).
+Fila DMA, leitura/escrita/flush e persistência seguem pendentes no issue #14.
