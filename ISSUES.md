@@ -111,3 +111,15 @@ incluindo overflow aritmético. Cinco testes do kernel, build RV64 e boot QEMU
 passaram. Esta é a base do issue #14; ainda não há transporte VirtIO Block,
 fila DMA nem prova de persistência. A CI anterior (`2bad196`) passou no run
 [48824648323](https://github.com/rsdenck/rdk-os/actions/runs/48824648323).
+
+### Revisão de maturidade e reserva física
+
+O roadmap tinha prazo de oito meses sem base verificável e critérios de M006
+resumidos a CI/documentação. A seção 7 agora exige portões de kernel, sistema
+userspace, Aurora guest, distribuição segura e homologação.
+
+O alocador físico publicava incremento antes de verificar capacidade e tentava
+desfazê-lo na exaustão. A reserva agora usa compare/exchange com checked_add,
+rejeita cursor não inicializado/desalinhado e mantém o cursor na falha. Testes
+cobrem exaustão repetida e overflow. Isso não implementa recuperação de páginas
+nem habilita SMP; essas pendências do issue #10 continuam abertas.

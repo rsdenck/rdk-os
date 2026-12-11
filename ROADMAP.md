@@ -338,7 +338,7 @@ métrica em que ela for demonstrada.
 
 ### Marco 6: Regressão e Conclusão
 
-**Objetivo:** Automatizar compilação e testes, documentar tudo, validar boot completo.
+**Objetivo:** Fechar a fundação do kernel conforme os portões da seção 7; automatizar as provas de memória, execução, I/O, isolamento e recuperação.
 
 **Tarefas:**
 - [x] GitHub Actions automatizado para testes Rust, build, pacote, QEMU e Aurora host
@@ -352,6 +352,7 @@ métrica em que ela for demonstrada.
 - [ ] Validar permissões ELF efetivas com um loader/ambiente que aplique os flags (QEMU raw não as aplica)
 
 **Critério de Entrega:**
+- Cumprir integralmente o portão M006 da seção 7, incluindo armazenamento e recuperação de memória
 - Build limpo inicia em QEMU RV64
 - Init roda em modo usuário
 - Dois processos escalonam
@@ -606,7 +607,7 @@ contexto de voz e critérios de integração nativa. O [backlog do MOUS](ISSUES.
 | M003 | Alocação física e paginação Sv39 funcionando |
 | M004 | Init em modo usuário, dois processos escalonam |
 | M005 | IPC autorizado/recusado, serviço recupera de falha |
-| M006 | CI automatizada, documentação completa |
+| M006 | Fundação do kernel validada conforme os portões da seção 7, com CI e evidências guest |
 | M007 | AI Gateway com provedores mock |
 | M008 | Provedores OpenAI e Anthropic reais |
 | M009 | Política de IA, tool broker, capacidades |
@@ -627,32 +628,45 @@ contexto de voz e critérios de integração nativa. O [backlog do MOUS](ISSUES.
 | Falha de ferramentas cross-compilation | Baixa | Médio | Usar toolchains Debian estáveis |
 | Falha de integração com provedores IA | Alta | Médio | Usar provedores mock primeiro |
 | Falha de interface gráfica | Alta | Alto | Definir backend gráfico cedo |
-| Falha de segurança (capacidades) | Alta | Alto | Auditoria de segurança no Marco 15 |
+| Falha de segurança (capacidades) | Alta | Alto | Revisão e testes de segurança em cada entrega; auditoria final no Marco 15 |
 | Falha de desempenho | Média | Médio | Otimizar após funcionalidade completa |
 
 ---
 
-## 7. Cronograma Estimado
+## 7. Planejamento por evidências
 
-| Marco | Estimativa | Data Estimada |
-|-------|-----------|---------------|
-| M001 | Concluído | - |
-| M002 | Concluído | - |
-| M003 | Concluído | - |
-| M004 | Concluído | - |
-| M005 | 2-3 semanas | +3 semanas |
-| M006 | 1-2 semanas | +5 semanas |
-| M007 | 2-3 semanas | +8 semanas |
-| M008 | 1-2 semanas | +10 semanas |
-| M009 | 2-3 semanas | +13 semanas |
-| M010 | 2-3 semanas | +16 semanas |
-| M011 | 3-4 semanas | +20 semanas |
-| M012 | 3-4 semanas | +24 semanas |
-| M013 | 3-4 semanas | +28 semanas |
-| M014 | 2-3 semanas | +31 semanas |
-| M015 | 2-3 semanas | +34 semanas |
+A estimativa anterior de oito meses foi retirada: não havia decomposição nem
+medição suficientes para sustentar datas. M005 está concluído no escopo de
+boot RV64; M006 continua aberto. Estimar cada entrega após definir implementação,
+dependências e testes. Progresso de protótipo host não conclui integração guest.
 
-**Total estimado:** ~8 meses para versão 1.0.0
+### Portões obrigatórios para um SO completo
+
+1. **M006, fundação do kernel:** recuperar páginas por processo, tratar OOM,
+   executar ELF em U-mode com RX/R/RW efetivos, VirtIO Block com leitura/escrita,
+   flush e persistência após reinício, IRQs e carga concorrente, homologação RV64.
+   CI verde é necessária, mas cada cenário exige resultado observável no guest.
+2. **Sistema utilizável sem GUI:** VFS, sistema de arquivos com recuperação após
+   interrupção de escrita, processos carregados do disco, ABI versionada, runtime
+   Rust/SDK, shell, arquivos, sockets userspace, DNS, relógio e fonte de entropia.
+   Aceite: instalar, iniciar, salvar arquivo, reiniciar e recuperar seu conteúdo.
+3. **M012/M013, Aurora nativo:** escolher e implementar o backend de renderização,
+   compositor, entrada HID, foco, janelas, fontes, acessibilidade e protocolo de
+   superfícies isoladas. Portar as dependências Qt ou fornecer backend nativo
+   compatível. Aceite: duas aplicações independentes no guest rdk-kernel,
+   teclado/mouse funcionais e falha de uma aplicação sem derrubar a sessão.
+4. **Distribuição e segurança:** contas/permissões, segredos, TLS validado,
+   pacotes/atualizações assinados, rollback, instalação, diagnóstico e recuperação.
+   Revisar ameaças, parsers, DMA e fronteiras de privilégios em cada entrega;
+   auditoria final complementa esses testes. IA/MOUS não bloqueiam boot ou login.
+5. **Release utilizável:** matriz de hardware e limitações publicada, x86-64
+   Intel/AMD homologados separadamente de RV64, testes prolongados de recursos,
+   perda de energia, atualização interrompida e recuperação. Publicar resultados
+   reproduzíveis; não declarar equivalência funcional ao Alpine sem cobertura.
+
+Cada portão permanece aberto até ter commit, plataforma, comando de teste,
+resultado e limitações registrados. M001–M005 preservam seus escopos históricos;
+não significam que memória virtual, drivers ou serviços estejam completos.
 
 ---
 

@@ -63,12 +63,7 @@ pub fn init(user_start: usize, user_end: usize) {
 ///
 /// Retorna None se não houver mais memória física disponível.
 pub fn alloc_phys_page() -> Option<PhysPage> {
-    let addr = NEXT_PHYS_ADDR.fetch_add(PAGE_SIZE, Ordering::SeqCst);
-    if addr + PAGE_SIZE > DRAM_END {
-        // Não há mais espaço: desfaz a alocação.
-        NEXT_PHYS_ADDR.fetch_sub(PAGE_SIZE, Ordering::SeqCst);
-        return None;
-    }
+    let addr = reserve_page(&NEXT_PHYS_ADDR, DRAM_END)?;
     ALLOCATED_PAGES.fetch_add(1, Ordering::SeqCst);
     Some(PhysPage(addr))
 }
@@ -92,4 +87,34 @@ pub fn total_phys_pages() -> usize {
 /// Endereço físico do fim da região alocada pelo bump allocator.
 pub fn next_phys_addr() -> usize {
     NEXT_PHYS_ADDR.load(Ordering::SeqCst)
+}
+
+// Never publish an out-of-range cursor, even during concurrent exhaustion.
+fn reserve_page(cursor: &AtomicUsize, end: usize) -> Option<usize> {
+    cursor.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |addr| {
+        if addr == 0 || addr % PAGE_SIZE != 0 { return None; }
+        addr.checked_add(PAGE_SIZE).filter(|next| *next <= end)
+    }).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn exhaustion_preserves_cursor() {
+        let cursor = AtomicUsize::new(PAGE_SIZE);
+        assert_eq!(reserve_page(&cursor, 2 * PAGE_SIZE), Some(PAGE_SIZE));
+        for _ in 0..100 {
+            assert_eq!(reserve_page(&cursor, 2 * PAGE_SIZE), None);
+            assert_eq!(cursor.load(Ordering::SeqCst), 2 * PAGE_SIZE);
+        }
+    }
+    #[test]
+    fn rejects_uninitialized_unaligned_and_overflow() {
+        for addr in [0, PAGE_SIZE + 1, usize::MAX - (PAGE_SIZE - 1)] {
+            let cursor = AtomicUsize::new(addr);
+            assert_eq!(reserve_page(&cursor, usize::MAX), None);
+            assert_eq!(cursor.load(Ordering::SeqCst), addr);
+        }
+    }
 }
