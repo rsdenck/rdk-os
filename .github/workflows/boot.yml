@@ -68,8 +68,8 @@ jobs:
           echo "KERNEL_BIN=$RUNNER_TEMP/rdk-kernel/kernel.bin" >> "$GITHUB_ENV"
       - name: Testar boot, rede e drivers do pacote
         run: |
-          ./test-boot.sh 10
-          KERNEL_BIN=target/riscv64gc-unknown-none-elf/release/rdk-kernel ./test-boot.sh 10
+          ./test-boot.sh 20
+          KERNEL_BIN=target/riscv64gc-unknown-none-elf/release/rdk-kernel ./test-boot.sh 20
           python3 scripts/test-network.py --serial-log network.uart
       - name: Guardar kernel para distribuição
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

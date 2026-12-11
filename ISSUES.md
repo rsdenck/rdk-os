@@ -60,3 +60,9 @@ workspace e `scripts/test-network.py` passaram. A prova de rede percorre DHCPv4,
 TCP/UDP IPv4, NDP/UDP IPv6 link-local e PCIe/xHCI; falta executá-la sob tráfego
 sustentado concorrente com a tarefa preemptiva. O escalonador ainda é
 cooperativo em syscalls/yield, sem bloqueio/wake de IPC.
+
+Na CI `48645893083`, o teste de rede conferiu a UART antes do ping/pong final;
+`48647081410` mostrou que o limite de 10 s do boot também podia terminar
+antes da sequência completa de supervisão. O teste de rede agora espera o
+marcador final e a CI passa a reservar 20 s para cada boot; aguardando nova
+execução remota para confirmar a correção.
