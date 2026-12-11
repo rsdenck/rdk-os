@@ -93,3 +93,12 @@ para o commit `d7eaf64`.
 Na entrega seguinte, o commit `47b67b7` adicionou wait/wake de IPC e polling
 VirtIO por timer. Os critérios parciais e evidências do issue #13 foram
 atualizados; o CI completo passou em [48767339683](https://github.com/rsdenck/rdk-os/actions/runs/48767339683).
+
+### M006 — carga ampliada configurável
+
+`python3 scripts/test-network.py --udp-duration 30 --tcp-bytes 65536` passou
+em QEMU RV64: 2984 respostas UDP (2089716 bytes) em 30 segundos e quatro
+sessões TCP com 262144 bytes agregados. RTT host p50 9,99 ms e p95 10,12 ms.
+Os parâmetros são limitados e validados antes de iniciar QEMU. O teste UDP
+é request/response, falha no primeiro timeout e não mede saturação ou perda
+sob envio aberto. IRQs de dispositivo, armazenamento, loader e PVE seguem pendentes.

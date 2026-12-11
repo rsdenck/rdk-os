@@ -53,14 +53,14 @@ def check_scheduler_trace(serial_path):
         offset = position + len(marker)
 
 
-def check_udp(endpoint):
+def check_udp(endpoint, duration=3):
     samples = []
     packets = 0
     total_bytes = 0
     with socket.socket(type=socket.SOCK_DGRAM) as client:
         client.settimeout(1)
         client.connect(endpoint)
-        deadline = time.monotonic() + 3
+        deadline = time.monotonic() + duration
         while time.monotonic() < deadline:
             size = 1 + ((packets * 137) % 1400)
             payload = bytes((packets + offset) & 0xFF for offset in range(size))
@@ -72,16 +72,16 @@ def check_udp(endpoint):
             packets += 1
             total_bytes += size
     if packets < 8:
-        raise RuntimeError(f"carga UDP curta: somente {packets} respostas em 3 s")
+        raise RuntimeError(f"carga UDP curta: somente {packets} respostas em {duration} s")
     ordered = sorted(samples)
     p50 = ordered[len(ordered) // 2]
     p95 = ordered[min(len(ordered) - 1, (len(ordered) * 95) // 100)]
     print(f"RDK:NET:LOAD:UDP packets={packets} bytes={total_bytes} host_rtt_ms_p50={p50:.2f} host_rtt_ms_p95={p95:.2f}")
 
 
-def check_parallel(endpoint):
+def check_parallel(endpoint, sessions=4, size=8192):
     clients = []
-    payloads = [bytes((index + offset) & 0xFF for offset in range(8192)) for index in range(4)]
+    payloads = [bytes((index + offset) & 0xFF for offset in range(size)) for index in range(sessions)]
     try:
         for _ in payloads:
             client = socket.create_connection(endpoint, timeout=5)
@@ -212,7 +212,15 @@ def check_ipv6():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial-log", type=Path, help="salva a UART da prova IPv4")
+    parser.add_argument("--udp-duration", type=int, default=3, help="duração UDP em segundos (3..300)")
+    parser.add_argument("--tcp-sessions", type=int, default=4, help="sessões TCP simultâneas (1..4)")
+    parser.add_argument("--tcp-bytes", type=int, default=8192, help="bytes por sessão TCP (1..65536)")
     args = parser.parse_args()
+    for name, value, lower, upper in (("udp-duration", args.udp_duration, 3, 300),
+                                      ("tcp-sessions", args.tcp_sessions, 1, 4),
+                                      ("tcp-bytes", args.tcp_bytes, 1, 65536)):
+        if not lower <= value <= upper:
+            parser.error(f"--{name} deve estar entre {lower} e {upper}")
     configured_port = os.environ.get("RDK_ECHO_HOST_PORT")
     port = int(configured_port) if configured_port else select_port()
     endpoint = ("127.0.0.1", port)
@@ -228,7 +236,8 @@ def main():
         check_scheduler_trace(log)
         if b"RDK:USB:XHCI:OK" in log.read_bytes():
             raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")
-        for label, check in (("UDP", check_udp), ("TCP", check_parallel)):
+        for label, check in (("UDP", lambda endpoint: check_udp(endpoint, args.udp_duration)),
+                             ("TCP", lambda endpoint: check_parallel(endpoint, args.tcp_sessions, args.tcp_bytes))):
             try:
                 check(endpoint)
             except (OSError, RuntimeError) as error:

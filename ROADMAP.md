@@ -733,3 +733,12 @@ Todos os 9 issues do [relatório histórico](docs/issues-history.md) foram corri
 - Host tests: `cargo test -p rdkctl` (26 passados), `cargo test -p rdk-ai-core` (4 passados), `cargo run -p policy-test` (todos M014/M015 passaram)
 - Aurora Desktop (host): núcleo Rust 7/7 testes, bridge C++/Qt compilada, execução headless com Xvfb validada (casos Ok e Unavailable)
 - Sem regressões observadas. Nenhuma funcionalidade removida.
+
+### M006 — carga ampliada configurável
+
+`python3 scripts/test-network.py --udp-duration 30 --tcp-bytes 65536` passou
+em QEMU RV64: 2984 respostas UDP (2089716 bytes) em 30 segundos e quatro
+sessões TCP com 262144 bytes agregados. RTT host p50 9,99 ms e p95 10,12 ms.
+Os parâmetros são limitados e validados antes de iniciar QEMU. O teste UDP
+é request/response, falha no primeiro timeout e não mede saturação ou perda
+sob envio aberto. IRQs de dispositivo, armazenamento, loader e PVE seguem pendentes.
