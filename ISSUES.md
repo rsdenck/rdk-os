@@ -68,4 +68,6 @@ expôs outras premissas inválidas: a UART não garante ordenação de marcadore
 emitidos por processos diferentes e os eventos de backoff pertencem a serviços
 concorrentes. O teste de rede agora espera o marcador final; cada boot reserva
 20 s; e o teste valida contagens agregadas e ordem causal por fluxo, sem ordenar
-eventos independentes. Aguardando nova execução remota.
+eventos independentes. As correções passaram localmente e a CI completa ficou
+verde no run [48693393817](https://github.com/rsdenck/rdk-os/actions/runs/48693393817)
+para o commit `d7eaf64`.
