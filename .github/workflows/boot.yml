@@ -73,6 +73,11 @@ jobs:
           python3 scripts/test-network.py --serial-log network.uart
       - name: Validar descoberta de armazenamento do pacote
         run: python3 scripts/test-block-discovery.py --output-dir block-proof
+      - name: Validar I/O em disco descartável
+        run: |
+          RDK_BLOCK_SELFTEST=1 ./build.sh
+          KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-block-io.py --output-dir block-proof/io
+          ./build.sh
       - name: Preservar provas de armazenamento
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -15,7 +15,11 @@ echo "[build] Compilando kernel para $TARGET (release)..."
 # resolva os caminhos relativos corretamente.
 (
   cd kernel
-  cargo build --locked --release --target "$TARGET"
+  if [[ "${RDK_BLOCK_SELFTEST:-0}" == 1 ]]; then
+    cargo build --locked --release --target "$TARGET" --features block-selftest
+  else
+    cargo build --locked --release --target "$TARGET"
+  fi
 )
 
 # Localiza o rust-objcopy do toolchain ativo (fornecido por llvm-tools-preview).
