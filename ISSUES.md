@@ -102,3 +102,12 @@ sessões TCP com 262144 bytes agregados. RTT host p50 9,99 ms e p95 10,12 ms.
 Os parâmetros são limitados e validados antes de iniciar QEMU. O teste UDP
 é request/response, falha no primeiro timeout e não mede saturação ou perda
 sob envio aberto. IRQs de dispositivo, armazenamento, loader e PVE seguem pendentes.
+
+### M006 — validação de requisições de armazenamento
+
+`kernel/src/block.rs` define requisições com campos privados e valida setor,
+comprimento múltiplo de 512, limite de descritor u32 e capacidade do disco,
+incluindo overflow aritmético. Cinco testes do kernel, build RV64 e boot QEMU
+passaram. Esta é a base do issue #14; ainda não há transporte VirtIO Block,
+fila DMA nem prova de persistência. A CI anterior (`2bad196`) passou no run
+[48824648323](https://github.com/rsdenck/rdk-os/actions/runs/48824648323).

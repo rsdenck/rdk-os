@@ -8,6 +8,7 @@ use core::panic::PanicInfo;
 
 mod uart;
 mod mem;
+mod block;
 mod paging;
 mod proc;
 mod user_mem;
