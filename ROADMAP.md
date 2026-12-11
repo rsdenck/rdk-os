@@ -809,3 +809,7 @@ fila DMA nem prova de persistência. A CI anterior (`2bad196`) passou no run
 Descoberta VirtIO Block moderno e capacidade validadas em QEMU RV64 com e
 sem disco. [Registro reproduzível](docs/evidence/block-discovery.md).
 Fila DMA, leitura/escrita/flush e persistência seguem pendentes no issue #14.
+
+A regressão de descoberta de armazenamento agora integra a CI do pacote e
+preserva UART, configuração e hash do kernel. Acrescentada prova de rejeição
+do transporte legado. I/O de setores e persistência continuam pendentes.

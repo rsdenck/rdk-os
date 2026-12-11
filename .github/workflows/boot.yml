@@ -71,6 +71,14 @@ jobs:
           ./test-boot.sh 20
           KERNEL_BIN=target/riscv64gc-unknown-none-elf/release/rdk-kernel ./test-boot.sh 20
           python3 scripts/test-network.py --serial-log network.uart
+      - name: Validar descoberta de armazenamento do pacote
+        run: python3 scripts/test-block-discovery.py --output-dir block-proof
+      - name: Preservar provas de armazenamento
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: block-proof
+          path: block-proof/
       - name: Guardar kernel para distribuição
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
