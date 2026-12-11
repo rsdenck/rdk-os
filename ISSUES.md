@@ -63,6 +63,8 @@ cooperativo em syscalls/yield, sem bloqueio/wake de IPC.
 
 Na CI `48645893083`, o teste de rede conferiu a UART antes do ping/pong final;
 `48647081410` mostrou que o limite de 10 s do boot também podia terminar
-antes da sequência completa de supervisão. O teste de rede agora espera o
-marcador final e a CI passa a reservar 20 s para cada boot; aguardando nova
-execução remota para confirmar a correção.
+antes da sequência completa de supervisão. Em `48689646077`, a preempção
+expôs outra premissa inválida: a UART não garante ordenação de marcadores
+emitidos por processos diferentes. O teste de rede agora espera o marcador
+final; cada boot reserva 20 s; e a ordem do teste verifica apenas relações
+causais preservadas dentro de cada processo. Aguardando nova execução remota.

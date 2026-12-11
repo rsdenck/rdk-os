@@ -143,8 +143,8 @@ if [[ -z "$init_pid" || -z "$init_ready" || -z "$cap_delegate" || -z "$cap_revok
   exit 1
 fi
 
-if ! (( boot_line < init_line && init_line < cap_invalid_deny && cap_invalid_deny < cap_client_use && cap_client_use < cap_delegate && cap_delegate < cap_revoke && cap_revoke < cap_deny && cap_revoke < cap_client_revoked )); then
-  echo "[test-boot] FALHA: ordem inválida dos marcadores (boot=$boot_line init=$init_line delegate=$cap_delegate revoke=$cap_revoke deny=$cap_deny ready=$init_ready)."
+if ! (( boot_line < init_line && init_line < cap_invalid_deny && cap_client_use < cap_client_revoked && cap_delegate < cap_revoke && cap_revoke < cap_deny )); then
+  echo "[test-boot] FALHA: ordem causal inválida dos marcadores (boot=$boot_line init=$init_line invalid=$cap_invalid_deny client_use=$cap_client_use client_revoked=$cap_client_revoked delegate=$cap_delegate revoke=$cap_revoke deny=$cap_deny ready=$init_ready)."
   show_logs
   exit 1
 fi
