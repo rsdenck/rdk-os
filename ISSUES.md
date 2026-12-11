@@ -82,3 +82,7 @@ concorrentes. O teste de rede agora espera o marcador final; cada boot reserva
 eventos independentes. As correções passaram localmente e a CI completa ficou
 verde no run [48693393817](https://github.com/rsdenck/rdk-os/actions/runs/48693393817)
 para o commit `d7eaf64`.
+
+Na entrega seguinte, o commit `47b67b7` adicionou wait/wake de IPC e polling
+VirtIO por timer. Os critérios parciais e evidências do issue #13 foram
+atualizados; o CI completo passou em [48767339683](https://github.com/rsdenck/rdk-os/actions/runs/48767339683).
