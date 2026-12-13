@@ -167,3 +167,12 @@ no kernel. Cliente U-mode envia escrita (negada por Read-only) e leitura
 (real no disco moderno, erro explícito sem disco). Resposta por IPC_RECV.
 Contrato: docs/storage-ipc.md. Exposição de escrita/flush, sessões dinâmicas,
 limites por volume, IRQ e recuperação seguem pendentes.
+
+### M006: leitura/escrita integral e flush por IPC
+
+Oito fragmentos transferem setor de 512 bytes; montagem completa e vinculada
+ao setor é exigida antes de commit. Flush autorizado e persistência no novo
+guest validados, com comparação integral em U-mode e no host. Negação de
+escrita, montagem incompleta, limites e formato inválido passaram.
+[Evidências](docs/evidence/storage-ipc-rw.md). M006 segue aberto para IRQ,
+concorrência, recuperação e demais critérios.

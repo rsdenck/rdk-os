@@ -829,3 +829,12 @@ PID e direitos verificados no kernel. Escrita sem direito é negada em U-mode.
 Retorno de leitura limitado a 64 bytes por pedido. Ver docs/storage-ipc.md.
 M006 permanece aberto: serviço síncrono sem IRQ, escrita/flush via serviço e
 recuperação ainda pendentes.
+
+### M006: leitura/escrita integral e flush por IPC
+
+Oito fragmentos transferem setor de 512 bytes; montagem completa e vinculada
+ao setor é exigida antes de commit. Flush autorizado e persistência no novo
+guest validados, com comparação integral em U-mode e no host. Negação de
+escrita, montagem incompleta, limites e formato inválido passaram.
+[Evidências](docs/evidence/storage-ipc-rw.md). M006 segue aberto para IRQ,
+concorrência, recuperação e demais critérios.
