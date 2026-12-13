@@ -111,7 +111,7 @@ if printf '%s\n' "$CLEAN_LOG" | grep -Fq "RDK:TRAP:unexpected"; then
   show_logs
   exit 1
 fi
-if printf '%s\n' "$CLEAN_LOG" | grep -Eq "RDK:M5:.*:FAIL|RDK:IPC:.*:FAIL|RDK:CAP:.*:FAIL|RDK:USER:.*:(FAIL|BAD)|RDK:INIT:EVENT:INVALID"; then
+if printf '%s\n' "$CLEAN_LOG" | grep -Eq "RDK:M5:.*:FAIL|RDK:IPC:.*:FAIL|RDK:CAP:.*:FAIL|RDK:USER:.*:(FAIL|BAD)|RDK:INIT:EVENT:INVALID|RDK:STORAGE:USER:FAIL"; then
   echo "[test-boot] FALHA: marcador de falha M5/IPC/USER detectado."
   show_logs
   exit 1

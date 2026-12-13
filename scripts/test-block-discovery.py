@@ -46,4 +46,8 @@ with tempfile.TemporaryDirectory(prefix="rdk-block-") as directory:
                 raise RuntimeError("capacidade incorreta; consultar UART")
         if not modern and b"RDK:BLOCK:DISCOVERED" in output:
             raise RuntimeError("transporte legado aceito indevidamente")
+        if b"RDK:STORAGE:USER:DENY:OK" not in output or b"RDK:STORAGE:USER:FAIL" in output:
+            raise RuntimeError(f"{scenario}: storage authorization proof failed")
+        if present and modern and b"RDK:STORAGE:USER:READ:OK" not in output:
+            raise RuntimeError("userspace storage read missing")
         print(f"RDK:BLOCK:TEST:OK scenario={scenario}")

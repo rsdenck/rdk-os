@@ -821,3 +821,11 @@ descartável: leitura/escrita, flush, 20 ciclos de fila, somente leitura, limite
 e persistência entre guests. [Evidências](docs/evidence/block-io.md).
 Ainda faltam API de serviço/userspace, IRQ, concorrência, recuperação por
 timeout e persistência sob falhas físicas. Não conclui M006 nem o issue #14.
+
+### M006: serviço IPC de armazenamento experimental
+
+Integração de leitura ao VirtIO Block por IPC_SEND/IPC_RECV com sessão privada,
+PID e direitos verificados no kernel. Escrita sem direito é negada em U-mode.
+Retorno de leitura limitado a 64 bytes por pedido. Ver docs/storage-ipc.md.
+M006 permanece aberto: serviço síncrono sem IRQ, escrita/flush via serviço e
+recuperação ainda pendentes.

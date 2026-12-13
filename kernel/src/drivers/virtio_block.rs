@@ -39,6 +39,8 @@ pub fn probe() {
                 uart_write_line("RDK:BLOCK:DISCOVERED");
                 #[cfg(feature = "block-selftest")]
                 io_proof(base, sectors);
+                #[cfg(not(feature = "block-selftest"))]
+                unsafe { DEVICE = Block::init(base, sectors).ok(); }
             }
             _ => uart_write_line("RDK:BLOCK:INVALID_CONFIG"),
         }
@@ -293,4 +295,16 @@ fn io_proof(base: usize, capacity: u64) {
         uart_write_line("");
         uart_write_line("RDK:BLOCK:IO:FAIL");
     }
+}
+
+// Accessed exclusively on the boot hart, with interrupts disabled in syscall traps.
+static mut DEVICE: Option<Block> = None;
+pub fn read_sector(sector: u64, bytes: &mut [u8; 512]) -> Result<(), ()> {
+    unsafe {
+        let device = (&mut *(&raw mut DEVICE)).as_mut().ok_or(())?;
+        device.request(0, sector, bytes).map_err(|_| ())
+    }
+}
+pub fn capacity() -> Option<u64> {
+    unsafe { (&*(&raw const DEVICE)).as_ref().map(|d| d.capacity) }
 }

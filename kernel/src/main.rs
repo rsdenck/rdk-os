@@ -9,6 +9,7 @@ use core::panic::PanicInfo;
 mod uart;
 mod mem;
 mod block;
+mod storage_service;
 mod paging;
 mod proc;
 mod user_mem;
@@ -413,6 +414,7 @@ pub extern "C" fn rust_main() -> ! {
     proc::set_current_pid(init_pid);
     // M5: selftest de endpoint/capabilities no contexto do processo init
     m5_selftest();
+
     let (service_events_endpoint, service_events_handle) = ipc::create_endpoint_for_process_with_capacity(
         "service-events",
         init_pid,
@@ -546,6 +548,8 @@ pub extern "C" fn rust_main() -> ! {
     prepare_user(spin_pid, USER_SPIN_ADDR, spin_code, 0, 0, 0, 0);
     proc_get_mut(cli_pid).expect("cli process").tf.a4 = cli_cap_recv as usize;
     proc_get_mut(cli_pid).expect("cli process").tf.a5 = cli_cap_ack as usize;
+    let storage_handle = storage_service::open(init_pid, cli_pid);
+    proc_get_mut(cli_pid).expect("cli process").tf.a6 = storage_handle as usize;
     unsafe { core::arch::asm!("fence.i", options(nostack)) };
 
     uart_write_str("RDK:PROC:init pid=");
@@ -728,6 +732,12 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                         Some((ep_id, rights)) => {
                             if !proc::has_right(rights, proc::HandleRight::Send) {
                                 ipc::IPCError::NoSendRight as usize
+                            } else if storage_service::handles(ep_id) {
+                                let bytes = unsafe { core::slice::from_raw_parts(msg_ptr, msg_len) };
+                                match storage_service::submit(ep_id, pid, rights, bytes) {
+                                    Ok(()) => 0,
+                                    Err(e) => e as usize,
+                                }
                             } else {
                                 match ipc::send(ep_id, pid, msg_ptr, msg_len) {
                                     Ok(()) => 0,

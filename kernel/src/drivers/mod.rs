@@ -1,7 +1,7 @@
 //! RDK bare-metal device drivers for the RV64 QEMU virt platform.
 
 mod pci;
-mod virtio_block;
+pub(crate) mod virtio_block;
 mod usb;
 pub(crate) mod virtio_net;
 

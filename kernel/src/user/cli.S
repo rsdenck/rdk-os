@@ -11,7 +11,7 @@
 .global user_cli_start
 .global user_cli_end
 user_cli_start:
-    addi sp, sp, -64
+    addi sp, sp, -192
     mv s0, a0              # h_send_ping
     mv s1, a1              # h_nosend (deny)
     mv s3, a2              # h_recv_pong
@@ -19,6 +19,69 @@ user_cli_start:
     mv s4, a4              # capability-test receive handle
     mv s6, a5              # send handle de confirmação ao init
 
+    mv s7, a6              # private storage session capability
+    # Write through a read-only session must return denial.
+    li t0, 2
+    sd t0, 64(sp)
+    sd zero, 72(sp)
+    mv a0, s7
+    addi a1, sp, 64
+    li a2, 16
+    li a7, 11
+    ecall
+    bnez a0, storage_fail
+    mv a0, s7
+    addi a1, sp, 80
+    li a2, 81
+    li a7, 12
+    ecall
+    li t0, 1
+    bne a0, t0, storage_fail
+    lbu t1, 80(sp)
+    bne t1, t0, storage_fail
+    lla a0, storage_deny
+    lla a1, storage_deny_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    # Read sector zero: expect real data or explicit device-unavailable.
+    li t0, 1
+    sd t0, 64(sp)
+    mv a0, s7
+    addi a1, sp, 64
+    li a2, 16
+    li a7, 11
+    ecall
+    bnez a0, storage_fail
+    mv a0, s7
+    addi a1, sp, 80
+    li a2, 81
+    li a7, 12
+    ecall
+    li t0, 81
+    bne a0, t0, storage_unavailable
+    lbu t0, 80(sp)
+    bnez t0, storage_fail
+    lla a0, storage_read
+    lla a1, storage_read_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    j storage_done
+storage_unavailable:
+    li t0, 1
+    bne a0, t0, storage_fail
+    lbu t0, 80(sp)
+    li t1, 4
+    bne t0, t1, storage_fail
+    j storage_done
+storage_fail:
+    lla a0, storage_error
+    lla a1, storage_error_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+storage_done:
     # Recebe do init o ID da capability concedida e usa o direito SEND.
     mv a0, s4
     mv a1, sp
@@ -238,5 +301,11 @@ msg_cap_fail_4: .ascii "RDK:USER:CLI:CAP:FAIL:4\r\n"
 msg_cap_fail_4_end:
 msg_cap_fail_5: .ascii "RDK:USER:CLI:CAP:FAIL:5\r\n"
 msg_cap_fail_5_end:
+storage_deny: .ascii "RDK:STORAGE:USER:DENY:OK\r\n"
+storage_deny_end:
+storage_read: .ascii "RDK:STORAGE:USER:READ:OK\r\n"
+storage_read_end:
+storage_error: .ascii "RDK:STORAGE:USER:FAIL!!!\r\n"
+storage_error_end:
 user_cli_end:
 .option pop

@@ -149,3 +149,21 @@ descartável: leitura/escrita, flush, 20 ciclos de fila, somente leitura, limite
 e persistência entre guests. [Evidências](docs/evidence/block-io.md).
 Ainda faltam API de serviço/userspace, IRQ, concorrência, recuperação por
 timeout e persistência sob falhas físicas. Não conclui M006 nem o issue #14.
+
+### Contrato de armazenamento por endpoints
+
+Implementado processamento de pedido/resposta de 16 bytes com operações
+read/write/flush, campos reservados e autorização por direito. PoC interna
+do boot percorre endpoints reais e verifica autorização/negação. Nove testes
+unitários passaram e UART emitiu RDK:STORAGE:IPC:CONTRACT:OK.
+Não é ainda serviço acessível a U-mode: identidade/capability devem ser
+resolvidas pelo kernel antes da execução; operação ainda não chama o driver.
+Esta entrega parcial não conclui serviço nem M006.
+
+### Serviço IPC de leitura conectado ao VirtIO Block
+
+Sessão privada ligada à syscall IPC_SEND; identidade e direitos resolvidos
+no kernel. Cliente U-mode envia escrita (negada por Read-only) e leitura
+(real no disco moderno, erro explícito sem disco). Resposta por IPC_RECV.
+Contrato: docs/storage-ipc.md. Exposição de escrita/flush, sessões dinâmicas,
+limites por volume, IRQ e recuperação seguem pendentes.
