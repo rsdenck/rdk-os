@@ -33,6 +33,7 @@ fn main() {
         ("init", "src/init.S"),
         ("svc", "src/user/svc.S"),
         ("cli", "src/user/cli.S"),
+        ("storage_peer", "src/user/storage_peer.S"),
     ] {
         println!("cargo:rerun-if-changed={source}");
         let object = out_dir.join(format!("{name}.o"));

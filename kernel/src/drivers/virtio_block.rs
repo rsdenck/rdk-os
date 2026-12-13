@@ -40,7 +40,9 @@ pub fn probe() {
                 #[cfg(feature = "block-selftest")]
                 io_proof(base, sectors);
                 #[cfg(not(feature = "block-selftest"))]
-                unsafe { DEVICE = Block::init(base, sectors).ok(); }
+                unsafe {
+                    DEVICE = Block::init(base, sectors).ok();
+                }
             }
             _ => uart_write_line("RDK:BLOCK:INVALID_CONFIG"),
         }
@@ -118,6 +120,7 @@ enum Error {
     Timeout,
     Device,
     InvalidCompletion,
+    Busy,
 }
 struct Block {
     base: usize,
@@ -125,6 +128,7 @@ struct Block {
     index: u16,
     readonly: bool,
     failed: bool,
+    active: Option<(u32, u64)>,
 }
 impl Block {
     // Called once, before interrupts are enabled. No reentrant DMA ownership.
@@ -168,9 +172,13 @@ impl Block {
             index: 0,
             readonly: low & (1 << 5) != 0,
             failed: false,
+            active: None,
         })
     }
-    fn request(&mut self, kind: u32, sector: u64, data: &mut [u8; 512]) -> Result<(), Error> {
+    fn begin(&mut self, kind: u32, sector: u64, data: &mut [u8; 512]) -> Result<(), Error> {
+        if self.active.is_some() {
+            return Err(Error::Busy);
+        }
         if self.failed {
             return Err(Error::Device);
         }
@@ -215,28 +223,54 @@ impl Block {
             ptr::addr_of_mut!((*q).avail.idx).write_volatile(expected);
             fence();
             write(self.base, 0x50, 0);
-            let start = ticks();
-            while ptr::addr_of!((*q).used.idx).read_volatile() == self.index {
-                if ticks().wrapping_sub(start) > 20_000_000 {
-                    self.failed = true;
-                    write(self.base, 0x70, 143);
-                    return Err(Error::Timeout);
+            self.active = Some((kind, ticks()));
+        }
+        Ok(())
+    }
+    fn complete(&mut self, data: &mut [u8; 512]) -> Option<Result<(), Error>> {
+        let (kind, started) = self.active?;
+        #[cfg(feature = "storage-selftest")]
+        unsafe {
+            if FORCE_TIMEOUT {
+                if ticks().wrapping_sub(started) <= 20_000_000 {
+                    return None;
                 }
-                core::hint::spin_loop();
+                FORCE_TIMEOUT = false;
+                self.active = None;
+                self.failed = true;
+                return Some(Err(Error::Timeout));
+            }
+        }
+        if self.failed {
+            self.active = None;
+            return Some(Err(Error::Device));
+        }
+        unsafe {
+            let q = &raw mut DMA;
+            if ptr::addr_of!((*q).used.idx).read_volatile() == self.index {
+                if ticks().wrapping_sub(started) <= 20_000_000 {
+                    return None;
+                }
+                self.failed = true;
+                self.active = None;
+                write(self.base, 0x70, 143);
+                return Some(Err(Error::Timeout));
             }
             fence();
+            self.active = None;
             let used = ptr::addr_of!((*q).used.ring[self.index as usize % 8]).read_volatile();
-            if ptr::addr_of!((*q).used.idx).read_volatile() != expected
+            if ptr::addr_of!((*q).used.idx).read_volatile() != self.index.wrapping_add(1)
                 || used.id != 0
                 || used.len != if kind == 0 { 513 } else { 1 }
             {
                 self.failed = true;
                 write(self.base, 0x70, 143);
-                return Err(Error::InvalidCompletion);
+                return Some(Err(Error::InvalidCompletion));
             }
-            self.index = expected;
-            if ptr::addr_of!((*q).status).read_volatile() != 0 {
-                return Err(Error::Device);
+            self.index = self.index.wrapping_add(1);
+            let status = ptr::addr_of!((*q).status).read_volatile();
+            if status != 0 {
+                return Some(Err(Error::Device));
             }
             if kind == 0 {
                 for (i, byte) in data.iter_mut().enumerate() {
@@ -244,7 +278,16 @@ impl Block {
                 }
             }
         }
-        Ok(())
+        Some(Ok(()))
+    }
+    fn request(&mut self, kind: u32, sector: u64, data: &mut [u8; 512]) -> Result<(), Error> {
+        self.begin(kind, sector, data)?;
+        loop {
+            if let Some(result) = self.complete(data) {
+                return result;
+            }
+            core::hint::spin_loop();
+        }
     }
 }
 
@@ -310,8 +353,66 @@ pub fn capacity() -> Option<u64> {
 }
 
 pub fn write_sector(sector: u64, bytes: &mut [u8; 512]) -> Result<(), ()> {
-    unsafe { (&mut *(&raw mut DEVICE)).as_mut().ok_or(())?.request(1, sector, bytes).map_err(|_| ()) }
+    unsafe {
+        (&mut *(&raw mut DEVICE))
+            .as_mut()
+            .ok_or(())?
+            .request(1, sector, bytes)
+            .map_err(|_| ())
+    }
 }
 pub fn flush() -> Result<(), ()> {
-    unsafe { (&mut *(&raw mut DEVICE)).as_mut().ok_or(())?.request(4, 0, &mut [0;512]).map_err(|_| ()) }
+    unsafe {
+        (&mut *(&raw mut DEVICE))
+            .as_mut()
+            .ok_or(())?
+            .request(4, 0, &mut [0; 512])
+            .map_err(|_| ())
+    }
+}
+
+/// Nonblocking runtime submission; no waiting or borrowed DMA buffer survives.
+pub fn begin(kind: u32, sector: u64, data: &mut [u8; 512]) -> Result<(), ()> {
+    unsafe {
+        (&mut *(&raw mut DEVICE))
+            .as_mut()
+            .ok_or(())?
+            .begin(kind, sector, data)
+            .map_err(|_| ())
+    }
+}
+pub fn complete(data: &mut [u8; 512]) -> Option<Result<(), ()>> {
+    unsafe {
+        (&mut *(&raw mut DEVICE))
+            .as_mut()?
+            .complete(data)
+            .map(|r| r.map_err(|_| ()))
+    }
+}
+/// Reset must be acknowledged before the shared DMA arena can be reused.
+/// Never retry the failed write or flush; its outcome may be uncertain.
+pub fn recover() -> bool {
+    unsafe {
+        let Some(device) = (&mut *(&raw mut DEVICE)).as_mut() else {
+            return false;
+        };
+        let base = device.base;
+        let capacity = device.capacity;
+        write(base, 0x70, 0);
+        fence();
+        if read(base, 0x70) != 0 {
+            return false;
+        }
+        DEVICE = Block::init(base, capacity).ok();
+        DEVICE.is_some()
+    }
+}
+
+#[cfg(feature = "storage-selftest")]
+static mut FORCE_TIMEOUT: bool = false;
+#[cfg(feature = "storage-selftest")]
+pub fn inject_failure() {
+    unsafe {
+        FORCE_TIMEOUT = true;
+    }
 }

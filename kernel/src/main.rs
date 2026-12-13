@@ -31,6 +31,8 @@ extern "C" {
     static user_init_end: u8;
     static user_svc_start: u8;
     static user_svc_end: u8;
+    static user_storage_peer_start: u8;
+    static user_storage_peer_end: u8;
     static user_cli_start: u8;
     static user_cli_end: u8;
     static user_spin_start: u8;
@@ -70,7 +72,8 @@ const USER_PROBE_ADDR: usize = 0x8070_0000;
 const USER_SVC2_ADDR: usize = 0x8080_0000;
 const USER_SPIN_ADDR: usize = 0x8090_0000;
 const USER_PROBE_COUNT: usize = 3;
-const USER_MEMORY_END: usize = USER_SPIN_ADDR + user_mem::REGION_SIZE;
+const USER_STORAGE_PEER_ADDR: usize = 0x80a0_0000;
+const USER_MEMORY_END: usize = USER_STORAGE_PEER_ADDR + user_mem::REGION_SIZE;
 
 static mut TIMER_PROBE_PID: u32 = u32::MAX;
 static mut TIMER_PROOF_EMITTED: bool = false;
@@ -548,6 +551,10 @@ pub extern "C" fn rust_main() -> ! {
     prepare_user(spin_pid, USER_SPIN_ADDR, spin_code, 0, 0, 0, 0);
     proc_get_mut(cli_pid).expect("cli process").tf.a4 = cli_cap_recv as usize;
     proc_get_mut(cli_pid).expect("cli process").tf.a5 = cli_cap_ack as usize;
+    let peer_pid = proc_create().expect("storage peer");
+    let peer_handle = storage_service::open(init_pid, peer_pid);
+    let peer_code = unsafe { linked_image(&raw const user_storage_peer_start, &raw const user_storage_peer_end) };
+    prepare_user(peer_pid, USER_STORAGE_PEER_ADDR, peer_code, peer_handle as usize, 0, 0, 0);
     let storage_handle = storage_service::open(init_pid, cli_pid);
     proc_get_mut(cli_pid).expect("cli process").tf.a6 = storage_handle as usize;
     #[cfg(feature = "storage-selftest")]
@@ -630,6 +637,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
     if cause == CAUSE_MACHINE_TIMER {
         timer_ack_and_rearm();
         net::poll_from_timer();
+        storage_service::poll();
         let pid = proc::current_pid();
         if pid != 0 {
             proc::proc_set_state(pid, ProcState::Ready);
@@ -737,7 +745,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                                 ipc::IPCError::NoSendRight as usize
                             } else if storage_service::handles(ep_id) {
                                 let bytes = unsafe { core::slice::from_raw_parts(msg_ptr, msg_len) };
-                                match storage_service::submit(ep_id, pid, rights, bytes) {
+                                match storage_service::submit(ep_id, pid, handle_id, rights, bytes) {
                                     Ok(()) => 0,
                                     Err(e) => e as usize,
                                 }

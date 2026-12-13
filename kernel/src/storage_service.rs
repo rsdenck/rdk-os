@@ -114,145 +114,280 @@ mod tests {
     }
 }
 
-// One private session endpoint. The capability table is checked by IPC_SEND;
-// rights and identity come from the kernel, never from request bytes.
 #[cfg(not(test))]
-static mut SESSION: Option<(u32, u32)> = None;
-#[cfg(not(test))]
-static mut STAGING: [u8; 512] = [0; 512];
-#[cfg(not(test))]
-static mut STAGED: u8 = 0;
-#[cfg(not(test))]
-static mut STAGED_SECTOR: u64 = 0;
-#[cfg(not(test))]
-pub fn open(owner: u32, client: u32) -> u32 {
-    let endpoint =
-        crate::ipc::create_endpoint("storage-session", owner, 1).expect("storage session");
-    let handle = crate::proc::proc_get_mut(client)
-        .expect("storage client")
-        .handle_table
-        .add(crate::proc::Handle {
-            id: 0,
-            endpoint_id: endpoint,
-            owner_pid: client,
-            rights: crate::proc::HandleRight::Send as u8
-                | crate::proc::HandleRight::Receive as u8
-                | crate::proc::HandleRight::Read as u8,
-        })
-        .expect("storage capability");
-    unsafe {
-        SESSION = Some((endpoint, client));
+mod runtime {
+    use super::*;
+    use crate::{ipc, proc};
+    const SLOTS: usize = 4;
+    #[derive(Clone, Copy)]
+    struct Session {
+        endpoint: u32,
+        pid: u32,
+        owner: u32,
+        handle: u32,
+        staging: [u8; 512],
+        mask: u8,
+        sector: u64,
+        pending: bool,
+        bytes: [u8; 80],
+        len: usize,
     }
-    handle
-}
-#[cfg(not(test))]
-pub fn handles(endpoint: u32) -> bool {
-    unsafe { SESSION.is_some_and(|(id, _)| id == endpoint) }
-}
+    impl Session {
+        const EMPTY: Self = Self {
+            endpoint: 0,
+            pid: 0,
+            owner: 0,
+            handle: 0,
+            staging: [0; 512],
+            mask: 0,
+            sector: 0,
+            pending: false,
+            bytes: [0; 80],
+            len: 0,
+        };
+    }
+    static mut SESSIONS: [Session; SLOTS] = [Session::EMPTY; SLOTS];
+    static mut NEXT: usize = 0;
+    // (session, operation, reply header). At most one DMA request is in flight.
+    static mut ACTIVE: Option<(usize, u8, [u8; 16])> = None;
+    static mut RECOVERIES: u8 = 0;
+    static mut OFFLINE: bool = false;
+    static mut FAULT_INJECTED: bool = false;
 
-/// Synchronous kernel service invoked only after syscall buffer/handle checks.
-/// Read replies: status byte + 16 request bytes + first 64 bytes of sector.
-/// Writes are refused until a bounded data transfer protocol is integrated.
-#[cfg(not(test))]
-pub fn submit(
-    endpoint: u32,
-    pid: u32,
-    rights: u8,
-    bytes: &[u8],
-) -> Result<(), crate::ipc::IPCError> {
-    if unsafe { SESSION != Some((endpoint, pid)) } {
-        return Err(crate::ipc::IPCError::InvalidArg);
-    }
-    // Reserve reply capacity before any device access.
-    let ep = crate::ipc::get_endpoint(endpoint).ok_or(crate::ipc::IPCError::EndpointNotFound)?;
-    if ep.count >= ep.capacity {
-        return Err(crate::ipc::IPCError::QueueFull);
-    }
-    let mut reply = [0u8; 81];
-    let mut length = 1;
-    // Version 1 extensions: byte 1 = chunk index 0..7. Op 4 stages
-    // exactly 64 bytes; op 2 commits only after all eight chunks exist.
-    let chunk = bytes.get(1).copied().unwrap_or(255);
-    let op = bytes.first().copied().unwrap_or(0);
-    let staging = op == 4;
-    let mut header = [0u8; 16];
-    let valid = bytes.len() == if staging { 80 } else { 16 };
-    if !valid || chunk > 7 || (op != OP_READ && !staging && chunk != 0) {
-        reply[0] = 2;
-    } else {
-        header.copy_from_slice(&bytes[..16]);
-        header[1] = 0;
-        if staging {
-            header[0] = OP_WRITE;
+    pub fn open(owner: u32, client: u32) -> u32 {
+        unsafe {
+            let sessions = &mut *(&raw mut SESSIONS);
+            let slot = sessions
+                .iter()
+                .position(|s| s.endpoint == 0)
+                .expect("storage session capacity");
+            let endpoint =
+                ipc::create_endpoint("storage-session", owner, 1).expect("storage endpoint");
+            let handle = proc::proc_get_mut(client)
+                .unwrap()
+                .handle_table
+                .add(proc::Handle {
+                    id: 0,
+                    endpoint_id: endpoint,
+                    owner_pid: client,
+                    rights: 4 | 8 | 1,
+                })
+                .expect("storage handle");
+            sessions[slot] = Session {
+                endpoint,
+                pid: client,
+                owner,
+                ..Session::EMPTY
+            };
+            handle
         }
-        match RequestMessage::decode(&header) {
-            Err(_) => reply[0] = 2,
-            Ok(request) => {
-                let capacity = crate::drivers::virtio_block::capacity().unwrap_or(0);
-                match request.authorize(rights, u64::MAX) {
-                    Err(_) => reply[0] = 1,
-                    Ok(_) if capacity == 0 => reply[0] = 4,
-                    Ok(_) if request.authorize(rights, capacity).is_err() => reply[0] = 5,
-                    Ok(_) if staging => unsafe {
-                        if STAGED != 0 && STAGED_SECTOR != request.sector {
-                            STAGED = 0;
-                            STAGING = [0; 512];
+    }
+    pub fn handles(endpoint: u32) -> bool {
+        unsafe {
+            (&*(&raw const SESSIONS))
+                .iter()
+                .any(|s| s.endpoint != 0 && s.endpoint == endpoint)
+        }
+    }
+    pub fn submit(
+        endpoint: u32,
+        pid: u32,
+        handle: u32,
+        _rights: u8,
+        bytes: &[u8],
+    ) -> Result<(), ipc::IPCError> {
+        unsafe {
+            let slot = (&*(&raw const SESSIONS))
+                .iter()
+                .position(|s| s.endpoint == endpoint && s.pid == pid)
+                .ok_or(ipc::IPCError::InvalidArg)?;
+            let s = &mut (&mut *(&raw mut SESSIONS))[slot];
+            let ep = ipc::get_endpoint(endpoint).ok_or(ipc::IPCError::EndpointNotFound)?;
+            if s.pending || ACTIVE.is_some_and(|(i, _, _)| i == slot) || ep.count != 0 {
+                return Err(ipc::IPCError::QueueFull);
+            }
+            if bytes.len() > 80 {
+                return Err(ipc::IPCError::InvalidArg);
+            }
+            s.bytes.fill(0);
+            s.bytes[..bytes.len()].copy_from_slice(bytes);
+            s.len = bytes.len();
+            s.handle = handle;
+            s.pending = true;
+            Ok(())
+        }
+    }
+    fn reply(s: &Session, status: u8, header: &[u8; 16], data: Option<&[u8; 512]>) {
+        let mut bytes = [0u8; 81];
+        bytes[0] = status;
+        let len = if let Some(data) = data {
+            bytes[1..17].copy_from_slice(header);
+            let start = header[1] as usize * 64;
+            bytes[17..].copy_from_slice(&data[start..start + 64]);
+            81
+        } else {
+            1
+        };
+        // Capacity was reserved at acceptance; only the kernel can publish here.
+        if proc::proc_get(s.pid).is_some() {
+            let _ = ipc::send(s.endpoint, s.owner, bytes.as_ptr(), len);
+        }
+    }
+    fn rights(s: &Session) -> Option<u8> {
+        proc::proc_handle_rights(s.pid, s.handle)
+            .filter(|(ep, r)| *ep == s.endpoint && r & 4 != 0)
+            .map(|(_, r)| r)
+    }
+    /// Bounded work at each timer tick: one completion and one queued request.
+    pub fn poll() {
+        unsafe {
+            let sessions = &mut *(&raw mut SESSIONS);
+            if let Some((slot, op, header)) = ACTIVE {
+                let mut data = [0u8; 512];
+                let completion = crate::drivers::virtio_block::complete(&mut data);
+                if let Some(result) = completion {
+                    ACTIVE = None;
+                    let s = sessions[slot];
+                    if result.is_ok() {
+                        let allowed =
+                            rights(&s).is_some_and(|r| r & if op == OP_READ { 1 } else { 2 } != 0);
+                        reply(
+                            &s,
+                            if allowed { 0 } else { 1 },
+                            &header,
+                            if allowed && op == OP_READ {
+                                Some(&data)
+                            } else {
+                                None
+                            },
+                        );
+                    } else {
+                        // Writes/flushes are never replayed after uncertain completion.
+                        reply(&s, if op == OP_READ { 6 } else { 8 }, &header, None);
+                        for session in sessions.iter_mut() {
+                            session.mask = 0;
+                            session.staging.fill(0);
                         }
-                        STAGED_SECTOR = request.sector;
-                        let start = chunk as usize * 64;
-                        (&mut *(&raw mut STAGING))[start..start + 64].copy_from_slice(&bytes[16..]);
-                        STAGED |= 1 << chunk;
-                    },
-                    Ok(_) if request.op == OP_WRITE => unsafe {
-                        if STAGED != 255 || STAGED_SECTOR != request.sector {
-                            reply[0] = 7;
+                        if RECOVERIES < 3 {
+                            RECOVERIES += 1;
+                            OFFLINE = !crate::drivers::virtio_block::recover();
                         } else {
-                            let mut data = STAGING;
-                            STAGED = 0;
-                            STAGING = [0; 512];
-                            if crate::drivers::virtio_block::write_sector(request.sector, &mut data)
-                                .is_err()
-                            {
-                                reply[0] = 6;
-                            }
+                            OFFLINE = true;
                         }
-                    },
-                    Ok(_) if request.op == OP_FLUSH => {
-                        if crate::drivers::virtio_block::flush().is_err() {
-                            reply[0] = 6;
-                        }
-                    }
-                    Ok(_) => {
-                        let mut sector = [0u8; 512];
-                        if crate::drivers::virtio_block::read_sector(request.sector, &mut sector)
-                            .is_err()
-                        {
-                            reply[0] = 6;
+                        crate::uart::uart_write_line(if OFFLINE {
+                            "RDK:STORAGE:OFFLINE"
                         } else {
-                            reply[1..17].copy_from_slice(bytes);
-                            let start = chunk as usize * 64;
-                            reply[17..].copy_from_slice(&sector[start..start + 64]);
-                            length = reply.len();
-                        }
+                            "RDK:STORAGE:RECOVERED"
+                        });
                     }
+                } else {
+                    return;
                 }
+            }
+            for offset in 0..SLOTS {
+                let slot = (NEXT + offset) % SLOTS;
+                if !sessions[slot].pending {
+                    continue;
+                }
+                NEXT = (slot + 1) % SLOTS;
+                let s = &mut sessions[slot];
+                s.pending = false;
+                let mut header = [0u8; 16];
+                let op = s.bytes[0];
+                let chunk = s.bytes[1];
+                let stage = op == 4;
+                if s.len != if stage { 80 } else { 16 }
+                    || chunk > 7
+                    || (!stage && op != OP_READ && chunk != 0)
+                {
+                    reply(s, 2, &header, None);
+                    return;
+                }
+                header.copy_from_slice(&s.bytes[..16]);
+                let mut normalized = header;
+                normalized[1] = 0;
+                if stage {
+                    normalized[0] = OP_WRITE;
+                }
+                let Ok(request) = RequestMessage::decode(&normalized) else {
+                    reply(s, 2, &header, None);
+                    return;
+                };
+                let r = rights(s).unwrap_or(0);
+                if request.authorize(r, u64::MAX).is_err() {
+                    reply(s, 1, &header, None);
+                    return;
+                }
+                let capacity = crate::drivers::virtio_block::capacity().unwrap_or(0);
+                if OFFLINE || capacity == 0 {
+                    reply(s, 4, &header, None);
+                    return;
+                }
+                if request.authorize(r, capacity).is_err() {
+                    reply(s, 5, &header, None);
+                    return;
+                }
+                if stage {
+                    if s.mask != 0 && s.sector != request.sector {
+                        s.mask = 0;
+                        s.staging.fill(0);
+                    }
+                    s.sector = request.sector;
+                    let start = chunk as usize * 64;
+                    s.staging[start..start + 64].copy_from_slice(&s.bytes[16..80]);
+                    s.mask |= 1 << chunk;
+                    reply(s, 0, &header, None);
+                    return;
+                }
+                let mut data = [0u8; 512];
+                if op == OP_WRITE {
+                    if s.mask != 255 || s.sector != request.sector {
+                        reply(s, 7, &header, None);
+                        return;
+                    }
+                    data = s.staging;
+                    s.mask = 0;
+                    s.staging.fill(0);
+                }
+                let kind = match op {
+                    OP_READ => 0,
+                    OP_WRITE => 1,
+                    _ => 4,
+                };
+                if crate::drivers::virtio_block::begin(kind, request.sector, &mut data).is_err() {
+                    reply(s, 6, &header, None);
+                    return;
+                }
+                ACTIVE = Some((slot, op, header));
+                #[cfg(feature = "storage-selftest")]
+                if !FAULT_INJECTED && op == OP_READ && request.sector == 0 {
+                    FAULT_INJECTED = true;
+                    crate::drivers::virtio_block::inject_failure();
+                }
+                return;
             }
         }
     }
-    crate::ipc::send(endpoint, ep.owner_pid, reply.as_ptr(), length)
+    #[cfg(feature = "storage-selftest")]
+    pub fn test_write_handle(client: u32) -> u32 {
+        let endpoint = unsafe {
+            (&*(&raw const SESSIONS))
+                .iter()
+                .find(|s| s.pid == client)
+                .unwrap()
+                .endpoint
+        };
+        proc::proc_get_mut(client)
+            .unwrap()
+            .handle_table
+            .add(proc::Handle {
+                id: 0,
+                endpoint_id: endpoint,
+                owner_pid: client,
+                rights: 4 | 8 | 1 | 2,
+            })
+            .unwrap()
+    }
 }
-
-#[cfg(feature = "storage-selftest")]
-pub fn test_write_handle(client: u32) -> u32 {
-    let endpoint = unsafe { SESSION.unwrap().0 };
-    crate::proc::proc_get_mut(client)
-        .unwrap()
-        .handle_table
-        .add(crate::proc::Handle {
-            id: 0,
-            endpoint_id: endpoint,
-            owner_pid: client,
-            rights: 4 | 8 | 1 | 2,
-        })
-        .unwrap()
-}
+#[cfg(not(test))]
+pub use runtime::*;

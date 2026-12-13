@@ -1,6 +1,6 @@
 # RDK OS - Contexto para agentes
 
-## Estado atual (2026-12-11)
+## Estado atual (2026-12-13)
 - **Marco atual:** M005 concluído; M006 em andamento. Em QEMU RV64, CLINT preempta U-mode, `IPC_RECV` bloqueia/acorda por endpoint e o timer mantém o polling VirtIO ativo com uma tarefa sem yield.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
 - **Validação local:** `./build.sh`, `./test-boot.sh 20`, testes Rust do kernel/workspace e `scripts/test-network.py` passam; a regressão de rede roda com tarefa U-mode não cooperativa ativa.
@@ -58,3 +58,14 @@ Exigir PoC funcional integrada, commit testado, reprodução, ambiente, evidênc
 preservadas, falhas/segurança/recuperação e limitações. Usar
 `docs/evidence-template.md`. CI verde ou protótipo host não concluem integração
 guest. Conclusões históricas precisam de revisão explícita das evidências.
+
+## Armazenamento IPC assíncrono
+
+Serviço no kernel com quatro sessões fixas, uma requisição pendente por sessão
+e um DMA ativo. Timer processa begin/complete sem spin de I/O. Seleção circular,
+montagem privada, QueueFull antes de acesso ao disco e direitos revalidados.
+RDK_STORAGE_SELFTEST=1 habilita PoC destrutiva em disco descartável assinado;
+script test-storage-ipc.py exige concorrência e recuperação por timeout.
+Reset confirmado antes de reusar DMA, sem repetir escrita/flush incertos,
+até três recuperações por boot. IRQ, abertura dinâmica de sessão e injeções
+de reset recusado/orçamento esgotado continuam pendentes.

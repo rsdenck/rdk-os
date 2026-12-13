@@ -45,6 +45,7 @@ user_cli_start:
     sub a1, a1, a0
     li a7, 1
     ecall
+storage_initial_read:
     # Read sector zero: expect real data or explicit device-unavailable.
     li t0, 1
     sd t0, 64(sp)
@@ -73,6 +74,8 @@ storage_unavailable:
     li t0, 1
     bne a0, t0, storage_fail
     lbu t0, 80(sp)
+    li t1, 6
+    beq t0, t1, storage_initial_read
     li t1, 4
     bne t0, t1, storage_fail
     j storage_done

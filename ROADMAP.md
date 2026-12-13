@@ -838,3 +838,15 @@ guest validados, com comparação integral em U-mode e no host. Negação de
 escrita, montagem incompleta, limites e formato inválido passaram.
 [Evidências](docs/evidence/storage-ipc-rw.md). M006 segue aberto para IRQ,
 concorrência, recuperação e demais critérios.
+
+### M006: armazenamento assíncrono e recuperação limitada
+
+IPC_SEND passa a enfileirar, IPC_RECV recebe conclusão; DMA begin/complete
+sem espera em loop, progresso no timer. Até quatro sessões fixas com montagem
+privada e seleção circular; um DMA ativo. PoC com dois processos, QueueFull,
+40 leituras concorrentes, escrita/flush/persistência e timeout de leitura
+injetado seguido de reset e retomada passou localmente. Não há repetição
+automática de escrita incerta. Reset exige confirmação antes de reutilizar
+DMA; limite de três recuperações por boot. Ver docs/storage-ipc.md.
+Pendentes: IRQ, sessões dinâmicas, reset recusado/orçamento esgotado e
+revogação em voo sob injeção de falhas. Não declarar recuperação completa.
