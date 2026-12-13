@@ -201,3 +201,10 @@ SMP, hotplug e administração de saúde/reset por IPC seguem pendentes.
 A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
 
 CI da matriz de recuperação aprovada para `d264de1`: [49148888958](https://github.com/rsdenck/rdk-os/actions/runs/49148888958), incluindo Rust, boot/rede/armazenamento e Aurora host.
+
+### #15: preflight real Proxmox
+
+Arquiteturas gerenciadas x86_64/aarch64; kernel atual RV64. Evidência em
+docs/evidence/pve-preflight.md. Escolher VM dedicada com emulação RV64 interna
+ou concluir port x86-64 para boot nativo. Não declarar homologação por mera
+consulta de infraestrutura. Preflight automatizado não modifica VMs.

@@ -316,7 +316,10 @@ com cobertura medida por aplicação e syscall.
 
 **Ordem de entrega**
 
-1. Completar os critérios de maturidade e a homologação RV64 no PVE.
+1. Completar os critérios RV64. Homologação no PVE atual exige distinguir:
+   QEMU RV64 dentro de VM dedicada (emulação aninhada), ou boot de VM nativa
+   após port x86-64. Não bloquear o port x86-64 esperando boot RV64 nativo no
+   gerenciador que não oferece essa arquitetura.
 2. Estabilizar as interfaces independentes de arquitetura e adicionar o
    boot x86-64 no CI. Ampliar a suíte do x86-64 até cobrir processos,
    memória, IPC, rede e armazenamento.
@@ -861,3 +864,11 @@ Encerramento do cliente passa a liberar sessão/endpoint após conclusão segura
 Regressão integrada à CI; política em docs/storage-ipc.md. Hardware/PVE, IRQ,
 SMP, hotplug e administração de saúde/reset por IPC seguem pendentes.
 A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
+
+### Homologação PVE: arquitetura verificada
+
+Preflight executado no host Proxmox real: gerenciador oferece x86_64/aarch64,
+imagem atual RV64. `scripts/pve-preflight.py` preserva versão, arquitetura e
+hash sem mutações. [Evidência](docs/evidence/pve-preflight.md). Validar RV64
+em VM dedicada com emulação interna não equivale a validar um port x86-64
+em VM nativa. Issue #15 permanece aberto; nenhum boot PVE foi comprovado.

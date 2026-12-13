@@ -1,0 +1,14 @@
+{
+  "host_architecture": "x86_64",
+  "proxmox_version": "pve-manager/8.2.2/9355359cd7afbae4 (running kernel: 6.8.4-2-pve)",
+  "managed_architectures": [
+    "aarch64",
+    "x86_64"
+  ],
+  "kernel_target": "riscv64",
+  "kernel_sha256": "4ceeadbd83c7f7ff3d5a458e77969b34f63900c00528f71167c4ef9d705bbd9b",
+  "native_managed_vm_supported": false,
+  "status": "blocked_architecture",
+  "next_step": "Port and validate x86-64 guest boot, or explicitly classify RV64 emulation inside a dedicated VM as nested emulation.",
+  "mutations": false
+}
