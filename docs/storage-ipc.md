@@ -1,25 +1,34 @@
-# Serviço de armazenamento IPC (v0 experimental)
+# Serviço de armazenamento IPC v1 experimental
 
-Serviço residente no kernel, executado sincronamente durante IPC_SEND no único
-hart. O kernel cria uma sessão privada para o cliente CLI de prova; não existe
-API pública de descoberta/abertura de sessão ainda. O serviço não é processo
-userspace supervisionado. O remetente e os direitos vêm da tabela de handles
-validada na syscall, nunca do payload. Sem direito Send o envio é recusado;
-leitura exige Read, escrita/flush exigem Write. A sessão atual só concede Read.
+Serviço residente no kernel, síncrono em IPC_SEND no único hart. Sessão privada
+para o cliente U-mode de prova, com PID e direitos obtidos da tabela de handles.
+DMA permanece privado no kernel. Endpoint tem uma resposta pendente; novo
+pedido retorna QueueFull antes de I/O até consumir a resposta com IPC_RECV.
 
-Pedido: exatamente 16 bytes. Byte 0: 1=read, 2=write, 3=flush. Bytes 1..7
-reservados e zerados. Bytes 8..15: setor u64 little endian. Flush exige setor 0.
-Resposta: um byte de status em erro, ou 81 bytes em leitura bem-sucedida:
-status zero, pedido original (16 bytes), primeiros 64 bytes do setor (64 bytes).
-DMA lê um setor de 512 bytes para buffer privado do kernel.
+Pedido tem header de 16 bytes: byte 0 operação, byte 1 fragmento 0..7,
+bytes 2..7 zero e setor u64 little endian em 8..15.
 
-Status: 0 sucesso, 1 direito ausente, 2 formato inválido, 3 operação ainda não
-exposta pelo serviço, 4 dispositivo indisponível, 5 limite do disco, 6 erro I/O.
-A fila tem uma resposta: se não consumida, novo pedido recebe QueueFull antes
-de I/O. O cliente recebe pela syscall IPC_RECV. A sessão verifica PID e endpoint.
-Escrita e flush já existem no transporte, mas sua exposição pelo serviço depende
-de protocolo de transferência de dados e capabilities delimitadas por volume.
+- Read (1): retorna header e 64 bytes do fragmento selecionado. Oito pedidos
+  transferem o setor completo de 512 bytes. Cada pedido lê novamente o setor;
+  não há garantia de snapshot entre pedidos concorrentes.
+- Stage (4): header + exatamente 64 bytes. Exige Write. Os oito fragmentos
+  montam um setor no kernel; mudar setor descarta a montagem anterior.
+- Commit (2): exige Write, fragmento zero e montagem completa do mesmo setor.
+  Consome e apaga a montagem antes de enviar a escrita ao dispositivo.
+- Flush (3): exige Write, fragmento zero e setor zero; aguarda flush do driver.
 
-Limitações: I/O síncrono bloqueia o hart até conclusão/timeout (até 2 s), sem IRQ,
-sem concorrência, VFS, cancelamento ou recuperação. A imagem block-selftest
-mantém a prova destrutiva separada e informa dispositivo indisponível ao serviço.
+Resposta: um byte de status ou 81 bytes para read (status, header, 64 dados).
+Status: 0 sucesso, 1 direito ausente, 2 formato inválido, 4 indisponível,
+5 limite do disco, 6 erro I/O, 7 montagem incompleta/setor diferente.
+Commit não implica flush. Erro/timeout de escrita não autoriza repetição
+automática: a operação pode ter efeito incerto. Nova montagem é necessária.
+
+Build normal concede apenas Read. RDK_STORAGE_SELFTEST=1 concede uma capability
+adicional Write ao cliente de prova. Essa imagem é exclusivamente para disco
+raw descartável com assinatura RDK-BLOCK-TEST-v1 no setor zero, conferida pelo
+cliente antes de escrever setor 1. Não usar em produção.
+
+Limitações: sessão única fixa, sem abertura pública, limites por volume, IRQ,
+concorrência ou recuperação. I/O pode bloquear o hart por até 2 s. O driver
+poisonado após timeout mantém buffers DMA reservados. VFS e escrita atômica de
+sistema de arquivos continuam pendentes. Ver docs/evidence/storage-ipc-rw.md.

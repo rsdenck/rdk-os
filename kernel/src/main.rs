@@ -550,6 +550,9 @@ pub extern "C" fn rust_main() -> ! {
     proc_get_mut(cli_pid).expect("cli process").tf.a5 = cli_cap_ack as usize;
     let storage_handle = storage_service::open(init_pid, cli_pid);
     proc_get_mut(cli_pid).expect("cli process").tf.a6 = storage_handle as usize;
+    #[cfg(feature = "storage-selftest")]
+    { let h = storage_service::test_write_handle(cli_pid);
+      proc_get_mut(cli_pid).unwrap().tf.a7 = h as usize; }
     unsafe { core::arch::asm!("fence.i", options(nostack)) };
 
     uart_write_str("RDK:PROC:init pid=");

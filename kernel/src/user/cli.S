@@ -19,6 +19,7 @@ user_cli_start:
     mv s4, a4              # capability-test receive handle
     mv s6, a5              # send handle de confirmação ao init
 
+    mv s8, a7
     mv s7, a6              # private storage session capability
     # Write through a read-only session must return denial.
     li t0, 2
@@ -82,6 +83,210 @@ storage_fail:
     li a7, 1
     ecall
 storage_done:
+    beqz s8, storage_rw_done
+    # Only a provisioned test disk permits the destructive proof.
+    lla t0, storage_guard
+    addi t1, sp, 97
+    li t2, 17
+storage_guard_loop:
+    lbu t3, 0(t0)
+    lbu t4, 0(t1)
+    bne t3, t4, storage_fail_stop
+    addi t0, t0, 1
+    addi t1, t1, 1
+    addi t2, t2, -1
+    bnez t2, storage_guard_loop
+    # Probe persisted data before allowing a new write on this boot.
+    li t0, 1
+    sd t0, 64(sp)
+    sd t0, 72(sp)
+    mv a0, s8
+    addi a1, sp, 64
+    li a2, 16
+    li a7, 11
+    ecall
+    bnez a0, storage_fail_stop
+    mv a0, s8
+    addi a1, sp, 80
+    li a2, 81
+    li a7, 12
+    ecall
+    li t0, 81
+    bne a0, t0, storage_fail_stop
+    lbu t0, 98(sp)
+    li t1, 37
+    li s9, 0
+    beq t0, t1, storage_verify
+    li t0, 2
+    sd t0, 64(sp)
+    li t0, 1
+    sd t0, 72(sp)
+    mv a0, s8
+    addi a1, sp, 64
+    li a2, 16
+    li a7, 11
+    ecall
+    bnez a0, storage_fail_stop
+    mv a0, s8
+    addi a1, sp, 144
+    li a2, 1
+    li a7, 12
+    ecall
+    li t0, 1
+    bne a0, t0, storage_fail_stop
+    lbu t0, 144(sp)
+    li t1, 7
+    bne t0, t1, storage_fail_stop
+    li t0, 1
+    sd t0, 64(sp)
+    li t0, 8192
+    sd t0, 72(sp)
+    mv a0, s8
+    addi a1, sp, 64
+    li a2, 16
+    li a7, 11
+    ecall
+    bnez a0, storage_fail_stop
+    mv a0, s8
+    addi a1, sp, 144
+    li a2, 1
+    li a7, 12
+    ecall
+    li t0, 1
+    bne a0, t0, storage_fail_stop
+    lbu t0, 144(sp)
+    li t1, 5
+    bne t0, t1, storage_fail_stop
+    li t0, 1
+    sd t0, 64(sp)
+    li t0, 0
+    sd t0, 72(sp)
+    mv a0, s8
+    addi a1, sp, 64
+    li a2, 3
+    li a7, 11
+    ecall
+    bnez a0, storage_fail_stop
+    mv a0, s8
+    addi a1, sp, 144
+    li a2, 1
+    li a7, 12
+    ecall
+    li t0, 1
+    bne a0, t0, storage_fail_stop
+    lbu t0, 144(sp)
+    li t1, 2
+    bne t0, t1, storage_fail_stop
+    li s9, 0
+storage_stage:
+    li t0, 4
+    sd t0, 64(sp)
+    sb s9, 65(sp)
+    li t0, 1
+    sd t0, 72(sp)
+    li t0, 0
+storage_fill:
+    addi t1, sp, 80
+    add t1, t1, t0
+    slli t2, s9, 6
+    add t2, t2, t0
+    li t3, 37
+    mul t2, t2, t3
+    sb t2, 0(t1)
+    addi t0, t0, 1
+    li t1, 64
+    blt t0, t1, storage_fill
+    mv a0, s8
+    addi a1, sp, 64
+    li a2, 80
+    li a7, 11
+    ecall
+    bnez a0, storage_fail_stop
+    mv a0, s8
+    addi a1, sp, 144
+    li a2, 1
+    li a7, 12
+    ecall
+    lbu t0, 144(sp)
+    bnez t0, storage_fail_stop
+    addi s9, s9, 1
+    li t0, 8
+    blt s9, t0, storage_stage
+    li s9, 2
+storage_commit_flush:
+    sd s9, 64(sp)
+    li t0, 1
+    li t1, 2
+    beq s9, t1, 91f
+    li t0, 0
+91: sd t0, 72(sp)
+    mv a0, s8
+    addi a1, sp, 64
+    li a2, 16
+    li a7, 11
+    ecall
+    bnez a0, storage_fail_stop
+    mv a0, s8
+    addi a1, sp, 144
+    li a2, 1
+    li a7, 12
+    ecall
+    lbu t0, 144(sp)
+    bnez t0, storage_fail_stop
+    addi s9, s9, 1
+    li t0, 4
+    blt s9, t0, storage_commit_flush
+    li s9, 0
+storage_verify:
+    li t0, 1
+    sd t0, 64(sp)
+    sb s9, 65(sp)
+    sd t0, 72(sp)
+    mv a0, s8
+    addi a1, sp, 64
+    li a2, 16
+    li a7, 11
+    ecall
+    bnez a0, storage_fail_stop
+    mv a0, s8
+    addi a1, sp, 80
+    li a2, 81
+    li a7, 12
+    ecall
+    li t0, 81
+    bne a0, t0, storage_fail_stop
+    li t0, 0
+storage_compare:
+    addi t1, sp, 97
+    add t1, t1, t0
+    lbu t1, 0(t1)
+    slli t2, s9, 6
+    add t2, t2, t0
+    li t3, 37
+    mul t2, t2, t3
+    andi t2, t2, 255
+    bne t1, t2, storage_fail_stop
+    addi t0, t0, 1
+    li t1, 64
+    blt t0, t1, storage_compare
+    addi s9, s9, 1
+    li t0, 8
+    blt s9, t0, storage_verify
+    lla a0, storage_rw_ok
+    lla a1, storage_rw_ok_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    j storage_rw_done
+storage_fail_stop:
+    lla a0, storage_error
+    lla a1, storage_error_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
+storage_rw_done:
     # Recebe do init o ID da capability concedida e usa o direito SEND.
     mv a0, s4
     mv a1, sp
@@ -307,5 +512,8 @@ storage_read: .ascii "RDK:STORAGE:USER:READ:OK\r\n"
 storage_read_end:
 storage_error: .ascii "RDK:STORAGE:USER:FAIL!!!\r\n"
 storage_error_end:
+storage_guard: .ascii "RDK-BLOCK-TEST-v1"
+storage_rw_ok: .ascii "RDK:STORAGE:USER:RW:FLUSH:OK\r\n"
+storage_rw_ok_end:
 user_cli_end:
 .option pop

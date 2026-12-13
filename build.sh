@@ -15,7 +15,9 @@ echo "[build] Compilando kernel para $TARGET (release)..."
 # resolva os caminhos relativos corretamente.
 (
   cd kernel
-  if [[ "${RDK_BLOCK_SELFTEST:-0}" == 1 ]]; then
+  if [[ "${RDK_STORAGE_SELFTEST:-0}" == 1 ]]; then
+    cargo build --locked --release --target "$TARGET" --features storage-selftest
+  elif [[ "${RDK_BLOCK_SELFTEST:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features block-selftest
   else
     cargo build --locked --release --target "$TARGET"

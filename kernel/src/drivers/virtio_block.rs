@@ -308,3 +308,10 @@ pub fn read_sector(sector: u64, bytes: &mut [u8; 512]) -> Result<(), ()> {
 pub fn capacity() -> Option<u64> {
     unsafe { (&*(&raw const DEVICE)).as_ref().map(|d| d.capacity) }
 }
+
+pub fn write_sector(sector: u64, bytes: &mut [u8; 512]) -> Result<(), ()> {
+    unsafe { (&mut *(&raw mut DEVICE)).as_mut().ok_or(())?.request(1, sector, bytes).map_err(|_| ()) }
+}
+pub fn flush() -> Result<(), ()> {
+    unsafe { (&mut *(&raw mut DEVICE)).as_mut().ok_or(())?.request(4, 0, &mut [0;512]).map_err(|_| ()) }
+}
