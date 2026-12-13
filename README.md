@@ -28,6 +28,7 @@ The system must remain independent of individual AI vendors and expose a unified
 | Product category | AI-native Operating System |
 | Kernel | Custom Rust microkernel |
 | Initial architecture | RISC-V 64-bit |
+| Required architecture targets | x86-64 (Intel and AMD), AArch64 and RV64; validation tracked per target in ROADMAP.md |
 | Initial emulator | QEMU virt |
 | Development environment | Linux VM on Proxmox VE |
 | AI policy | Cloud-first |
@@ -285,6 +286,30 @@ nativa permanece nos marcos M012 e M013.
 - M013: RDK Aurora Desktop
 - M014: RDK Assistant
 - M015: System Integration and Security Audit
+
+### 8.1 Validação de engenharia e CI
+
+A execução [49152147736](https://github.com/rsdenck/rdk-os/actions/runs/49152147736)
+aprovou o commit `0ba7a97`: testes Rust, boot RV64, rede, armazenamento e
+recuperação, entrada inicial AArch64 e Aurora no host. As etapas exigem
+prova funcional e evidências preservadas conforme o [roadmap](ROADMAP.md).
+
+O teste AArch64 foi corrigido para desativar a interface de rede padrão
+(`-nic none`), que exigia a ROM `efi-virtio.rom` ausente no runner.
+Veja a [análise e a prova da correção](docs/evidence/aarch64-ci-fixed.md).
+O job AArch64 também é obrigatório para liberar uma release.
+
+| Plataforma | Estado comprovado |
+|---|---|
+| RV64 | Kernel com processos U-mode, IPC, preempção e armazenamento assíncrono; [matriz de recuperação validada em QEMU](docs/evidence/storage-recovery.md). M006 continua aberto. |
+| AArch64 | [Entrada inicial em QEMU](docs/evidence/aarch64-early-boot.md): stack, BSS e UART. Integração ao núcleo Rust, processos, drivers e instalação pendentes. |
+| x86-64 Intel/AMD | Port e instalação pendentes; homologação separada por fornecedor e hardware. |
+| Aurora | Protótipo validado no host; sessão gráfica nativa do guest ainda pendente. |
+
+O [preflight do Proxmox](docs/evidence/pve-preflight.md) confirmou suporte
+gerenciado a x86-64/AArch64 neste host. Boot RV64 em emulação dentro de uma
+VM dedicada e boot nativo de uma VM Proxmox são cenários distintos. Não há
+homologação de instalação concluída nesses alvos.
 
 ## 9. Architectural Principles
 
