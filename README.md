@@ -177,6 +177,20 @@ Esta demonstração apresenta a experiência visual do protótipo. A sessão
 gráfica nativa iniciada pelo `rdk-kernel` segue em desenvolvimento conforme
 o [roadmap](ROADMAP.md) e os [critérios de QA](docs/qa.md).
 
+### Referência visual oficial e temas
+
+O padrão obrigatório do Aurora está em [SISTEMA_GRAFICO.md](graf/SISTEMA_GRAFICO.md).
+O [código de referência](graf/Aurora) preserva o dock fixo, vidro, ondas,
+ícone oficial e esfera MOUS fornecidos para o projeto.
+
+![Galeria oficial do Aurora](graf/aurora-telas-montagem.png)
+
+Dois temas iniciais, selecionáveis em Preferências: **Aurora Original** e
+**Aurora Laranja**. Ambos mantêm a mesma composição e interação.
+
+A implementação está validada no host Qt; a integração aos serviços e à
+sessão gráfica do guest segue os marcos M012/M013 do [roadmap](ROADMAP.md).
+
 ### 6.5 MOUS
 
 MOUS é o assistente de voz do Aurora. A interface é uma esfera violeta

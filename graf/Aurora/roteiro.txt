@@ -1,0 +1,10 @@
+Timer {property int n:0; interval:83; running:true;repeat:true
+onTriggered:{
+if(n===11)root.command("ocultar")
+if(n===22)root.command("abrir planilha")
+if(n===44)root.command("planilha linha 2 480")
+if(n===62)root.command("planilha linha 3 230")
+if(n===82){root.openApp(0);root.openApp(1);root.message=""}
+if(n>=90){stop();return}
+let k=n++;scene.grabToImage(function(r){r.saveToFile("frames/"+k+".png")},Qt.size(884,499))
+}}

@@ -887,3 +887,15 @@ e UART PL011. Ainda falta conectar essa entrada ao núcleo Rust independente
 de arquitetura e aos serviços. x86-64 permanece pendente de boot próprio,
 UEFI, long mode, paginação/APIC e ring 3. Nenhum desses alvos está instalável
 no estado atual. Evidências: docs/evidence/aarch64-early-boot.md.
+
+### M012/M013: referência gráfica oficial e dois temas
+
+A especificação canônica passa a ser graf/SISTEMA_GRAFICO.md e a implementação
+fornecida em graf/Aurora, com galeria e animações originais preservadas.
+Aurora Original mantém a paleta original; Aurora Laranja altera luzes/ondas
+sem mudar composição, dock, ícone, métricas ou interação. Seleção em Preferências.
+Testes QML validam ambos os temas no host; Rust do pacote tem teste separado.
+Pendente: integrar os contratos tipados já existentes, substituir dependências
+Linux (/proc, parecord, espeak, Vosk/Python) por serviços RDK e portar runtime
+Qt/renderização/entrada para o guest. Empacotamento atual do protótipo anterior
+não constitui entrega desse novo visual. M012/M013 permanecem abertos.

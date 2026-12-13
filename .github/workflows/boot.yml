@@ -153,7 +153,18 @@ jobs:
             cmake g++ qt6-base-dev qt6-declarative-dev \
             qml6-module-qtquick qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts qml6-module-qtquick-templates \
-            qml6-module-qtquick-window qml6-module-qtqml-workerscript
+            qml6-module-qtquick-window qml6-module-qtqml-workerscript \
+            qml6-module-qt-labs-folderlistmodel qml6-module-qttest qt6-declarative-dev-tools
+      - name: Validar temas oficiais do Aurora
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QT_QUICK_BACKEND: software
+        run: |
+          /usr/lib/qt6/bin/qmltestrunner -input graf/Aurora/tests
+          rustc --edition=2021 --test graf/Aurora/core.rs -o /tmp/aurora-graf-core-test
+          /tmp/aurora-graf-core-test
+          mkdir -p aurora-proof/graf
+          cp /tmp/rdk-aurora-original.png /tmp/rdk-aurora-laranja.png aurora-proof/graf/
       - name: Recuperar UART do convidado
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

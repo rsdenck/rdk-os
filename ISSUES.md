@@ -226,3 +226,11 @@ Release passa a exigir também a aprovação do job AArch64. UART original
 preservada em docs/evidence/aarch64-ci-failure/.
 
 Falha AArch64 resolvida no commit `0ba7a97`, issue [#22](https://github.com/rsdenck/rdk-os/issues/22). CI completa [49152147736](https://github.com/rsdenck/rdk-os/actions/runs/49152147736) verde; evidência em docs/evidence/aarch64-ci-fixed.md.
+
+### Aurora gráfico oficial
+
+Pacote graf/Aurora adotado como referência. Implementados temas Original e
+Laranja no host, com teste QML e capturas. O host carecia de Qt.labs.folderlistmodel;
+dependência instalada localmente e acrescentada à CI. Faltam integração da
+ponte de serviços e empacotamento do novo visual; dependências Linux do pacote
+impedem tratar essa execução como desktop nativo do rdk-kernel.

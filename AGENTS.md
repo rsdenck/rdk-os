@@ -85,3 +85,11 @@ exercita concorrência de clientes U-mode. Nunca confundir esses ambientes.
 É proibido usar travessões em textos, títulos, código e comentários.
 Usar dois pontos, vírgulas, parênteses ou frases separadas. Essa regra vale
 para README, documentação, mensagens e novas alterações de código.
+
+## Referência visual obrigatória do Aurora
+
+`graf/SISTEMA_GRAFICO.md`, a galeria e `graf/Aurora` são a referência visual
+canônica fornecida pelo usuário. Preservar composição, geometria, dock fixo
+e ícone. Dois temas iniciais obrigatórios: Original e Laranja; seleção em
+Preferências. Alterações de integração precisam preservar essa referência.
+Execução QML/Qt e serviços de host não demonstram integração gráfica guest.
