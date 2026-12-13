@@ -215,3 +215,12 @@ Primeira PoC AArch64 passa em QEMU com entrada/stack/BSS/PL011. Não representa
 port do kernel Rust nem instalação. Faltam traps, paginação, processos e todos
 os serviços nesse alvo. x86-64 Intel/AMD exige boot e homologação separados.
 Consultar docs/evidence/aarch64-early-boot.md e matriz no roadmap.
+
+### Falha CI AArch64: ROM de rede padrão
+
+Run 49151879726, job aarch64-early-boot: QEMU 8.2.2 encerrou com
+`failed to find romfile "efi-virtio.rom"` antes da entrada no kernel.
+O teste habilitava a interface padrão implicitamente, apesar de não usar rede.
+Corrigido com `-nic none`; saída prematura agora informa status e stderr.
+Release passa a exigir também a aprovação do job AArch64. UART original
+preservada em docs/evidence/aarch64-ci-failure/.

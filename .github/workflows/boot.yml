@@ -195,7 +195,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [rust-tests, boot-test, aurora-host]
+    needs: [rust-tests, boot-test, aurora-host, aarch64-early-boot]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
