@@ -157,15 +157,21 @@ The core must not assume that all providers implement identical APIs or features
 
 ### RDK Aurora Desktop Preview
 
-[![Aurora — clique para assistir à gravação de tela](img/desktop_fundo.png)](img/gravacao_tela.webm)
+[![Aurora — baixar a gravação de tela](img/desktop_fundo.png)](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/gravacao_tela.webm)
 
-**[▶ Assistir à demonstração do Aurora](img/gravacao_tela.webm)**
+### Gravações do Aurora
 
-Gravação de tela · 2min32s · WebM · sem áudio
+| Gravação | Duração | Arquivo |
+|---|---|---|
+| Demonstração do protótipo no host | 2min32s | [Baixar WebM](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/gravacao_tela.webm) |
+| Tela oficial — gravação complementar | 1min15s | [Baixar WebM](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/tela_oficial.webm) |
 
-Acompanhe o protótipo Aurora em execução no host local: a esfera MOUS,
-os painéis de relógio e recursos, a planilha e as preferências da interface.
-A imagem acima é a capa visual; o link abre a gravação completa.
+A primeira gravação mostra a esfera MOUS, os painéis de relógio e recursos,
+a planilha e as preferências da interface no host local. A capa acima é uma
+referência visual do Aurora. Ambos os arquivos estão sem faixa de áudio.
+
+Os links fazem download direto, evitando o limite de prévia do GitHub.
+Abra os arquivos em um reprodutor compatível com WebM.
 
 Esta demonstração apresenta a experiência visual do protótipo. A sessão
 gráfica nativa iniciada pelo `rdk-kernel` segue em desenvolvimento conforme
