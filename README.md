@@ -100,7 +100,8 @@ flowchart TD
         POLICY["Identidade e política de sessão<br/>Permissões, quotas e auditoria"]
         BROKER["Tool Broker<br/>Ação e alvo autorizados"]
         CONFIRM["Confirmação específica<br/>Efeitos externos e administrativos"]
-        FILES["Arquivos e VFS<br/>Sistema de arquivos persistente"]
+        FILES["Arquivos e VFS<br/>Namespaces, mounts e handles"]
+        RDKFS["RDKFS: sistema de arquivos próprio em Rust<br/>Codec no_std inicial; serviço e volume pendentes"]
         NETWORK["Serviço de rede<br/>Sockets de apps, DNS e firewall"]
         APPS["Catálogo de aplicações nativas<br/>Contratos e SDK do RDK"]
         ESSENTIAL["Essenciais<br/>Files, Terminal, Settings, Monitor e sessão"]
@@ -138,6 +139,8 @@ flowchart TD
         BROKER -.-> CONFIRM
         CONFIRM -.-> BROKER
         BROKER -.-> FILES
+        FILES -.-> RDKFS
+        RDKFS -.-> ABI
         BROKER -.-> NETWORK
         BROKER -.-> SYSTEM
         BROKER -.-> APPS
@@ -275,7 +278,7 @@ flowchart TD
     classDef evidence fill:#11141C,stroke:#46D6A0,color:#F4F6FB;
     class ABI,CAPS,IPC,SCHED,MEM,STORAGE,NETSTACK,BLOCK,ETHERNET,PROBE,UART,INIT,CLIENTS,RV guest;
     class UI,UX,MOUS,BRIDGE,VOICE,HOSTOS,SNAPSHOT,CORE,GATEWAY,ADAPTERS host;
-    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,SEARCHCORE,RESEARCH,CRAWLER,INDEX,RANK,SEMANTIC,DNS,SEARCHPROVIDERS,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
+    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,RDKFS,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,SEARCHCORE,RESEARCH,CRAWLER,INDEX,RANK,SEMANTIC,DNS,SEARCHPROVIDERS,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
     class ARM,EDID,PVE early;
     class CI,EVIDENCE,RELEASE evidence;
 ```
@@ -362,6 +365,14 @@ O MOUS coordena `rdk-sheets`, a exportação Office, `rdk-pdf`, `rdk-files`
 e `rdk-notify`, com progresso visível, permissões por recurso e resultado
 conferido nos arquivos. O [fluxo detalhado](APPLICATIONS.md#12-fluxo-de-aceite-planilha-gráfico-e-pdf)
 exige cálculos corretos, abertura dos documentos e persistência após reinício.
+
+### RDKFS: sistema de arquivos próprio
+
+O [RDKFS](RDKFS.md) será desenvolvido em Rust para serviços isolados do
+microkernel, com integridade, recuperação e integração autorizada com IA.
+A biblioteca inicial `rdkfs` é `no_std` e valida um superbloco experimental.
+Volume, montagem, arquivos, ferramentas e integração ao guest ainda estão
+pendentes. A persistência de setores VirtIO Block não comprova arquivos RDKFS.
 
 ### RDK Search e autonomia de pesquisa
 

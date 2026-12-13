@@ -84,6 +84,7 @@ jobs:
       - name: Compilar e empacotar kernel
         run: |
           ./build.sh
+          cargo check --locked -p rdkfs --target riscv64gc-unknown-none-elf
           version="sha-${GITHUB_SHA:0:12}"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; fi
           ./scripts/package-release.sh kernel dist "$version"

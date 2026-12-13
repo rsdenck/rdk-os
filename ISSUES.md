@@ -252,3 +252,11 @@ DNS/TLS nativos, adaptadores de conteúdo, crawler isolado, índices, ranking,
 semântica e síntese MOUS integrada ao guest. Provar tratamento de timeouts,
 fallback, URLs/redirects privados, nomes ambíguos e revogação. Provedores DNS
 não são fontes de pesquisa. Não marcar o pipeline como entregue por catálogo.
+
+### RDKFS experimental
+
+Biblioteca no_std rdkfs iniciada: superbloco v0, CRC e validação estrita.
+Backlog em RDKFS.md: adaptador de volume, alocação, metadados, transações,
+raízes redundantes, mkfs/verificador, mount/VFS e root filesystem. Codec não
+comprova persistência de arquivos. Exigir crash consistency, limites, disco
+cheio e isolamento antes de uso em dados reais.

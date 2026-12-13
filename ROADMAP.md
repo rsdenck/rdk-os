@@ -309,7 +309,7 @@ com cobertura medida por aplicação e syscall.
 | Arquiteturas e boot | Manter RV64 e portar para x86-64, com uma base comum para Intel 64 e AMD64. Definir a interface entre o núcleo compartilhado e o código de boot, memória, interrupções e troca de contexto de cada CPU. | QEMU RV64 com o boot atual e QEMU q35 com UEFI no x86-64. A mesma suíte valida boot, init, isolamento e IPC nos dois alvos. |
 | x86-64 Intel e AMD | Receber o mapa de memória de UEFI, configurar paginação, exceções e APIC, identificar recursos por CPUID e iniciar processos em ring 3. Adicionar SMP e salvar contexto estendido conforme os recursos detectados. | Boot, IPC, proteção e preempção em emulação. Homologação separada em pelo menos uma máquina Intel e uma AMD, com modelo, firmware e configuração registrados. |
 | Processos e segurança | Loader ELF, memória virtual por processo, preempção, temporizadores, quotas e capabilities para IPC e dispositivos. Supervisão de serviços, recuperação de recursos e trilha de auditoria. | Aplicações Rust independentes carregadas no boot. Testes de uso autorizado, negação, contenção, reinício e exaustão de recursos sem corromper outros processos. |
-| Armazenamento e instalação | VirtIO Block e NVMe, VFS, sistema de arquivos persistente, instalação em disco, atualização assinada e recuperação de versão. | Instalação e boot do disco virtual. Testes de escrita, perda de energia simulada, reinício e rollback. |
+| Armazenamento e instalação | VirtIO Block e NVMe, VFS e RDKFS próprio em Rust, instalação em disco, atualização assinada e recuperação de versão. | Instalação e boot do disco virtual. Testes de escrita, perda de energia simulada, reinício e rollback. |
 | Rede e serviços | Sockets TCP/UDP para apps, IPv4/IPv6, DNS, roteamento e firewall com políticas explícitas. | Aplicativos em modo usuário fazem consultas DNS e trocam dados IPv4/IPv6. Testes medem recuperação sob perda e comportamento sob carga. |
 | Periféricos e energia | USB/xHCI e HID, vídeo, áudio, relógio, sensores e gerenciamento de energia conforme a plataforma. ACPI em x86-64 e descrição de hardware apropriada em RV64. | Entradas e saídas funcionais nas configurações homologadas. Compatibilidade publicada por dispositivo e revisão de firmware. |
 | Operação e distribuição | Init supervisor, shell, ferramentas de diagnóstico, SDK, pacotes assinados, atualização e recuperação. | Fluxo completo de instalar, configurar rede, iniciar um serviço, atualizá-lo, coletar diagnóstico e restaurar a versão anterior. |
@@ -941,3 +941,19 @@ cache/fallback/timeout, quotas/cancelamento, destino privado recusado sem
 capability, revogação e resultado parcial em falha. Autonomia cobre recursos
 disponíveis e autorizados. Não afirmar exaustividade nem pesquisa concluída
 com respostas simuladas, nomes de provedores ou apenas documentação.
+
+### RDKFS: sistema de arquivos próprio em Rust
+
+[RDKFS.md](RDKFS.md) define a fronteira: rdk-fs cliente, VFS, rdkfs-service
+isolado e biblioteca no_std rdkfs. Codec de superbloco v0 iniciado, com CRC,
+limites, rejeição de versão/features e testes de corrupção. O formato é
+experimental; não existe mkfs, mount ou arquivo RDKFS persistente ainda.
+
+Próximas entregas: adaptador IPC de blocos, alocação/metadados, transações
+e raízes redundantes, ferramentas, VFS/serviço e root filesystem instalável.
+Exigir falha entre setores/flush, disco cheio, corrupção, serviço reiniciado
+e autorização/revogação. IA usa eventos e índices derivados autorizados,
+fora do caminho crítico de commit. Não bloquear operações de arquivos em IA.
+M006 segue com sua fundação de memória/loader/I/O; RDKFS/VFS são necessários
+ao sistema utilizável sem GUI e à instalação, sem reabrir marcos já fechados
+por mera ampliação documental de escopo.

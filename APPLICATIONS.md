@@ -299,3 +299,11 @@ SDK, respeitar movimento reduzido e nunca substituir o ícone oficial.
 - Cobrir fluxo normal, acesso negado, revogação, entradas inválidas, limites de
   recursos, cancelamento e recuperação. Em aplicativos de dados, conferir
   conteúdo e persistência. Em comunicação, observar o destino real de teste.
+
+## 15. Sistema de arquivos RDKFS
+
+O sistema de arquivos próprio será [RDKFS](RDKFS.md), em Rust. rdk-fs oferece
+a API cliente, VFS resolve namespaces e rdkfs-service aplica autorização e
+transações sobre armazenamento IPC. Indexação/memória usam eventos e dados
+derivados, sem acesso implícito ao volume bruto. A biblioteca rdkfs iniciou
+o codec; isso não conclui aplicações, persistência de arquivos ou instalação.

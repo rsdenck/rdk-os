@@ -1,0 +1,6 @@
+[package]
+name = "rdkfs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Experimental no_std RDKFS disk format primitives"
