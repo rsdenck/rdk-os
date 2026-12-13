@@ -157,7 +157,19 @@ The core must not assume that all providers implement identical APIs or features
 
 ### RDK Aurora Desktop Preview
 
-![Papel de parede padrão do Aurora](img/desktop_fundo.png)
+[![Aurora — clique para assistir à gravação de tela](img/desktop_fundo.png)](img/gravacao_tela.webm)
+
+**[▶ Assistir à demonstração do Aurora](img/gravacao_tela.webm)**
+
+Gravação de tela · 2min32s · WebM · sem áudio
+
+Acompanhe o protótipo Aurora em execução no host local: a esfera MOUS,
+os painéis de relógio e recursos, a planilha e as preferências da interface.
+A imagem acima é a capa visual; o link abre a gravação completa.
+
+Esta demonstração apresenta a experiência visual do protótipo. A sessão
+gráfica nativa iniciada pelo `rdk-kernel` segue em desenvolvimento conforme
+o [roadmap](ROADMAP.md) e os [critérios de QA](docs/qa.md).
 
 ### 6.5 MOUS
 
