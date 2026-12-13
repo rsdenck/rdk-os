@@ -93,3 +93,12 @@ canônica fornecida pelo usuário. Preservar composição, geometria, dock fixo
 e ícone. Dois temas iniciais obrigatórios: Original e Laranja; seleção em
 Preferências. Alterações de integração precisam preservar essa referência.
 Execução QML/Qt e serviços de host não demonstram integração gráfica guest.
+
+## MOUS como IA controladora
+
+A direção oficial é MOUS como plano de controle nativo do RDK OS, não apenas
+cliente do filesystem. Usuário escolhe provedor/modelo e mecanismo oficial
+de autenticação suportado; manifesto técnico descreve kernel, RDKFS, serviços,
+drivers, operações e autoridade. Runtime local coordena execução e resultados.
+Referência: MOUS_CONTROL_PLANE.md. Não apresentar login universal, prompt
+legado fixo ou simulação como controle nativo comprovado.

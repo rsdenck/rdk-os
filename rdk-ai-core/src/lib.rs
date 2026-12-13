@@ -23,6 +23,7 @@ pub enum AiError {
 }
 
 pub mod policy;
+pub mod control_plane;
 
 // Convenience re-exports for policy API
 pub use policy::{

@@ -1,5 +1,10 @@
 # MOUS no RDK OS Aurora
 
+O MOUS é o plano de controle nativo do RDK OS. O usuário seleciona um provedor
+ou modelo, conecta sua credencial e inicia a sessão de gestão com contexto
+técnico do sistema. A direção completa está em
+[MOUS_CONTROL_PLANE.md](MOUS_CONTROL_PLANE.md).
+
 O MOUS faz parte da imagem padrão planejada do Aurora e deve iniciar como
 serviço da sessão do usuário. Rust controla os eventos de voz, contexto,
 autorização e chamadas a serviços do RDK OS. Qt Quick apresenta o overlay.

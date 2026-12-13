@@ -15,7 +15,9 @@ persistência VirtIO Block existente valida setores, não arquivos RDKFS.
 
 ```mermaid
 flowchart TD
-    A["Aplicações Aurora e MOUS"] -.-> SDK["rdk-fs: API cliente"]
+    M["MOUS: plano de controle nativo"] -.-> E["Executor de gestão e autoridade da sessão"]
+    E -.-> SDK["rdk-fs: API de operações"]
+    A["Aplicações Aurora"] -.-> SDK
     SDK -.-> V["Serviço VFS: nomes, mounts e handles"]
     V -.-> F["rdkfs-service: arquivos e transações"]
     F -.-> LIB["rdkfs: formatos e algoritmos Rust"]
@@ -89,9 +91,13 @@ Não existe ainda escolha automática entre cópias de superbloco. Maior geraç�
 com CRC válido, isoladamente, não comprova que toda a árvore referenciada foi
 persistida. A recuperação precisa validar a transação e os objetos alcançados.
 
-## 4. IA como cliente autorizado
+## 4. MOUS como plano de controle nativo
 
-O conteúdo dos arquivos continua independente da disponibilidade de modelos.
+O MOUS é a IA controladora do RDK OS, conforme
+[MOUS_CONTROL_PLANE.md](MOUS_CONTROL_PLANE.md). Seu perfil de gestão permite
+coordenar arquivos, volumes, indexação e recuperação pelos contratos nativos.
+O provedor recebe o contexto técnico do RDKFS e devolve planos e ações ao
+executor local. O conteúdo dos arquivos continua independente da disponibilidade de modelos.
 Criar, abrir, salvar e recuperar arquivos não deve depender de inferência.
 
 - Indexação usa eventos versionados de criação, mudança e exclusão com

@@ -260,3 +260,11 @@ Backlog em RDKFS.md: adaptador de volume, alocação, metadados, transações,
 raízes redundantes, mkfs/verificador, mount/VFS e root filesystem. Codec não
 comprova persistência de arquivos. Exigir crash consistency, limites, disco
 cheio e isolamento antes de uso em dados reais.
+
+### Integração do plano de controle MOUS
+
+Contrato de manifesto/prompt inicial em rdk-ai-core::control_plane. Falta
+coletor de contexto real, cofre e autenticação dos provedores, migração dos
+geradores de prompt duplicados/legados e executor de gestão nativo. Não
+tratar snapshot fixo M015 como estado observado nem login de conta genérico
+como integração de API validada. Critérios em MOUS_CONTROL_PLANE.md.

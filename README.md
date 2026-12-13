@@ -95,7 +95,9 @@ flowchart TD
         SESSION["Gerenciador de sessão Aurora<br/>Identidade e ciclo de vida"]
         GRAPHICS["Compositor Aurora em Rust<br/>Superfícies, foco e entrada"]
         QTGUEST["Runtime Qt Quick no guest<br/>Backend gráfico e recursos"]
-        NATIVEMOUS["MOUS nativo<br/>Voz, contexto e cancelamento"]
+        NATIVEMOUS["MOUS nativo: plano de controle<br/>Gestão, voz, contexto e recuperação"]
+        MANIFEST["Manifesto técnico versionado<br/>Kernel, RDKFS, serviços e autoridade"]
+        PROVIDERSESSION["Sessão do provedor escolhido<br/>Autenticação e capacidades verificadas"]
         AUDIO["Serviço de áudio e voz local<br/>Captura, STT, TTS e reprodução"]
         POLICY["Identidade e política de sessão<br/>Permissões, quotas e auditoria"]
         BROKER["Tool Broker<br/>Ação e alvo autorizados"]
@@ -132,7 +134,9 @@ flowchart TD
         QTGUEST -.-> GRAPHICS
         SESSION -.-> NATIVEMOUS
         NATIVEMOUS -.-> AUDIO
-        NATIVEMOUS -.-> GATEWAY
+        MANIFEST -.-> NATIVEMOUS
+        NATIVEMOUS -.-> PROVIDERSESSION
+        PROVIDERSESSION -.-> GATEWAY
         NATIVEMOUS -.-> POLICY
         APPS -.-> POLICY
         POLICY -.-> BROKER
@@ -278,7 +282,7 @@ flowchart TD
     classDef evidence fill:#11141C,stroke:#46D6A0,color:#F4F6FB;
     class ABI,CAPS,IPC,SCHED,MEM,STORAGE,NETSTACK,BLOCK,ETHERNET,PROBE,UART,INIT,CLIENTS,RV guest;
     class UI,UX,MOUS,BRIDGE,VOICE,HOSTOS,SNAPSHOT,CORE,GATEWAY,ADAPTERS host;
-    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,RDKFS,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,SEARCHCORE,RESEARCH,CRAWLER,INDEX,RANK,SEMANTIC,DNS,SEARCHPROVIDERS,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
+    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,MANIFEST,PROVIDERSESSION,AUDIO,POLICY,BROKER,CONFIRM,FILES,RDKFS,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,SEARCHCORE,RESEARCH,CRAWLER,INDEX,RANK,SEMANTIC,DNS,SEARCHPROVIDERS,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
     class ARM,EDID,PVE early;
     class CI,EVIDENCE,RELEASE evidence;
 ```
@@ -365,6 +369,19 @@ O MOUS coordena `rdk-sheets`, a exportação Office, `rdk-pdf`, `rdk-files`
 e `rdk-notify`, com progresso visível, permissões por recurso e resultado
 conferido nos arquivos. O [fluxo detalhado](APPLICATIONS.md#12-fluxo-de-aceite-planilha-gráfico-e-pdf)
 exige cálculos corretos, abertura dos documentos e persistência após reinício.
+
+### MOUS: IA controladora nativa
+
+O [MOUS é o plano de controle nativo do RDK OS](MOUS_CONTROL_PLANE.md).
+O usuário escolhe provedor/modelo e conecta token ou conta por mecanismo
+oficial suportado pelo adaptador. O provedor recebe o contexto técnico do
+sistema e participa da gestão por planos e ações executados pelo runtime
+local, com autoridade da sessão, resultados reais e recuperação rastreável.
+
+O manifesto descreve kernel, RDKFS, serviços, drivers, operações e regras de
+gestão observadas. Credenciais permanecem no cofre. O contrato inicial está
+em `rdk-ai-core::control_plane`; conexão universal, inventário e execução
+nativa ainda exigem integração e PoC no guest.
 
 ### RDKFS: sistema de arquivos próprio
 

@@ -307,3 +307,12 @@ a API cliente, VFS resolve namespaces e rdkfs-service aplica autorização e
 transações sobre armazenamento IPC. Indexação/memória usam eventos e dados
 derivados, sem acesso implícito ao volume bruto. A biblioteca rdkfs iniciou
 o codec; isso não conclui aplicações, persistência de arquivos ou instalação.
+
+## 16. Plano de controle MOUS
+
+rdk-mous assume o papel de IA controladora nativa, conforme
+MOUS_CONTROL_PLANE.md. O provedor escolhido recebe contexto técnico e participa
+da gestão do sistema; o runtime local mantém autoridade, jobs e execução.
+Essa direção substitui qualquer descrição anterior do MOUS apenas como cliente
+autorizado. Aplicações e RDKFS publicam operações e estado para a sessão de
+controle. Conexão, inventário e execução no guest continuam pendentes de PoC.

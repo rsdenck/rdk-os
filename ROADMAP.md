@@ -957,3 +957,15 @@ fora do caminho crítico de commit. Não bloquear operações de arquivos em IA.
 M006 segue com sua fundação de memória/loader/I/O; RDKFS/VFS são necessários
 ao sistema utilizável sem GUI e à instalação, sem reabrir marcos já fechados
 por mera ampliação documental de escopo.
+
+### MOUS como plano de controle nativo do sistema
+
+A direção em MOUS_CONTROL_PLANE.md substitui a descrição da IA apenas como
+cliente do RDKFS. Usuário escolhe provedor/modelo e autentica por token ou
+fluxo oficial suportado. Provedor recebe manifesto técnico e ferramentas
+do RDK; MOUS mantém a sessão de gestão e executor local aplica as ações.
+Contrato inicial de contexto em rdk-ai-core::control_plane, com origem,
+inventário, autoridade e limite de tamanho. Pendente: inventário observado,
+cofre e autenticação real por adaptador, migração dos prompts legados, tools
+tipadas, execução e recuperação nativas. Testar troca/revogação de provedor,
+contexto desatualizado e ausência de duplicação em resultados incertos.
