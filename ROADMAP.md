@@ -899,3 +899,29 @@ Pendente: integrar os contratos tipados já existentes, substituir dependências
 Linux (/proc, parecord, espeak, Vosk/Python) por serviços RDK e portar runtime
 Qt/renderização/entrada para o guest. Empacotamento atual do protótipo anterior
 não constitui entrega desse novo visual. M012/M013 permanecem abertos.
+
+### Catálogo completo de aplicações e SDK
+
+[APPLICATIONS.md](APPLICATIONS.md) incorpora 71 aplicações/componentes, dois
+componentes web adicionais e 14 bibliotecas. Todos são escopo de produto com
+entrega nativa pendente, salvo evidências específicas publicadas posteriormente.
+Protótipos host não autorizam marcar aplicações como instaláveis.
+
+| Frente | Dependência de engenharia | Evidência de conclusão |
+|---|---|---|
+| APIs e serviços comuns | M006, memória, loader, IPC, VFS e identidades. | Processo nativo usa apenas handles concedidos; revogação e recuperação verificadas. |
+| Essenciais Aurora | M012/M013, compositor, entrada, persistência e sessão. | Uso real, acessibilidade, salvamento e reabertura no guest. |
+| RDK Office | Arquivos, formatos, cálculo, gráficos e exportação. | Fluxo MOUS de gastos, gráfico e PDF com conteúdo e persistência conferidos. |
+| Browser, Engine e Search | Rede userspace, DNS, TLS e isolamento web. | Pesquisa sem janela, fontes conservadas e página renderizada em processo restrito. |
+| Comunicação | Rede, credenciais e protocolos. | Destino de teste confirma efeito; recuperação evita duplicação. |
+| Multimídia | Áudio/vídeo, codecs e permissões. | Captura/reprodução/edição real, sem expor dispositivo a processo não autorizado. |
+| Desenvolvimento e infraestrutura | SDK, ferramentas, protocolos e suporte de virtualização/isolamento. | Operações verificadas em recursos de teste; não presumir ABI Linux ou OCI funcionais. |
+| Segurança e IA | Entropia, cofre, auditoria, privacidade, quotas e compute. | Acesso permitido/negado, consentimento e recuperação demonstrados. |
+| Loja e atualização | Instalação, pacotes assinados e rollback. | Instalar, atualizar, remover e restaurar aplicação no guest. |
+
+Cada aplicação deve ganhar contrato versionado, testes e registro por commit
+em docs/evidence/, conforme a seção 5. Não atribuir prazo ou percentual sem
+decomposição técnica. Ordem: fundação/SDK, essenciais, Office e fluxo MOUS,
+internet, comunicação, mídia e expansão de desenvolvimento/IA. Dependências
+de segurança acompanham todas as frentes. Não criar um processo por biblioteca
+sem necessidade de isolamento. Temas oficiais: Obsidiana e Alvorada, acento laranja.

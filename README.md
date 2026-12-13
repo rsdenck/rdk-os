@@ -102,7 +102,17 @@ flowchart TD
         CONFIRM["Confirmação específica<br/>Efeitos externos e administrativos"]
         FILES["Arquivos e VFS<br/>Sistema de arquivos persistente"]
         NETWORK["Serviço de rede<br/>Sockets de apps, DNS e firewall"]
-        APPS["Aplicações nativas<br/>Navegador, e-mail, notas e planilhas"]
+        APPS["Catálogo de aplicações nativas<br/>Contratos e SDK do RDK"]
+        ESSENTIAL["Essenciais<br/>Files, Terminal, Settings, Monitor e sessão"]
+        OFFICE["RDK Office<br/>Writer, Sheets, Slides, PDF e documentos"]
+        INTERNET["Internet e comunicação<br/>Browser, Mail, Chat, Meet e Sync"]
+        CREATIVE["Multimídia e criatividade<br/>Player, Image, Video e Audio editor"]
+        DEVELOPMENT["Desenvolvimento e infraestrutura<br/>Code, Git, SSH, VMs e Containers"]
+        SECURITY["Segurança e privacidade<br/>Vault, Auth, Firewall e Backup"]
+        AIAPPS["Aplicações e serviços de IA<br/>Memory, Vision, Workflows e Context"]
+        WEBENGINE["rdk-web-engine<br/>Conteúdo web em processos isolados"]
+        WEBSEARCH["rdk-web-search<br/>Consulta, fontes e múltiplos provedores"]
+        ACTIONS["rdk-actions / rdk-workflows<br/>Ações tipadas e jobs assíncronos"]
         SYSTEM["Serviços do sistema<br/>Dispositivos, tempo e energia"]
         UPDATES["Instalador e pacotes assinados<br/>Atualização, rollback e recuperação"]
         CRYPTO["Criptografia e confiança<br/>Entropia, chaves, TLS e PQC planejados"]
@@ -124,6 +134,21 @@ flowchart TD
         BROKER -.-> SYSTEM
         BROKER -.-> APPS
         BROKER -.-> UPDATES
+        APPS -.-> ESSENTIAL
+        APPS -.-> OFFICE
+        APPS -.-> INTERNET
+        APPS -.-> CREATIVE
+        APPS -.-> DEVELOPMENT
+        APPS -.-> SECURITY
+        APPS -.-> AIAPPS
+        INTERNET -.-> WEBENGINE
+        WEBENGINE -.-> NETWORK
+        NATIVEMOUS -.-> WEBSEARCH
+        WEBSEARCH -.-> NETWORK
+        NATIVEMOUS -.-> ACTIONS
+        ACTIONS -.-> POLICY
+        ACTIONS -.-> BROKER
+        OFFICE -.-> ACTIONS
         APPS -.-> GRAPHICS
         GATEWAY -.-> CREDS
         CREDS -.-> CRYPTO
@@ -229,7 +254,7 @@ flowchart TD
     classDef evidence fill:#11141C,stroke:#46D6A0,color:#F4F6FB;
     class ABI,CAPS,IPC,SCHED,MEM,STORAGE,NETSTACK,BLOCK,ETHERNET,PROBE,UART,INIT,CLIENTS,RV guest;
     class UI,UX,MOUS,BRIDGE,VOICE,HOSTOS,SNAPSHOT,CORE,GATEWAY,ADAPTERS host;
-    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,NETWORK,APPS,SYSTEM,UPDATES,SDK,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
+    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
     class ARM,EDID,PVE early;
     class CI,EVIDENCE,RELEASE evidence;
 ```
@@ -257,7 +282,7 @@ flowchart TD
   disco, Aurora nativo e homologação física permanecem etapas independentes.
   CI verde não fecha esses critérios automaticamente.
 
-Fontes: [roadmap](ROADMAP.md), [IPC e capabilities](docs/capabilities.md),
+Fontes: [catálogo de aplicações](APPLICATIONS.md), [roadmap](ROADMAP.md), [IPC e capabilities](docs/capabilities.md),
 [ABI](docs/abi.md), [armazenamento](docs/storage-ipc.md),
 [recuperação](docs/evidence/storage-recovery.md), [rede](docs/network.md),
 [MOUS](MOUS.md), [padrão gráfico oficial](graf/SISTEMA_GRAFICO.md) e
@@ -288,6 +313,34 @@ Graphical operating system for:
 - Local application execution
 
 Both editions share the same kernel, security architecture, package model, service infrastructure and AI contracts.
+
+### Catálogo de aplicações nativas
+
+O [catálogo completo](APPLICATIONS.md) define nomes técnicos, inspirações,
+responsabilidades, dependências e critérios de aceite. São requisitos de
+produto; a integração nativa de cada aplicação ainda exige prova no guest.
+
+| Família | Componentes previstos |
+|---|---|
+| Essenciais do Aurora | 12: arquivos, terminal, configurações, monitor, calculadora, relógio, calendário, captura, clipboard, busca, notificações e loja. |
+| RDK Office | 8: Writer, Sheets, Slides, PDF, Notes, Draw, Tasks e Markdown. |
+| Internet e comunicação | 8 aplicações, mais `rdk-web-engine` e `rdk-web-search`. |
+| Multimídia e criatividade | 9 aplicações para reprodução, criação, edição e captura. |
+| Infraestrutura e desenvolvimento | 12 aplicações para código, Git, protocolos, virtualização e operação. |
+| Segurança e privacidade | 10 aplicações e serviços de proteção e administração. |
+| IA | 12 componentes para MOUS, memória, voz, visão, agentes e workflows. |
+| Bibliotecas próprias | 14 APIs compartilhadas, incluindo UI, IPC, arquivos, rede, mídia, ações e SDK. |
+
+O navegador é dividido em `rdk-browser` (interface), `rdk-web-engine`
+(renderização isolada) e `rdk-web-search` (pesquisa sem abrir janela).
+O editor `rdk-audio` é distinto do driver e do serviço de áudio do sistema.
+
+**Fluxo de integração previsto:** “MOUS, crie uma planilha com meus gastos
+mensais, organize por categoria, gere um gráfico e exporte em PDF.”
+O MOUS coordena `rdk-sheets`, a exportação Office, `rdk-pdf`, `rdk-files`
+e `rdk-notify`, com progresso visível, permissões por recurso e resultado
+conferido nos arquivos. O [fluxo detalhado](APPLICATIONS.md#12-fluxo-de-aceite-planilha-gráfico-e-pdf)
+exige cálculos corretos, abertura dos documentos e persistência após reinício.
 
 ## 4. RDK AI Platform
 

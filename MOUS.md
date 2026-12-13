@@ -141,3 +141,14 @@ uma sessão Aurora iniciada pelo `rdk-kernel`. Faltam a pilha gráfica
 do guest, o runtime de serviços Rust em modo usuário, `rdk-audio`
 com captura e reprodução e os serviços listados acima. O cenário
 Palmeiras e e-mail com caixa de teste permanece pendente.
+
+## Catálogo de ações e aplicações
+
+A integração planejada segue [APPLICATIONS.md](APPLICATIONS.md). Pesquisa
+em segundo plano usa rdk-web-search; rdk-browser abre páginas e rdk-web-engine
+isola renderização. O fluxo de gastos coordena rdk-sheets, exportação Office,
+rdk-pdf, rdk-files e rdk-notify com jobs rastreáveis e confirmação por recurso.
+rdk-memory usa namespace lógico /mem/ sujeito a VFS, retenção e privacidade.
+A aparência atual deve seguir graf/SISTEMA_GRAFICO.md, que prevalece sobre
+referências visuais históricas deste documento. Nenhum fluxo está concluído
+sem resultado observado nos serviços reais e evidências no guest.

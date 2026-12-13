@@ -234,3 +234,13 @@ Laranja no host, com teste QML e capturas. O host carecia de Qt.labs.folderlistm
 dependência instalada localmente e acrescentada à CI. Faltam integração da
 ponte de serviços e empacotamento do novo visual; dependências Linux do pacote
 impedem tratar essa execução como desktop nativo do rdk-kernel.
+
+### Backlog de aplicações nativas
+
+Catálogo em APPLICATIONS.md: fundação de SDK/serviços antes dos aplicativos.
+Separar rdk-audio editor de service/audio; exportação Office de rdk-pdf leitor;
+rdk-search de rdk-web-search; memória contextual /mem/ de memória física.
+Office/MOUS exige planilha, gráfico e PDF reais; navegador exige engine isolado
+e serviço de pesquisa independente. Containers/VMs dependem de suporte RDK
+validado, sem presumir Linux. Todas as aplicações seguem os critérios de
+evidência do roadmap; painéis host e respostas simuladas não concluem itens.
