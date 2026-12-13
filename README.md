@@ -41,6 +41,228 @@ The system must remain independent of individual AI vendors and expose a unified
 | PQC signature | ML-DSA-65 |
 | Editions | Server and Desktop |
 
+## Arquitetura completa e estado de integração
+
+O diagrama reúne a implementação atual e a arquitetura de destino. As áreas
+representam fronteiras de execução ou responsabilidades; cada caixa não é,
+necessariamente, um microsserviço independente. Linhas contínuas indicam relações
+presentes no código ou nas provas existentes; linhas pontilhadas indicam
+integrações planejadas ou ainda sem validação completa. Setas representam
+chamadas, dependências e fluxo de dados, não a ordem de inicialização.
+
+| Identificação visual | Significado |
+|---|---|
+| Borda laranja | Funcionalidade demonstrada no guest RV64, com o escopo indicado no nó. |
+| Borda cinza | Código ou protótipo de host; não comprova serviço nativo no guest. |
+| Borda tracejada | Componente ou integração de destino ainda pendente. |
+| Borda âmbar | Prova parcial ou preparação de plataforma. |
+| Borda verde | Validação, evidências e distribuição. |
+
+```mermaid
+flowchart TD
+    USER["Usuário"]
+
+    subgraph HOST["Host de desenvolvimento: protótipos e ferramentas"]
+        direction TB
+        UI["Aurora QML / Qt Quick<br/>Obsidiana e Alvorada"]
+        UX["HUD, dock, janelas, Nexus<br/>Terminal e Central de Controle"]
+        MOUS["MOUS<br/>Interação, estado e contexto"]
+        BRIDGE["Ponte Qt em C++ e núcleo Rust<br/>Processo do protótipo"]
+        VOICE["Voz local no host<br/>Vosk, parecord e espeak"]
+        HOSTOS["APIs do host<br/>Arquivos, métricas e subprocessos"]
+        SNAPSHOT["rdkctl / ponte de diagnóstico<br/>UART e snapshot do guest"]
+        UI --> UX
+        UI --> MOUS
+        UI --> BRIDGE
+        MOUS --> BRIDGE
+        BRIDGE --> VOICE
+        BRIDGE --> HOSTOS
+    end
+
+    subgraph AI["IA: componentes de host e integrações pendentes"]
+        CORE["rdk-ai-core<br/>Contratos, snapshot e política"]
+        GATEWAY["rdk-ai-gateway<br/>Roteamento e caminhos simulados"]
+        ADAPTERS["Adaptadores e payloads<br/>Ollama e NVIDIA"]
+        LOCAL["Inferência local<br/>Ollama externo ao RDK"]
+        CLOUD["Provedores externos<br/>OpenAI, Anthropic e outros"]
+        GATEWAY --> CORE
+        GATEWAY -.-> ADAPTERS
+        ADAPTERS -.-> LOCAL
+        GATEWAY -.-> CLOUD
+    end
+
+    subgraph NATIVE["Arquitetura nativa planejada: sessão e serviços userspace"]
+        SESSION["Gerenciador de sessão Aurora<br/>Identidade e ciclo de vida"]
+        GRAPHICS["Compositor Aurora em Rust<br/>Superfícies, foco e entrada"]
+        QTGUEST["Runtime Qt Quick no guest<br/>Backend gráfico e recursos"]
+        NATIVEMOUS["MOUS nativo<br/>Voz, contexto e cancelamento"]
+        AUDIO["Serviço de áudio e voz local<br/>Captura, STT, TTS e reprodução"]
+        POLICY["Identidade e política de sessão<br/>Permissões, quotas e auditoria"]
+        BROKER["Tool Broker<br/>Ação e alvo autorizados"]
+        CONFIRM["Confirmação específica<br/>Efeitos externos e administrativos"]
+        FILES["Arquivos e VFS<br/>Sistema de arquivos persistente"]
+        NETWORK["Serviço de rede<br/>Sockets de apps, DNS e firewall"]
+        APPS["Aplicações nativas<br/>Navegador, e-mail, notas e planilhas"]
+        SYSTEM["Serviços do sistema<br/>Dispositivos, tempo e energia"]
+        UPDATES["Instalador e pacotes assinados<br/>Atualização, rollback e recuperação"]
+        CRYPTO["Criptografia e confiança<br/>Entropia, chaves, TLS e PQC planejados"]
+        CREDS["Credenciais e segredos<br/>Armazenamento protegido e rotação"]
+        HEALTH["Diagnóstico e auditoria nativos<br/>Saúde, quotas e eventos"]
+        SDK["Runtime e SDK de aplicações<br/>ABI, loader ELF e isolamento"]
+        SESSION -.-> QTGUEST
+        QTGUEST -.-> GRAPHICS
+        SESSION -.-> NATIVEMOUS
+        NATIVEMOUS -.-> AUDIO
+        NATIVEMOUS -.-> GATEWAY
+        NATIVEMOUS -.-> POLICY
+        APPS -.-> POLICY
+        POLICY -.-> BROKER
+        BROKER -.-> CONFIRM
+        CONFIRM -.-> BROKER
+        BROKER -.-> FILES
+        BROKER -.-> NETWORK
+        BROKER -.-> SYSTEM
+        BROKER -.-> APPS
+        BROKER -.-> UPDATES
+        APPS -.-> GRAPHICS
+        GATEWAY -.-> CREDS
+        CREDS -.-> CRYPTO
+        UPDATES -.-> CRYPTO
+        POLICY -.-> HEALTH
+        SYSTEM -.-> HEALTH
+        APPS -.-> SDK
+        APPS -.-> FILES
+        APPS -.-> NETWORK
+    end
+
+    subgraph UMODE["Guest RV64: processos U-mode demonstrados"]
+        INIT["Init supervisor<br/>Eventos, backoff e restart"]
+        CLIENTS["Serviços e clientes de prova<br/>IPC, permissões e concorrência"]
+        INIT --> CLIENTS
+    end
+
+    subgraph KERNEL["rdk-kernel atual: Rust no_std em M-mode, QEMU RV64"]
+        ABI["Traps e syscalls<br/>Validação de buffers e identidade"]
+        CAPS["Handles e capabilities<br/>Direitos, delegação e revogação"]
+        IPC["Endpoints IPC<br/>Filas limitadas e bloqueio/wake"]
+        SCHED["Processos e scheduler<br/>Preempção por timer CLINT"]
+        MEM["Memória física e isolamento PMP<br/>Estruturas Sv39 parciais"]
+        KTODO["Maturidade do kernel pendente<br/>Páginas recuperáveis, ELF, IRQs e SMP"]
+        STORAGE["Serviço de armazenamento no kernel<br/>IPC assíncrono, sessões e recuperação"]
+        NETSTACK["Rede no kernel: smoltcp<br/>DHCPv4, TCP/UDP e IPv6 link-local"]
+        BLOCK["Driver VirtIO Block<br/>DMA, leitura, escrita e flush"]
+        ETHERNET["Driver VirtIO Ethernet<br/>DMA RX/TX e polling limitado"]
+        PROBE["PCI e rdk-usb xHCI<br/>Descoberta e capacidades"]
+        UART["UART<br/>Boot e diagnóstico serial"]
+        ABI --> CAPS
+        CAPS --> IPC
+        IPC --> SCHED
+        ABI --> SCHED
+        SCHED --> MEM
+        MEM -.-> KTODO
+        SCHED -.-> KTODO
+        IPC --> STORAGE
+        STORAGE --> BLOCK
+        SCHED --> NETSTACK
+        NETSTACK --> ETHERNET
+        SCHED --> UART
+    end
+
+    subgraph PORTS["Plataformas e expansão de drivers"]
+        RV["RV64 QEMU virt<br/>Boot e serviços validados"]
+        ARM["AArch64 QEMU virt<br/>Entrada inicial: stack, BSS e PL011"]
+        X86["x86-64 Intel e AMD<br/>Boot, UEFI, APIC e port pendentes"]
+        DEVICES["Drivers restantes<br/>Vídeo, HID, áudio, NVMe e energia"]
+        EDID["rdk-hdmi<br/>Parser EDID isolado"]
+        HW["Hardware físico<br/>Homologação por CPU e dispositivo"]
+        RV -.-> ARM
+        RV -.-> X86
+        EDID -.-> DEVICES
+        DEVICES -.-> HW
+        X86 -.-> HW
+        ARM -.-> HW
+    end
+
+    subgraph QA["Construção, observabilidade e distribuição"]
+        CI["GitHub Actions<br/>Rust, RV64, armazenamento, AArch64 e Qt"]
+        EVIDENCE["UART, capturas e PoCs<br/>Commit, plataforma e resultado"]
+        RELEASE["Artefatos e GitHub Releases<br/>Publicação condicionada à CI"]
+        PVE["Proxmox<br/>Preflight validado; boot nativo pendente"]
+        CI --> EVIDENCE
+        CI --> RELEASE
+        PVE -.-> X86
+        PVE -.-> RV
+    end
+
+    USER --> UI
+    USER -.-> SESSION
+    BRIDGE -.-> SNAPSHOT
+    SNAPSHOT --> UART
+    SNAPSHOT -.-> UI
+    UI -.-> QTGUEST
+    MOUS -.-> NATIVEMOUS
+    GRAPHICS -.-> ABI
+    AUDIO -.-> ABI
+    SDK -.-> ABI
+    FILES -.-> ABI
+    NETWORK -.-> ABI
+    SYSTEM -.-> ABI
+    UPDATES -.-> ABI
+    INIT -.-> SESSION
+    INIT --> ABI
+    CLIENTS --> ABI
+    BLOCK --> RV
+    ETHERNET --> RV
+    PROBE --> RV
+    UART --> RV
+    RV --> EVIDENCE
+    CI --> RV
+    CI --> ARM
+    CI --> UI
+    CI --> CORE
+    RELEASE -.-> UPDATES
+
+    classDef guest fill:#11141C,stroke:#FF7A18,color:#F4F6FB;
+    classDef host fill:#171B25,stroke:#9AA6BA,color:#F4F6FB;
+    classDef planned fill:#0A0C12,stroke:#5E697B,color:#9AA6BA,stroke-dasharray:5 4;
+    classDef early fill:#1E2430,stroke:#FFC24B,color:#F4F6FB;
+    classDef evidence fill:#11141C,stroke:#46D6A0,color:#F4F6FB;
+    class ABI,CAPS,IPC,SCHED,MEM,STORAGE,NETSTACK,BLOCK,ETHERNET,PROBE,UART,INIT,CLIENTS,RV guest;
+    class UI,UX,MOUS,BRIDGE,VOICE,HOSTOS,SNAPSHOT,CORE,GATEWAY,ADAPTERS host;
+    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,NETWORK,APPS,SYSTEM,UPDATES,SDK,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
+    class ARM,EDID,PVE early;
+    class CI,EVIDENCE,RELEASE evidence;
+```
+
+**Fronteiras que precisam ser preservadas:**
+
+- A interface, o MOUS e os provedores de IA não recebem acesso direto a DMA ou
+  hardware. Na arquitetura nativa, ações passam por autorização e contratos IPC;
+  capabilities e buffers são verificados pelo kernel.
+- Confirmações devem estar vinculadas à ação e ao alvo. Conteúdo de páginas,
+  arquivos, e-mails e respostas de IA permanece dado sem autoridade para executar
+  operações. A política do serviço responsável continua obrigatória.
+- O serviço de armazenamento e a pilha de rede atuais residem no kernel. Sua
+  presença não comprova a separação em microsserviços userspace. Armazenamento
+  tem IPC assíncrono e recuperação testada; a rede ainda não oferece a API
+  completa de sockets para aplicações nativas.
+- Qt, voz, subprocessos e métricas do protótipo usam o host. A ponte de snapshot
+  não equivale à execução nativa do Aurora no guest. A execução de shell no host
+  também não comprova isolamento por capabilities do RDK.
+- O gateway tem caminhos simulados e adaptadores parciais. Um nome de provedor,
+  variável de ambiente ou política PQC não comprova uma chamada externa nem um
+  túnel criptográfico funcional. Inferência e efeitos externos exigem validação
+  nos serviços correspondentes.
+- AArch64 comprova apenas a entrada inicial; x86-64 Intel/AMD, instalação em
+  disco, Aurora nativo e homologação física permanecem etapas independentes.
+  CI verde não fecha esses critérios automaticamente.
+
+Fontes: [roadmap](ROADMAP.md), [IPC e capabilities](docs/capabilities.md),
+[ABI](docs/abi.md), [armazenamento](docs/storage-ipc.md),
+[recuperação](docs/evidence/storage-recovery.md), [rede](docs/network.md),
+[MOUS](MOUS.md), [padrão gráfico oficial](graf/SISTEMA_GRAFICO.md) e
+[preflight Proxmox](docs/evidence/pve-preflight.md).
+
 ## 3. Product Editions
 
 ### RDK OS Server
