@@ -244,3 +244,11 @@ Office/MOUS exige planilha, gráfico e PDF reais; navegador exige engine isolado
 e serviço de pesquisa independente. Containers/VMs dependem de suporte RDK
 validado, sem presumir Linux. Todas as aplicações seguem os critérios de
 evidência do roadmap; painéis host e respostas simuladas não concluem itens.
+
+### Backlog RDK Search
+
+Contratos e matriz de aceite em RDK_SEARCH.md. Ainda faltam sockets userspace,
+DNS/TLS nativos, adaptadores de conteúdo, crawler isolado, índices, ranking,
+semântica e síntese MOUS integrada ao guest. Provar tratamento de timeouts,
+fallback, URLs/redirects privados, nomes ambíguos e revogação. Provedores DNS
+não são fontes de pesquisa. Não marcar o pipeline como entregue por catálogo.

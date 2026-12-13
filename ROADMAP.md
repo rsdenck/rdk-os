@@ -925,3 +925,19 @@ decomposição técnica. Ordem: fundação/SDK, essenciais, Office e fluxo MOUS,
 internet, comunicação, mídia e expansão de desenvolvimento/IA. Dependências
 de segurança acompanham todas as frentes. Não criar um processo por biblioteca
 sem necessidade de isolamento. Temas oficiais: Obsidiana e Alvorada, acento laranja.
+
+### RDK Search: pesquisa nativa coordenada pelo MOUS
+
+Adotado [RDK_SEARCH.md](RDK_SEARCH.md): rdk-search passa a motor central;
+rdk-web-search é a fachada web, e Nexus seu cliente de busca universal.
+Componentes adicionais: crawler, index, rank, semantic, dns e research.
+Resolvedores indicados: Cloudflare, Google, Quad9, OpenDNS e AdGuard, com
+preferência/fallback configuráveis; DNS não fornece resultados de conteúdo.
+
+Ordem: sockets/DNS/TLS nativos, contratos de jobs, pesquisa federada, coleta
+isolada e índice, ranking/semântica, síntese MOUS e integração Aurora.
+Aceite: fontes independentes reais, referências preservadas, desambiguação,
+cache/fallback/timeout, quotas/cancelamento, destino privado recusado sem
+capability, revogação e resultado parcial em falha. Autonomia cobre recursos
+disponíveis e autorizados. Não afirmar exaustividade nem pesquisa concluída
+com respostas simuladas, nomes de provedores ou apenas documentação.

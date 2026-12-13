@@ -152,3 +152,14 @@ rdk-memory usa namespace lógico /mem/ sujeito a VFS, retenção e privacidade.
 A aparência atual deve seguir graf/SISTEMA_GRAFICO.md, que prevalece sobre
 referências visuais históricas deste documento. Nenhum fluxo está concluído
 sem resultado observado nos serviços reais e evidências no guest.
+
+## Pesquisa autônoma RDK Search
+
+A direção de pesquisa está em [RDK_SEARCH.md](RDK_SEARCH.md). rdk-research
+decompõe a intenção e compara evidências; rdk-search coordena índices e
+provedores, via fachada rdk-web-search. Crawler, indexador, ranking e pesquisa
+semântica preservam fontes. rdk-dns resolve nomes sem agir como buscador.
+Autonomia significa usar os conectores e dados autorizados pelo usuário,
+com quotas, cancelamento, privacidade e indicação das lacunas de cobertura.
+O exemplo sobre pessoa e trabalhos de Linux é requisito de aceite futuro,
+sem atribuir trabalhos ou identidades a alguém antes de consultar evidências.

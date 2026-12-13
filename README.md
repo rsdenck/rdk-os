@@ -111,7 +111,15 @@ flowchart TD
         SECURITY["Segurança e privacidade<br/>Vault, Auth, Firewall e Backup"]
         AIAPPS["Aplicações e serviços de IA<br/>Memory, Vision, Workflows e Context"]
         WEBENGINE["rdk-web-engine<br/>Conteúdo web em processos isolados"]
-        WEBSEARCH["rdk-web-search<br/>Consulta, fontes e múltiplos provedores"]
+        WEBSEARCH["rdk-web-search<br/>Fachada de consulta web"]
+        SEARCHCORE["rdk-search<br/>Motor central de pesquisa"]
+        RESEARCH["rdk-research<br/>Plano, evidências e síntese"]
+        CRAWLER["rdk-crawler<br/>Coleta de páginas autorizadas"]
+        INDEX["rdk-index<br/>Índices públicos e locais separados"]
+        RANK["rdk-rank<br/>Relevância e procedência"]
+        SEMANTIC["rdk-semantic<br/>Recuperação por significado"]
+        DNS["rdk-dns<br/>Resolução, cache e fallback"]
+        SEARCHPROVIDERS["Provedores de pesquisa e APIs<br/>Fontes externas configuradas"]
         ACTIONS["rdk-actions / rdk-workflows<br/>Ações tipadas e jobs assíncronos"]
         SYSTEM["Serviços do sistema<br/>Dispositivos, tempo e energia"]
         UPDATES["Instalador e pacotes assinados<br/>Atualização, rollback e recuperação"]
@@ -143,8 +151,21 @@ flowchart TD
         APPS -.-> AIAPPS
         INTERNET -.-> WEBENGINE
         WEBENGINE -.-> NETWORK
-        NATIVEMOUS -.-> WEBSEARCH
-        WEBSEARCH -.-> NETWORK
+        NATIVEMOUS -.-> RESEARCH
+        RESEARCH -.-> WEBSEARCH
+        RESEARCH -.-> GATEWAY
+        WEBSEARCH -.-> SEARCHCORE
+        SEARCHCORE -.-> SEARCHPROVIDERS
+        SEARCHCORE -.-> INDEX
+        SEARCHCORE -.-> SEMANTIC
+        SEMANTIC -.-> INDEX
+        SEARCHCORE -.-> CRAWLER
+        CRAWLER -.-> NETWORK
+        NETWORK -.-> DNS
+        CRAWLER -.-> WEBENGINE
+        CRAWLER -.-> INDEX
+        SEARCHCORE -.-> RANK
+        RANK -.-> RESEARCH
         NATIVEMOUS -.-> ACTIONS
         ACTIONS -.-> POLICY
         ACTIONS -.-> BROKER
@@ -254,7 +275,7 @@ flowchart TD
     classDef evidence fill:#11141C,stroke:#46D6A0,color:#F4F6FB;
     class ABI,CAPS,IPC,SCHED,MEM,STORAGE,NETSTACK,BLOCK,ETHERNET,PROBE,UART,INIT,CLIENTS,RV guest;
     class UI,UX,MOUS,BRIDGE,VOICE,HOSTOS,SNAPSHOT,CORE,GATEWAY,ADAPTERS host;
-    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
+    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,AUDIO,POLICY,BROKER,CONFIRM,FILES,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,SEARCHCORE,RESEARCH,CRAWLER,INDEX,RANK,SEMANTIC,DNS,SEARCHPROVIDERS,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
     class ARM,EDID,PVE early;
     class CI,EVIDENCE,RELEASE evidence;
 ```
@@ -324,7 +345,7 @@ produto; a integração nativa de cada aplicação ainda exige prova no guest.
 |---|---|
 | Essenciais do Aurora | 12: arquivos, terminal, configurações, monitor, calculadora, relógio, calendário, captura, clipboard, busca, notificações e loja. |
 | RDK Office | 8: Writer, Sheets, Slides, PDF, Notes, Draw, Tasks e Markdown. |
-| Internet e comunicação | 8 aplicações, mais `rdk-web-engine` e `rdk-web-search`. |
+| Internet e comunicação | 8 aplicações, mais engine/fachada web e seis componentes internos do RDK Search. |
 | Multimídia e criatividade | 9 aplicações para reprodução, criação, edição e captura. |
 | Infraestrutura e desenvolvimento | 12 aplicações para código, Git, protocolos, virtualização e operação. |
 | Segurança e privacidade | 10 aplicações e serviços de proteção e administração. |
@@ -332,7 +353,7 @@ produto; a integração nativa de cada aplicação ainda exige prova no guest.
 | Bibliotecas próprias | 14 APIs compartilhadas, incluindo UI, IPC, arquivos, rede, mídia, ações e SDK. |
 
 O navegador é dividido em `rdk-browser` (interface), `rdk-web-engine`
-(renderização isolada) e `rdk-web-search` (pesquisa sem abrir janela).
+(renderização isolada) e `rdk-web-search` (fachada web do motor `rdk-search`).
 O editor `rdk-audio` é distinto do driver e do serviço de áudio do sistema.
 
 **Fluxo de integração previsto:** “MOUS, crie uma planilha com meus gastos
@@ -341,6 +362,18 @@ O MOUS coordena `rdk-sheets`, a exportação Office, `rdk-pdf`, `rdk-files`
 e `rdk-notify`, com progresso visível, permissões por recurso e resultado
 conferido nos arquivos. O [fluxo detalhado](APPLICATIONS.md#12-fluxo-de-aceite-planilha-gráfico-e-pdf)
 exige cálculos corretos, abertura dos documentos e persistência após reinício.
+
+### RDK Search e autonomia de pesquisa
+
+O [subsistema RDK Search](RDK_SEARCH.md) define motor, crawler, índice,
+ranking, pesquisa semântica, DNS e inteligência de pesquisa. O MOUS poderá
+pesquisar sem abrir o navegador, usando conectores disponíveis e autorizados,
+comparar evidências e responder com fontes e lacunas explícitas.
+
+Resolvedores como `1.1.1.1`, `8.8.8.8` e `9.9.9.9` resolvem nomes de domínio;
+não são motores de conteúdo. A política configura preferência e fallback.
+Acesso a dados privados e uso de inferência remota exigem o escopo autorizado.
+Este pipeline é planejado e ainda exige implementação e PoC nativa.
 
 ## 4. RDK AI Platform
 

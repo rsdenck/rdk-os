@@ -25,7 +25,7 @@ a interface Aurora segue QML/Qt Quick e o padrão gráfico oficial.
 | Calendário | `rdk-calendar` | GNOME Calendar |
 | Captura de tela | `rdk-capture` | Flameshot |
 | Área de transferência | `rdk-clipboard` | CopyQ |
-| Pesquisa universal | `rdk-search` | KRunner, Albert |
+| Motor de busca e pesquisa universal | `rdk-search` | KRunner, Albert (interface de busca) |
 | Notificações | `rdk-notify` | Dunst |
 | Loja de aplicativos | `rdk-store` | KDE Discover |
 
@@ -148,13 +148,21 @@ handles para serviços autorizados, nunca acesso implícito ao kernel ou DMA.
 |---|---|
 | `rdk-browser` | Interface, abas, navegação, sessão, downloads e permissões do usuário. |
 | `rdk-web-engine` | Renderização e execução de conteúdo web não confiável em processos isolados, com memória e acesso a recursos limitados. |
-| `rdk-web-search` | Serviço de consulta para MOUS e aplicações, com provedores intercambiáveis, fontes, cache e política de dados. Pode operar sem janela do navegador. |
+| `rdk-web-search` | Fachada/API web do motor rdk-search para MOUS e aplicações. Pode operar sem janela do navegador. |
 
 `rdk-web-search` pesquisa e devolve resultados estruturados com URL, título,
 origem e data. `rdk-browser` abre o resultado apenas quando solicitado ou
 exigido pela tarefa. O mecanismo web não é a autoridade para executar ações
 no sistema. Cookies, credenciais e sessões de navegação são separados por
 perfil; o MOUS não recebe acesso irrestrito a eles.
+
+### 9.1 Subsistema RDK Search
+
+O motor usa seis componentes internos adicionais: `rdk-crawler`, `rdk-index`,
+`rdk-rank`, `rdk-semantic`, `rdk-dns` e `rdk-research`. Eles são backlog de
+infraestrutura, não seis aplicativos gráficos já entregues. DNS resolve
+nomes; pesquisa recupera conteúdo de fontes e índices. O MOUS coordena o
+escopo autorizado e a síntese conforme [RDK_SEARCH.md](RDK_SEARCH.md).
 
 ## 10. Nomes e fronteiras de serviço
 
@@ -165,9 +173,10 @@ perfil; o MOUS não recebe acesso irrestrito a eles.
 - `rdk-remote` oferece uma experiência de acesso remoto; `rdk-connect` é o
   cliente de protocolos RDP/VNC. Compartilhar bibliotecas sem duplicar
   protocolos, credenciais ou política de autorização.
-- `rdk-search` é a busca universal da sessão; `rdk-web-search` pesquisa na web;
-  `rdk-knowledge` indexa documentos autorizados. A interface pode reuni-los,
-  mantendo origem, escopo e permissão de cada resultado.
+- `rdk-search` é o motor central, consumido pela busca universal do Nexus.
+  `rdk-web-search` é sua fachada de consulta web; `rdk-knowledge` indexa
+  documentos autorizados. Manter origem, escopo e permissão por resultado.
+  A arquitetura detalhada está em [RDK_SEARCH.md](RDK_SEARCH.md).
 - `rdk-memory` guarda memória contextual. O namespace lógico `/mem/` ainda
   depende de VFS, isolamento por usuário, quotas e persistência. Não é acesso
   à memória física do kernel. Retenção, inspeção, exportação e exclusão pelo
