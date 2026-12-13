@@ -1,0 +1,19 @@
+   Compiling rdkfs v0.1.0 (/opt/rdkos/rdk-os/rdkfs)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.16s
+     Running unittests src/lib.rs (target/debug/deps/rdkfs-356016af3fa21499)
+
+running 5 tests
+test tests::crc_matches_known_ieee_vector ... ok
+test tests::rejects_truncation_and_bad_geometry ... ok
+test tests::roundtrip_and_wire_layout ... ok
+test tests::rejects_unsupported_semantics_even_with_valid_checksum ... ok
+test tests::detects_each_single_byte_corruption ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+
+   Doc-tests rdkfs
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
