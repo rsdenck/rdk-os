@@ -64,3 +64,39 @@ reset recusado, orçamento esgotado e revogação durante DMA ainda precisam de
 injeção de falhas específica. A prova atual cobre timeout de leitura, reset
 bem-sucedido, concorrência, contrapressão e persistência. Essas limitações
 impedem declarar recuperação completa de todos os modos de falha.
+
+## Política de recuperação validada (suíte de falhas)
+
+A suíte `RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh` executa o mesmo serviço e
+transporte DMA com um disco descartável assinado. Ela injeta falhas de observação
+de conclusão e de confirmação de reset; não altera o disco do usuário.
+
+- Revogação na fila impede publicação de DMA. Revogação após publicação impede
+  entrega de dados; não desfaz uma escrita já enviada. Resultado de escrita ou
+  flush nessa situação é tratado como incerto (status 8).
+- Saída do cliente cancela pedidos ainda enfileirados, apaga a montagem e fecha
+  somente seu endpoint. Se houver DMA em voo, o slot fica retido até conclusão
+  ou reset; a resposta não é enviada a outro processo. O endpoint é coletado
+  depois da remoção dos handles pelo ciclo de vida do processo.
+- Conclusão malformada é recusada antes da entrega e exige reset confirmado.
+- Timeout de escrita ou flush não é repetido. A montagem é consumida e descartada.
+  O cliente deve reconciliar o estado antes de decidir uma nova operação.
+- O orçamento é de três recuperações por boot. Depois disso, novos pedidos e
+  pedidos já enfileirados terminam com indisponibilidade. Reset recusado mantém
+  DMA reservado e serviço offline; não há reativação automática insegura.
+- Logs UART incluem causa, operação e número de recuperações. Causas do driver:
+  0 unsupported, 1 read-only, 2 bounds, 3 timeout, 4 device, 5 invalid completion,
+  6 busy. O resultado funcional continua no status IPC.
+
+Na suíte de falhas, o harness interno chama o mesmo poll do serviço durante o
+boot e usa identidades/handles reais do kernel. A suíte assíncrona separada
+valida os clientes U-mode sob timer. As reposições de orçamento e reativação
+manual do dispositivo na suíte são exclusivas do harness de teste; produção
+permanece offline depois da falha terminal.
+
+Limites de homologação: matriz validada em QEMU RV64, um hart e VirtIO MMIO.
+Faltam homologação em hardware/PVE, interrupções VirtIO, hotplug e SMP. Não há
+prova de proteção contra DMA hostil nem durabilidade diante de energia física.
+A suíte cobre os modos definidos acima, sem representar todos os defeitos
+possíveis de dispositivos. Administração de reset e consulta de saúde por IPC
+continuam no backlog. Ver docs/evidence/storage-recovery.md.

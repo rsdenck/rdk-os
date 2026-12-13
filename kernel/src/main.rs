@@ -369,6 +369,7 @@ fn restart_service(plan: service::RestartPlan) -> Option<u32> {
 
 #[cfg(not(test))]
 fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
+    storage_service::client_exit(pid);
     proc::proc_set_state(pid, ProcState::Exited);
     let notice = if faulted { service::faulted(pid) } else { service::clean_exit(pid); None };
     let next = proc::schedule_next(pid);
@@ -609,6 +610,8 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_line("RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST");
 
     drivers::probe();
+    #[cfg(feature="storage-recovery-selftest")]
+    storage_service::recovery_selftest(cli_pid);
     net::init();
     timer_init();
     uart_write_line("RDK:BOOT:OK");

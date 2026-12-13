@@ -850,3 +850,14 @@ automática de escrita incerta. Reset exige confirmação antes de reutilizar
 DMA; limite de três recuperações por boot. Ver docs/storage-ipc.md.
 Pendentes: IRQ, sessões dinâmicas, reset recusado/orçamento esgotado e
 revogação em voo sob injeção de falhas. Não declarar recuperação completa.
+
+### M006: matriz de recuperação com falhas injetadas
+
+Suíte QEMU no serviço real valida revogação em fila/em voo, cancelamento em
+fila, saída durante DMA, conclusão malformada, escrita e flush incertos sem
+replay, descarte de montagem, orçamento esgotado, drenagem offline e reset
+recusado sem nova submissão DMA. Logs com causa/operação/recuperações.
+Encerramento do cliente passa a liberar sessão/endpoint após conclusão segura.
+Regressão integrada à CI; política em docs/storage-ipc.md. Hardware/PVE, IRQ,
+SMP, hotplug e administração de saúde/reset por IPC seguem pendentes.
+A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.

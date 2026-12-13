@@ -217,6 +217,25 @@ mod runtime {
             Ok(())
         }
     }
+    pub fn client_exit(pid: u32) {
+        unsafe {
+            for (slot, s) in (&mut *(&raw mut SESSIONS)).iter_mut().enumerate() {
+                if s.pid != pid {
+                    continue;
+                }
+                s.pending = false;
+                s.mask = 0;
+                s.staging.fill(0);
+                s.bytes.fill(0);
+                ipc::close_owned(s.endpoint, s.owner);
+                if ACTIVE.is_some_and(|(i, _, _)| i == slot) {
+                    s.pid = 0;
+                } else {
+                    *s = Session::EMPTY;
+                }
+            }
+        }
+    }
     fn reply(s: &Session, status: u8, header: &[u8; 16], data: Option<&[u8; 512]>) {
         let mut bytes = [0u8; 81];
         bytes[0] = status;
@@ -253,7 +272,13 @@ mod runtime {
                             rights(&s).is_some_and(|r| r & if op == OP_READ { 1 } else { 2 } != 0);
                         reply(
                             &s,
-                            if allowed { 0 } else { 1 },
+                            if allowed {
+                                0
+                            } else if op == OP_READ {
+                                1
+                            } else {
+                                8
+                            },
                             &header,
                             if allowed && op == OP_READ {
                                 Some(&data)
@@ -262,6 +287,15 @@ mod runtime {
                             },
                         );
                     } else {
+                        if let Err(error) = result {
+                            crate::uart::uart_write_str("RDK:STORAGE:ERROR:CAUSE=");
+                            crate::uart::uart_write_hex(error as usize);
+                            crate::uart::uart_write_str(" OP=");
+                            crate::uart::uart_write_hex(op as usize);
+                            crate::uart::uart_write_str(" RECOVERIES=");
+                            crate::uart::uart_write_hex(RECOVERIES as usize);
+                            crate::uart::uart_write_line("");
+                        }
                         // Writes/flushes are never replayed after uncertain completion.
                         reply(&s, if op == OP_READ { 6 } else { 8 }, &header, None);
                         for session in sessions.iter_mut() {
@@ -279,6 +313,9 @@ mod runtime {
                         } else {
                             "RDK:STORAGE:RECOVERED"
                         });
+                    }
+                    if sessions[slot].pid == 0 {
+                        sessions[slot] = Session::EMPTY;
                     }
                 } else {
                     return;
@@ -368,7 +405,7 @@ mod runtime {
             }
         }
     }
-    #[cfg(feature = "storage-selftest")]
+    #[cfg(any(feature = "storage-selftest", feature = "storage-recovery-selftest"))]
     pub fn test_write_handle(client: u32) -> u32 {
         let endpoint = unsafe {
             (&*(&raw const SESSIONS))
@@ -387,6 +424,212 @@ mod runtime {
                 rights: 4 | 8 | 1 | 2,
             })
             .unwrap()
+    }
+    #[cfg(feature = "storage-recovery-selftest")]
+    pub fn recovery_selftest(client: u32) {
+        use crate::drivers::virtio_block as disk;
+        unsafe {
+            let slot = (&*(&raw const SESSIONS))
+                .iter()
+                .position(|s| s.pid == client)
+                .unwrap();
+            let endpoint = SESSIONS[slot].endpoint;
+            let h = test_write_handle(client);
+            fn request(op: u8, sector: u64) -> [u8; 16] {
+                let mut b = [0; 16];
+                b[0] = op;
+                b[8..].copy_from_slice(&sector.to_le_bytes());
+                b
+            }
+            fn drain(ep: u32) -> VecReply {
+                let start = unsafe { core::ptr::read_volatile(0x0200_bff8 as *const u64) };
+                loop {
+                    poll();
+                    let mut b = [0u8; 81];
+                    match ipc::recv(ep, b.as_mut_ptr(), 81) {
+                        Ok(n) => return VecReply { bytes: b, len: n },
+                        Err(ipc::IPCError::NoMessages) => {}
+                        Err(_) => panic!("recovery reply lost"),
+                    }
+                    assert!(
+                        unsafe { core::ptr::read_volatile(0x0200_bff8 as *const u64) }
+                            .wrapping_sub(start)
+                            < 40_000_000,
+                        "recovery deadline"
+                    );
+                }
+            }
+            struct VecReply {
+                bytes: [u8; 81],
+                len: usize,
+            }
+            // Require the complete disposable-disk signature before writes.
+            let mut guard = [0; 512];
+            disk::read_sector(0, &mut guard).expect("guard read");
+            assert_eq!(&guard[..17], b"RDK-BLOCK-TEST-v1");
+            let read = request(OP_READ, 0);
+            // Revocation while queued must prevent DMA entirely.
+            submit(endpoint, client, h, 15, &read).unwrap();
+            proc::proc_get_mut(client)
+                .unwrap()
+                .handle_table
+                .remove(h)
+                .unwrap();
+            let before = disk::submissions();
+            assert_eq!(drain(endpoint).bytes[0], 1);
+            assert_eq!(disk::submissions(), before);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_QUEUED:OK");
+            let h = test_write_handle(client);
+            // Remove the actual handle after DMA publication, before delivery.
+            submit(endpoint, client, h, 15, &read).unwrap();
+            poll();
+            assert!(ACTIVE.is_some());
+            proc::proc_get_mut(client)
+                .unwrap()
+                .handle_table
+                .remove(h)
+                .unwrap();
+            let denied = drain(endpoint);
+            assert_eq!(denied.len, 1);
+            assert_eq!(denied.bytes[0], 1);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_ACTIVE:OK");
+            let h = test_write_handle(client);
+            let queued = proc::proc_create().unwrap();
+            let queued_handle = open(SESSIONS[slot].owner, queued);
+            let queued_ep = (&*(&raw const SESSIONS))
+                .iter()
+                .find(|s| s.pid == queued)
+                .unwrap()
+                .endpoint;
+            assert!(!ipc::close_owned(queued_ep, u32::MAX));
+            let before = disk::submissions();
+            submit(queued_ep, queued, queued_handle, 13, &read).unwrap();
+            client_exit(queued);
+            proc::proc_exit(queued);
+            poll();
+            assert_eq!(disk::submissions(), before);
+            assert!(ipc::get_endpoint(queued_ep).is_none());
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:CANCEL_QUEUED:OK");
+            // A dead client cannot strand pending work or retain its DMA slot.
+            let dead = proc::proc_create().unwrap();
+            let dead_handle = open(SESSIONS[slot].owner, dead);
+            let dead_slot = (&*(&raw const SESSIONS))
+                .iter()
+                .position(|s| s.pid == dead)
+                .unwrap();
+            let dead_ep = SESSIONS[dead_slot].endpoint;
+            submit(dead_ep, dead, dead_handle, 13, &read).unwrap();
+            poll();
+            assert!(ACTIVE.is_some_and(|(i, _, _)| i == dead_slot));
+            client_exit(dead);
+            proc::proc_exit(dead);
+            while ACTIVE.is_some() {
+                poll();
+            }
+            assert_eq!(SESSIONS[dead_slot].endpoint, 0);
+            assert!(ipc::get_endpoint(dead_ep).is_none());
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:CLIENT_EXIT:OK");
+            // Corrupt observed completion ID exercises the production validator.
+            submit(endpoint, client, h, 15, &read).unwrap();
+            poll();
+            disk::inject_invalid_completion();
+            assert_eq!(drain(endpoint).bytes[0], 6);
+            assert!(!OFFLINE);
+            submit(endpoint, client, h, 15, &read).unwrap();
+            assert_eq!(drain(endpoint).len, 81);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:INVALID_COMPLETION:OK");
+            // Each independent fault-budget scenario begins at a fresh budget.
+            RECOVERIES = 0;
+            // Stage one complete sector through IPC; confirm only one write DMA.
+            for chunk in 0..8 {
+                let mut b = [0u8; 80];
+                b[..16].copy_from_slice(&request(4, 2));
+                b[1] = chunk;
+                for (i, byte) in b[16..].iter_mut().enumerate() {
+                    *byte = ((chunk as usize * 64 + i) as u8) ^ 0xa5;
+                }
+                submit(endpoint, client, h, 15, &b).unwrap();
+                assert_eq!(drain(endpoint).bytes[0], 0);
+            }
+            let write = request(OP_WRITE, 2);
+            let before = disk::submissions();
+            submit(endpoint, client, h, 15, &write).unwrap();
+            poll();
+            disk::inject_failure();
+            assert_eq!(drain(endpoint).bytes[0], 8);
+            assert_eq!(disk::submissions(), before + 1, "write was replayed");
+            submit(endpoint, client, h, 15, &write).unwrap();
+            assert_eq!(drain(endpoint).bytes[0], 7, "stale staging survived");
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:WRITE_UNCERTAIN:NO_REPLAY:OK");
+            // Independent read verifies service usability after reset.
+            submit(endpoint, client, h, 15, &read).unwrap();
+            assert_eq!(drain(endpoint).len, 81);
+            let flush = request(OP_FLUSH, 0);
+            let before = disk::submissions();
+            submit(endpoint, client, h, 15, &flush).unwrap();
+            poll();
+            disk::inject_failure();
+            assert_eq!(drain(endpoint).bytes[0], 8);
+            assert_eq!(disk::submissions(), before + 1);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:FLUSH_UNCERTAIN:NO_REPLAY:OK");
+            // Use last allowed reset; next failure must reach terminal offline.
+            submit(endpoint, client, h, 15, &read).unwrap();
+            poll();
+            disk::inject_failure();
+            assert_eq!(drain(endpoint).bytes[0], 6);
+            assert_eq!(RECOVERIES, 3);
+            assert!(!OFFLINE);
+            submit(endpoint, client, h, 15, &read).unwrap();
+            poll();
+            let peer = (&*(&raw const SESSIONS))
+                .iter()
+                .find(|s| s.endpoint != 0 && s.pid != client && s.pid != 0)
+                .copied()
+                .unwrap();
+            let peer_handle = proc::proc_get(peer.pid).unwrap().tf.a0 as u32;
+            submit(peer.endpoint, peer.pid, peer_handle, 13, &read).unwrap();
+            disk::inject_failure();
+            assert_eq!(drain(endpoint).bytes[0], 6);
+            assert!(OFFLINE);
+            assert_eq!(drain(peer.endpoint).bytes[0], 4);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:DRAIN_OFFLINE:OK");
+            let before = disk::submissions();
+            submit(endpoint, client, h, 15, &read).unwrap();
+            assert_eq!(drain(endpoint).bytes[0], 4);
+            assert_eq!(before, disk::submissions());
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:BUDGET_OFFLINE:OK");
+            // Test fixture restores a confirmed reset, then simulates its refusal.
+            assert!(disk::recover());
+            OFFLINE = false;
+            RECOVERIES = 0;
+            submit(endpoint, client, h, 15, &read).unwrap();
+            poll();
+            disk::inject_failure();
+            disk::refuse_reset(true);
+            assert_eq!(drain(endpoint).bytes[0], 6);
+            assert!(OFFLINE);
+            let before = disk::submissions();
+            submit(endpoint, client, h, 15, &read).unwrap();
+            assert_eq!(drain(endpoint).bytes[0], 4);
+            assert_eq!(
+                before,
+                disk::submissions(),
+                "DMA reused without reset acknowledgement"
+            );
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:RESET_REFUSED:OK");
+            disk::refuse_reset(false);
+            assert!(disk::recover());
+            OFFLINE = false;
+            RECOVERIES = 0;
+            submit(endpoint, client, h, 15, &read).unwrap();
+            assert_eq!(drain(endpoint).len, 81);
+            proc::proc_get_mut(client)
+                .unwrap()
+                .handle_table
+                .remove(h)
+                .unwrap();
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:SUITE:OK");
+        }
     }
 }
 #[cfg(not(test))]

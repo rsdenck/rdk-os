@@ -112,8 +112,9 @@ fn ticks() -> u64 {
     unsafe { ptr::read_volatile(0x0200_bff8 as *const u64) }
 }
 
-#[derive(Debug, PartialEq)]
-enum Error {
+#[derive(Debug, PartialEq, Clone, Copy)]
+#[repr(u8)]
+pub(crate) enum Error {
     Unsupported,
     ReadOnly,
     Bounds,
@@ -223,13 +224,17 @@ impl Block {
             ptr::addr_of_mut!((*q).avail.idx).write_volatile(expected);
             fence();
             write(self.base, 0x50, 0);
+            #[cfg(feature = "storage-recovery-selftest")]
+            {
+                SUBMISSIONS += 1;
+            }
             self.active = Some((kind, ticks()));
         }
         Ok(())
     }
     fn complete(&mut self, data: &mut [u8; 512]) -> Option<Result<(), Error>> {
         let (kind, started) = self.active?;
-        #[cfg(feature = "storage-selftest")]
+        #[cfg(any(feature = "storage-selftest", feature = "storage-recovery-selftest"))]
         unsafe {
             if FORCE_TIMEOUT {
                 if ticks().wrapping_sub(started) <= 20_000_000 {
@@ -258,7 +263,12 @@ impl Block {
             }
             fence();
             self.active = None;
-            let used = ptr::addr_of!((*q).used.ring[self.index as usize % 8]).read_volatile();
+            let mut used = ptr::addr_of!((*q).used.ring[self.index as usize % 8]).read_volatile();
+            #[cfg(feature = "storage-recovery-selftest")]
+            if FORCE_INVALID {
+                used.id = u32::MAX;
+                FORCE_INVALID = false;
+            }
             if ptr::addr_of!((*q).used.idx).read_volatile() != self.index.wrapping_add(1)
                 || used.id != 0
                 || used.len != if kind == 0 { 513 } else { 1 }
@@ -372,22 +382,16 @@ pub fn flush() -> Result<(), ()> {
 }
 
 /// Nonblocking runtime submission; no waiting or borrowed DMA buffer survives.
-pub fn begin(kind: u32, sector: u64, data: &mut [u8; 512]) -> Result<(), ()> {
+pub fn begin(kind: u32, sector: u64, data: &mut [u8; 512]) -> Result<(), Error> {
     unsafe {
         (&mut *(&raw mut DEVICE))
             .as_mut()
-            .ok_or(())?
+            .ok_or(Error::Device)?
             .begin(kind, sector, data)
-            .map_err(|_| ())
     }
 }
-pub fn complete(data: &mut [u8; 512]) -> Option<Result<(), ()>> {
-    unsafe {
-        (&mut *(&raw mut DEVICE))
-            .as_mut()?
-            .complete(data)
-            .map(|r| r.map_err(|_| ()))
-    }
+pub fn complete(data: &mut [u8; 512]) -> Option<Result<(), Error>> {
+    unsafe { (&mut *(&raw mut DEVICE)).as_mut()?.complete(data) }
 }
 /// Reset must be acknowledged before the shared DMA arena can be reused.
 /// Never retry the failed write or flush; its outcome may be uncertain.
@@ -396,6 +400,10 @@ pub fn recover() -> bool {
         let Some(device) = (&mut *(&raw mut DEVICE)).as_mut() else {
             return false;
         };
+        #[cfg(feature = "storage-recovery-selftest")]
+        if REFUSE_RESET {
+            return false;
+        }
         let base = device.base;
         let capacity = device.capacity;
         write(base, 0x70, 0);
@@ -408,11 +416,35 @@ pub fn recover() -> bool {
     }
 }
 
-#[cfg(feature = "storage-selftest")]
+#[cfg(any(feature = "storage-selftest", feature = "storage-recovery-selftest"))]
 static mut FORCE_TIMEOUT: bool = false;
-#[cfg(feature = "storage-selftest")]
+#[cfg(any(feature = "storage-selftest", feature = "storage-recovery-selftest"))]
 pub fn inject_failure() {
     unsafe {
         FORCE_TIMEOUT = true;
+    }
+}
+
+#[cfg(feature = "storage-recovery-selftest")]
+static mut REFUSE_RESET: bool = false;
+#[cfg(feature = "storage-recovery-selftest")]
+pub fn refuse_reset(value: bool) {
+    unsafe {
+        REFUSE_RESET = value;
+    }
+}
+#[cfg(feature = "storage-recovery-selftest")]
+pub fn submissions() -> u64 {
+    unsafe { SUBMISSIONS }
+}
+#[cfg(feature = "storage-recovery-selftest")]
+static mut SUBMISSIONS: u64 = 0;
+
+#[cfg(feature = "storage-recovery-selftest")]
+static mut FORCE_INVALID: bool = false;
+#[cfg(feature = "storage-recovery-selftest")]
+pub fn inject_invalid_completion() {
+    unsafe {
+        FORCE_INVALID = true;
     }
 }

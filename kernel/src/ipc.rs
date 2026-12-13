@@ -329,3 +329,15 @@ pub enum IPCError {
     InvalidArg = 11,
     EndpointClosed = 12,
 }
+
+/// Close one kernel-owned endpoint while preserving unrelated owner endpoints.
+pub(crate) fn close_owned(endpoint_id: u32, owner: u32) -> bool {
+    let Some(index)=endpoint_index(endpoint_id) else {return false;};
+    unsafe {
+        if ENDPOINTS[index].owner_pid!=owner {return false;}
+        ENDPOINTS[index].owner_pid=0;
+    }
+    crate::proc::wake_endpoint_waiters(endpoint_id);
+    collect_orphans();
+    true
+}

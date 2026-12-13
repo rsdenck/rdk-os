@@ -69,3 +69,13 @@ script test-storage-ipc.py exige concorrência e recuperação por timeout.
 Reset confirmado antes de reusar DMA, sem repetir escrita/flush incertos,
 até três recuperações por boot. IRQ, abertura dinâmica de sessão e injeções
 de reset recusado/orçamento esgotado continuam pendentes.
+
+## Suíte de recuperação
+
+`RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh` +
+`python3 scripts/test-storage-recovery.py --output-dir /tmp/recovery-proof`
+executam testes destrutivos apenas em disco descartável assinado. Verificam
+revogação, cancelamento/saída de cliente, conclusão inválida, timeout de
+escrita/flush sem replay, reset recusado e orçamento terminal offline.
+Harness chama o poll real durante boot; a suíte storage-selftest separada
+exercita concorrência de clientes U-mode. Nunca confundir esses ambientes.
