@@ -208,3 +208,10 @@ Arquiteturas gerenciadas x86_64/aarch64; kernel atual RV64. Evidência em
 docs/evidence/pve-preflight.md. Escolher VM dedicada com emulação RV64 interna
 ou concluir port x86-64 para boot nativo. Não declarar homologação por mera
 consulta de infraestrutura. Preflight automatizado não modifica VMs.
+
+### Portabilidade AArch64/x86-64
+
+Primeira PoC AArch64 passa em QEMU com entrada/stack/BSS/PL011. Não representa
+port do kernel Rust nem instalação. Faltam traps, paginação, processos e todos
+os serviços nesse alvo. x86-64 Intel/AMD exige boot e homologação separados.
+Consultar docs/evidence/aarch64-early-boot.md e matriz no roadmap.

@@ -39,6 +39,30 @@ jobs:
           cargo test --locked --workspace --exclude rdk-kernel
           cargo test --locked --manifest-path prototypes/aurora-qml/core/Cargo.toml
 
+  aarch64-early-boot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout SHA-256
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --depth=1 --no-tags origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Instalar ferramentas AArch64
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends binutils-aarch64-linux-gnu qemu-system-arm
+      - name: Validar entrada AArch64
+        run: python3 scripts/test-aarch64-boot.py --output-dir aarch64-proof
+      - name: Preservar prova AArch64
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aarch64-early-boot
+          path: aarch64-proof/
+
   boot-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

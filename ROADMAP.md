@@ -872,3 +872,18 @@ imagem atual RV64. `scripts/pve-preflight.py` preserva versão, arquitetura e
 hash sem mutações. [Evidência](docs/evidence/pve-preflight.md). Validar RV64
 em VM dedicada com emulação interna não equivale a validar um port x86-64
 em VM nativa. Issue #15 permanece aberto; nenhum boot PVE foi comprovado.
+
+### Requisito de instalação multiplataforma
+
+Alvos obrigatórios: x86-64 (Intel e AMD, homologados separadamente), AArch64
+e RV64 preservado. Intel/AMD são fornecedores do mesmo alvo x86-64; CPUs,
+firmware e periféricos têm matriz de homologação própria. Para cada alvo,
+exigir boot, traps, memória protegida, processos, IPC, scheduler, drivers,
+persistência, instalação em disco, atualização/rollback e Aurora nativo.
+Compilação ou mensagem serial isolada não conclui instalação nem port.
+
+AArch64 ganhou entrada inicial em assembly e PoC QEMU virt: stack, BSS
+e UART PL011. Ainda falta conectar essa entrada ao núcleo Rust independente
+de arquitetura e aos serviços. x86-64 permanece pendente de boot próprio,
+UEFI, long mode, paginação/APIC e ring 3. Nenhum desses alvos está instalável
+no estado atual. Evidências: docs/evidence/aarch64-early-boot.md.
