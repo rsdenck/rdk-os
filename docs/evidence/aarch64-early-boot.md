@@ -12,5 +12,5 @@ Interrupções permanecem mascaradas; outros harts estacionam. Não há acesso a
 discos ou rede, instalação, processos, Rust compartilhado, traps ou GUI.
 Essa PoC não constitui um kernel AArch64 completo nem suporte Intel/AMD.
 O kernel RV64 existente não foi modificado por esta entrada experimental.
-CI dedicada adicionada; resultado remoto ainda pendente. A política de
+CI dedicada aprovada após correção `0ba7a97`; ver aarch64-ci-fixed.md. A política de
 arquiteturas consta no ROADMAP.md e exige evidências independentes por alvo.
