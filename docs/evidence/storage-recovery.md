@@ -42,4 +42,4 @@ Limites: QEMU RV64 único hart; sem validação de hardware físico, perda de
 energia física, dispositivo hostil, hotplug, SMP ou IRQ VirtIO. Saúde/reset
 administrativo por IPC continuam no backlog. A conclusão é a cobertura desta
 matriz; não uma alegação de equivalência geral a sistemas profissionais.
-CI desta revisão pendente de confirmação; M006 permanece aberto.
+CI aprovada para `d264de1`: [run 49148888958](https://github.com/rsdenck/rdk-os/actions/runs/49148888958), com Rust, boot/rede/armazenamento e Aurora host. M006 permanece aberto.

@@ -4,7 +4,7 @@
 - **Marco atual:** M005 concluído; M006 em andamento. Em QEMU RV64, CLINT preempta U-mode, `IPC_RECV` bloqueia/acorda por endpoint e o timer mantém o polling VirtIO ativo com uma tarefa sem yield.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
 - **Validação local:** `./build.sh`, `./test-boot.sh 20`, testes Rust do kernel/workspace e `scripts/test-network.py` passam; a regressão de rede roda com tarefa U-mode não cooperativa ativa.
-- **CI:** GitHub Actions `RDK OS - CI/CD` verde no `main` para `47b67b7` (run `48767339683`): testes Rust, boot preemptivo, IPC wait/wake, rede/drivers e Aurora host.
+- **CI:** `RDK OS - CI/CD` passou para `d264de1`, run `49148888958`: Rust, boot/rede/armazenamento (incluindo matriz de recuperação) e Aurora host.
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).

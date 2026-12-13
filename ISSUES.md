@@ -199,3 +199,5 @@ Encerramento do cliente passa a liberar sessão/endpoint após conclusão segura
 Regressão integrada à CI; política em docs/storage-ipc.md. Hardware/PVE, IRQ,
 SMP, hotplug e administração de saúde/reset por IPC seguem pendentes.
 A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
+
+CI da matriz de recuperação aprovada para `d264de1`: [49148888958](https://github.com/rsdenck/rdk-os/actions/runs/49148888958), incluindo Rust, boot/rede/armazenamento e Aurora host.
