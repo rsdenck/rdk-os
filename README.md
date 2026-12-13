@@ -157,14 +157,14 @@ The core must not assume that all providers implement identical APIs or features
 
 ### RDK Aurora Desktop Preview
 
-[![Aurora — baixar a gravação de tela](img/desktop_fundo.png)](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/gravacao_tela.webm)
+[![Aurora: baixar a gravação de tela](img/desktop_fundo.png)](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/gravacao_tela.webm)
 
 ### Gravações do Aurora
 
 | Gravação | Duração | Arquivo |
 |---|---|---|
 | Demonstração do protótipo no host | 2min32s | [Baixar WebM](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/gravacao_tela.webm) |
-| Tela oficial — gravação complementar | 1min15s | [Baixar WebM](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/tela_oficial.webm) |
+| Tela oficial: gravação complementar | 1min15s | [Baixar WebM](https://raw.githubusercontent.com/rsdenck/rdk-os/main/img/tela_oficial.webm) |
 
 A primeira gravação mostra a esfera MOUS, os painéis de relógio e recursos,
 a planilha e as preferências da interface no host local. A capa acima é uma

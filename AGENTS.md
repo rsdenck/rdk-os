@@ -79,3 +79,9 @@ revogação, cancelamento/saída de cliente, conclusão inválida, timeout de
 escrita/flush sem replay, reset recusado e orçamento terminal offline.
 Harness chama o poll real durante boot; a suíte storage-selftest separada
 exercita concorrência de clientes U-mode. Nunca confundir esses ambientes.
+
+## Regra de escrita obrigatória
+
+É proibido usar travessões em textos, títulos, código e comentários.
+Usar dois pontos, vírgulas, parênteses ou frases separadas. Essa regra vale
+para README, documentação, mensagens e novas alterações de código.
