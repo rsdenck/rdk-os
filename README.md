@@ -105,6 +105,9 @@ flowchart TD
         FILES["Arquivos e VFS<br/>Namespaces, mounts e handles"]
         RDKFS["RDKFS: sistema de arquivos próprio em Rust<br/>Codec no_std inicial; serviço e volume pendentes"]
         NETWORK["Serviço de rede<br/>Sockets de apps, DNS e firewall"]
+        PROTO["RDK PROTO<br/>Serviço nativo entre servidores RDK"]
+        PROTOREF["Referência externa: rsdenck/rdk-proto<br/>Go experimental; baseline global com falha"]
+        PEERS["Servidores RDK OS remotos<br/>Identidade e autoridade no destino"]
         APPS["Catálogo de aplicações nativas<br/>Contratos e SDK do RDK"]
         ESSENTIAL["Essenciais<br/>Files, Terminal, Settings, Monitor e sessão"]
         OFFICE["RDK Office<br/>Writer, Sheets, Slides, PDF e documentos"]
@@ -183,6 +186,10 @@ flowchart TD
         UPDATES -.-> CRYPTO
         POLICY -.-> HEALTH
         SYSTEM -.-> HEALTH
+        NATIVEMOUS -.-> PROTO
+        PROTOREF -.-> PROTO
+        PROTO -.-> NETWORK
+        PROTO -.-> PEERS
         APPS -.-> SDK
         APPS -.-> FILES
         APPS -.-> NETWORK
@@ -281,8 +288,8 @@ flowchart TD
     classDef early fill:#1E2430,stroke:#FFC24B,color:#F4F6FB;
     classDef evidence fill:#11141C,stroke:#46D6A0,color:#F4F6FB;
     class ABI,CAPS,IPC,SCHED,MEM,STORAGE,NETSTACK,BLOCK,ETHERNET,PROBE,UART,INIT,CLIENTS,RV guest;
-    class UI,UX,MOUS,BRIDGE,VOICE,HOSTOS,SNAPSHOT,CORE,GATEWAY,ADAPTERS host;
-    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,MANIFEST,PROVIDERSESSION,AUDIO,POLICY,BROKER,CONFIRM,FILES,RDKFS,NETWORK,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,SEARCHCORE,RESEARCH,CRAWLER,INDEX,RANK,SEMANTIC,DNS,SEARCHPROVIDERS,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
+    class UI,UX,MOUS,BRIDGE,VOICE,HOSTOS,SNAPSHOT,CORE,GATEWAY,ADAPTERS,PROTOREF host;
+    class SESSION,GRAPHICS,QTGUEST,NATIVEMOUS,MANIFEST,PROVIDERSESSION,AUDIO,POLICY,BROKER,CONFIRM,FILES,RDKFS,NETWORK,PROTO,PEERS,APPS,SYSTEM,UPDATES,SDK,ESSENTIAL,OFFICE,INTERNET,CREATIVE,DEVELOPMENT,SECURITY,AIAPPS,WEBENGINE,WEBSEARCH,SEARCHCORE,RESEARCH,CRAWLER,INDEX,RANK,SEMANTIC,DNS,SEARCHPROVIDERS,ACTIONS,CRYPTO,CREDS,HEALTH,KTODO,LOCAL,CLOUD,X86,DEVICES,HW planned;
     class ARM,EDID,PVE early;
     class CI,EVIDENCE,RELEASE evidence;
 ```
@@ -382,6 +389,18 @@ O manifesto descreve kernel, RDKFS, serviços, drivers, operações e regras de
 gestão observadas. Credenciais permanecem no cofre. O contrato inicial está
 em `rdk-ai-core::control_plane`; conexão universal, inventário e execução
 nativa ainda exigem integração e PoC no guest.
+
+### RDK PROTO: comunicação entre servidores
+
+O [RDK PROTO](RDK_PROTO.md) será o protocolo nativo de comunicação entre
+servidores RDK OS. A [referência externa](https://github.com/rsdenck/rdk-proto)
+está em Go, com nomes internos RS Protocol. A integração nativa e o porte
+Rust exigem perfil de interoperabilidade, identidade mútua e recuperação.
+
+A referência é experimental, com criptografia própria sem auditoria. Na
+revisão examinada, o teste global também encontrou imports ausentes em dois
+programas de teste. [Resultado preservado](docs/evidence/rdk-proto-reference.md).
+O protocolo não está integrado ao kernel/guest nem validado para produção.
 
 ### RDKFS: sistema de arquivos próprio
 

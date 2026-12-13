@@ -268,3 +268,15 @@ coletor de contexto real, cofre e autenticação dos provedores, migração dos
 geradores de prompt duplicados/legados e executor de gestão nativo. Não
 tratar snapshot fixo M015 como estado observado nem login de conta genérico
 como integração de API validada. Critérios em MOUS_CONTROL_PLANE.md.
+
+### RDK PROTO: baseline e integração nativa
+
+Referência rsdenck/rdk-proto, revisão 3b78d759. Go 1.24.0: go test ./...
+falha em rsstore_compact_test e rsstore_testdebug por import rsproto/rsstore
+ausente; pacotes principais reportaram sucesso. A referência declara
+criptografia própria sem auditoria e o link isolado não autentica identidade.
+Corrigir baseline, definir perfil/identidade e interoperabilidade Go/Rust
+antes da PoC de dois guests. Evidência em docs/evidence/rdk-proto-reference.md;
+plano em RDK_PROTO.md. Não há port Rust ou segurança de produção comprovados.
+
+Rastreio da integração RDK PROTO e do baseline falho: [issue #23](https://github.com/rsdenck/rdk-os/issues/23).

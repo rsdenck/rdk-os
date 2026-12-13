@@ -102,3 +102,11 @@ de autenticação suportado; manifesto técnico descreve kernel, RDKFS, serviço
 drivers, operações e autoridade. Runtime local coordena execução e resultados.
 Referência: MOUS_CONTROL_PLANE.md. Não apresentar login universal, prompt
 legado fixo ou simulação como controle nativo comprovado.
+
+## RDK PROTO
+
+Protocolo nativo planejado entre servidores RDK OS, referência rsdenck/rdk-proto.
+Plano em RDK_PROTO.md; referência Go usa nome interno RS Protocol. Fixar revisão
+e perfil antes do porte Rust. IPC local e protocolo remoto são camadas distintas.
+Baseline 3b78d759 falha no teste global; issue #23. Criptografia própria sem
+auditoria e link sem identidade isoladamente não comprovam segurança nativa.

@@ -131,3 +131,11 @@ o executor local e as verificações do serviço permanecem obrigatórios.
 Todas as etapas exigem commit testado, ambiente, comandos, dados de teste,
 logs e resultado preservados. A arquitetura de controle não autoriza marcar
 M006, MOUS, RDKFS ou integração de provedores como concluídos por documentação.
+
+## 7. Gestão entre servidores por RDK PROTO
+
+O requisito de comunicação nativa está em RDK_PROTO.md. O MOUS local pode
+planejar ações remotas, mas o servidor destinatário autentica o nó e verifica
+a autoridade de gestão sobre o alvo. Credenciais de IA não são transmitidas
+como credencial administrativa entre nós. Solicitações têm identidade de job,
+idempotência e resultado reconciliável. Essa integração permanece planejada.

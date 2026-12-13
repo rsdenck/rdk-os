@@ -969,3 +969,19 @@ inventário, autoridade e limite de tamanho. Pendente: inventário observado,
 cofre e autenticação real por adaptador, migração dos prompts legados, tools
 tipadas, execução e recuperação nativas. Testar troca/revogação de provedor,
 contexto desatualizado e ausência de duplicação em resultados incertos.
+
+### RDK PROTO: protocolo nativo entre servidores RDK OS
+
+Adotado o requisito em RDK_PROTO.md, usando rsdenck/rdk-proto como referência.
+Revisão examinada: 3b78d7591f6086cddac4b7ac25c5545e19dc1ae6 (Go, módulo
+rsproto, nomes internos RS). A integração é um serviço userspace sobre a
+rede nativa, separado do IPC local e das APIs dos provedores de IA.
+
+Ordem: corrigir baseline global da referência, fixar perfil/versionamento,
+validar segurança/identidade, portar codecs/estado para Rust com vetores
+diferenciais, integrar rede/persistência e provar dois guests. Testar
+reentrega, idempotência de efeito, revogação, reconexão e estado perdido.
+Criptografia própria sem auditoria não comprova segurança ou PQC. Rootfs,
+replicação/consenso e administração remota exigem protocolos adicionais.
+O baseline global falhou por rsproto/rsstore ausente em dois programas de
+teste; registrar evidência e correção antes de declarar a referência aprovada.

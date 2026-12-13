@@ -146,3 +146,10 @@ individual de cada um dos 4096 bytes, truncamento, overflow, capacidade e
 semântica desconhecida mesmo com CRC recalculado. São testes de biblioteca;
 não substituem a PoC de volume, montagem ou arquivo persistente no guest.
 A biblioteca integra o workspace e será incluída no job Rust existente da CI.
+
+## 7. Integração futura com servidores
+
+RDK PROTO é o protocolo planejado entre servidores, conforme RDK_PROTO.md.
+Replicação de arquivos ou metadados exige protocolo próprio de consistência,
+versões, autorização e recuperação acima do transporte. A existência do
+protocolo não torna o RDKFS distribuído nem fornece backend durável hoje.

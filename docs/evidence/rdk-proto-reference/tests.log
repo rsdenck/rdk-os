@@ -1,0 +1,27 @@
+go: downloading go1.24.0 (linux/amd64)
+# rsproto/rsstore_compact_test
+rsstore_compact_test/main.go:5:2: package rsproto/rsstore is not in std (/tmp/rdk-proto-go-modcache/golang.org/toolchain@v0.0.1-go1.24.0.linux-amd64/src/rsproto/rsstore)
+FAIL	rsproto/rsstore_compact_test [setup failed]
+# rsproto/rsstore_testdebug
+rsstore_compact_test/main.go:5:2: package rsproto/rsstore is not in std (/tmp/rdk-proto-go-modcache/golang.org/toolchain@v0.0.1-go1.24.0.linux-amd64/src/rsproto/rsstore)
+FAIL	rsproto/rsstore_testdebug [setup failed]
+ok  	rsproto/crypto	5.544s
+ok  	rsproto/crypto/rscypher	0.029s
+ok  	rsproto/identity	4.183s
+ok  	rsproto/internal/interop	0.004s
+?   	rsproto/internal/vectors	[no test files]
+?   	rsproto/internal/wire	[no test files]
+ok  	rsproto/ledger	0.618s
+ok  	rsproto/merkle	0.049s
+ok  	rsproto/messaging	0.031s
+?   	rsproto/monitor	[no test files]
+ok  	rsproto/privacy	1.708s
+ok  	rsproto/protocol	1.742s
+ok  	rsproto/sdk	2.779s
+ok  	rsproto/store	0.061s
+ok  	rsproto/store/batch_sync	0.014s
+ok  	rsproto/store/file_locker	0.006s
+ok  	rsproto/store/key_manager	0.003s
+?   	rsproto/store/replication	[no test files]
+ok  	rsproto/transport	0.723s
+FAIL

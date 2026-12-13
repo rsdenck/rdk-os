@@ -316,3 +316,11 @@ da gestão do sistema; o runtime local mantém autoridade, jobs e execução.
 Essa direção substitui qualquer descrição anterior do MOUS apenas como cliente
 autorizado. Aplicações e RDKFS publicam operações e estado para a sessão de
 controle. Conexão, inventário e execução no guest continuam pendentes de PoC.
+
+## 17. Comunicação nativa entre servidores
+
+RDK PROTO integra a infraestrutura do RDK OS conforme RDK_PROTO.md, sem ser
+mais um aplicativo gráfico. Pode apoiar comunicação e gestão entre nós, mas
+replicação, sincronização e ações remotas exigem contratos próprios e
+autorização no destino. Não substituir protocolos de provedores externos
+por RDK PROTO nem presumir port Rust a partir da referência Go.
