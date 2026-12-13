@@ -1,0 +1,9 @@
+********* Start testing of qmltestrunner *********
+Config: Using QtTest library 6.4.2, Qt 6.4.2 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 12.2.0), debian 12
+PASS   : qmltestrunner::AuroraThemes::initTestCase()
+PASS   : qmltestrunner::AuroraThemes::test_desktop_loads_both_themes()
+PASS   : qmltestrunner::AuroraThemes::test_orange_preserves_alpha()
+PASS   : qmltestrunner::AuroraThemes::test_original_exact_palette()
+PASS   : qmltestrunner::AuroraThemes::cleanupTestCase()
+Totals: 5 passed, 0 failed, 0 skipped, 0 blacklisted, 777ms
+********* Finished testing of qmltestrunner *********
