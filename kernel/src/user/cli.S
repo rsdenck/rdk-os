@@ -290,6 +290,81 @@ storage_fail_stop:
     li a7, 2
     ecall
 storage_rw_done:
+    # M006 heap syscall proof: bounded pages, zero-on-allocation, shrink and reuse.
+    li a0, 2
+    li a7, 20
+    ecall
+    li t0, -1
+    beq a0, t0, heap_fail
+    mv s10, a0
+    li t1, 0
+heap_zero_loop:
+    lbu t2, 0(s10)
+    bnez t2, heap_fail
+    addi s10, s10, 1
+    addi t1, t1, 1
+    li t2, 8192
+    bltu t1, t2, heap_zero_loop
+    li t0, 8192
+    sub s10, s10, t0
+    li t0, 0x5a
+    sb t0, 0(s10)
+    # Dirty every byte of the tail before returning it.
+    li t1, 4096
+    add s11, s10, t1
+    mv t2, s11
+heap_dirty:
+    sb t0, 0(t2)
+    addi t2, t2, 1
+    addi t1, t1, -1
+    bnez t1, heap_dirty
+    li a0, 1
+    li a7, 21
+    ecall
+    bnez a0, heap_fail
+    lbu t0, 0(s10)
+    li t1, 0x5a
+    bne t0, t1, heap_fail
+    li a0, 1
+    li a7, 20
+    ecall
+    bne a0, s11, heap_fail
+    li t1, 4096
+heap_reused:
+    lbu t2, 0(a0)
+    bnez t2, heap_fail
+    addi a0, a0, 1
+    addi t1, t1, -1
+    bnez t1, heap_reused
+    li a0, 3
+    li a7, 21
+    ecall
+    li t0, -1
+    bne a0, t0, heap_fail
+    li a0, 10
+    li a7, 20
+    ecall
+    li t0, -1
+    bne a0, t0, heap_fail
+    li a0, 2
+    li a7, 21
+    ecall
+    bnez a0, heap_fail
+    lla a0, heap_ok
+    lla a1, heap_ok_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    j heap_done
+heap_fail:
+    lla a0, heap_bad
+    lla a1, heap_bad_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+    li a7, 2
+    ecall
+heap_done:
     # Recebe do init o ID da capability concedida e usa o direito SEND.
     mv a0, s4
     mv a1, sp
@@ -518,5 +593,9 @@ storage_error_end:
 storage_guard: .ascii "RDK-BLOCK-TEST-v1"
 storage_rw_ok: .ascii "RDK:STORAGE:USER:RW:FLUSH:OK\r\n"
 storage_rw_ok_end:
+heap_ok: .ascii "RDK:M006:HEAP:U:OK\r\n"
+heap_ok_end:
+heap_bad: .ascii "RDK:M006:HEAP:U:FAIL\r\n"
+heap_bad_end:
 user_cli_end:
 .option pop

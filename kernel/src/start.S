@@ -244,7 +244,12 @@ _kernel_trap_frame:
 isolation_probe_start:
     li t0, 1
     beq a1, t0, isolation_probe_store
-    bnez a1, isolation_probe_exec
+    li t0, 2
+    beq a1, t0, isolation_probe_exec
+    li t0, 3
+    beq a1, t0, isolation_probe_heap_free
+    li t0, 4
+    beq a1, t0, isolation_probe_heap_nx
     mv s0, a0                  # init region, outside this process
     li a1, 1
     li a7, 1                   # write must reject the foreign user pointer
@@ -297,6 +302,33 @@ isolation_probe_exec:
     addi t0, sp, -4
     sw zero, 0(t0)             # stack is writable
     jalr zero, t0, 0            # stack cannot be executed
+isolation_probe_heap_free:
+    li a0, 1
+    li a7, 20
+    ecall
+    li t0, -1
+    beq a0, t0, 2b
+    mv s0, a0
+    li a0, 1
+    li a7, 21
+    ecall
+    bnez a0, 2b
+    mv a0, s0
+    li a1, 1
+    li a7, 1
+    ecall
+    li t0, -1
+    bne a0, t0, 2b
+    lbu t0, 0(s0)               # released heap must fault in U-mode
+    j 2b
+isolation_probe_heap_nx:
+    li a0, 1
+    li a7, 20
+    ecall
+    li t0, -1
+    beq a0, t0, 2b
+    sw zero, 0(a0)
+    jalr zero, a0, 0            # writable heap remains non-executable
 isolation_probe_end:
 .section .rodata.user_spin, "a"
 .option push

@@ -32,6 +32,14 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | `13` | `SYSCALL_SERVICE_RESTART` | Supervisor solicita restart após receber evento | `a0`=service_pid; retorna novo PID, `0` se negado/falha ou `usize::MAX` enquanto o backoff está ativo |
 | `14` | `SYSCALL_CAP_DELEGATE` | Concede a outro processo um subconjunto de direitos do handle | `a0`=source_handle, `a1`=target_pid, `a2`=rights; retorna handle no alvo ou `usize::MAX` |
 | `15` | `SYSCALL_CAP_REVOKE` | Revoga handles derivados diretamente da capability fonte | `a0`=source_handle; retorna quantidade removida ou `usize::MAX` |
+| `20` | `SYSCALL_HEAP_GROW` | Aloca páginas contíguas no heap do processo | `a0`=páginas; retorna endereço inicial ou `usize::MAX` |
+| `21` | `SYSCALL_HEAP_SHRINK` | Libera páginas do final do heap | `a0`=páginas; retorna `0` ou `usize::MAX` |
+
+O heap atual é uma arena contígua dentro da região física fixa do processo, com
+limite de nove páginas de 4 KiB. Crescimento zera os bytes antes de habilitar
+acesso U-mode. Redução limpa a cauda e a revoga no PMP. Uma página de guarda
+separa heap, imagem executável e stack. Isso não fornece paginação virtual,
+alocação física global ou recuperação de páginas para outros processos.
 
 ### Retornos de Syscall
 

@@ -63,6 +63,8 @@ const SYSCALL_IPC_RECV: usize = 12;
 const SYSCALL_SERVICE_RESTART: usize = 13;
 const SYSCALL_CAP_DELEGATE: usize = 14;
 const SYSCALL_CAP_REVOKE: usize = 15;
+const SYSCALL_HEAP_GROW: usize = 20;
+const SYSCALL_HEAP_SHRINK: usize = 21;
 
 // Endereços de usuário (RAM livre após o kernel)
 const USER_INIT_ADDR: usize = 0x8040_0000;
@@ -71,7 +73,7 @@ const USER_CLI_ADDR: usize = 0x8060_0000;
 const USER_PROBE_ADDR: usize = 0x8070_0000;
 const USER_SVC2_ADDR: usize = 0x8080_0000;
 const USER_SPIN_ADDR: usize = 0x8090_0000;
-const USER_PROBE_COUNT: usize = 3;
+const USER_PROBE_COUNT: usize = 5;
 const USER_STORAGE_PEER_ADDR: usize = 0x80a0_0000;
 const USER_MEMORY_END: usize = USER_STORAGE_PEER_ADDR + user_mem::REGION_SIZE;
 
@@ -181,13 +183,23 @@ fn lifecycle_selftest() {
         let pid = proc_create().expect("lifecycle process slot");
         assert_ne!(pid, last_pid, "reused process slots must receive fresh PIDs");
         last_pid = pid;
-        proc_get_mut(pid).expect("lifecycle process").user_region = Some(probe);
+        let mut region = probe;
+        let heap = unsafe { region.grow_heap(1) }.expect("lifecycle heap");
+        unsafe {
+            (heap as *mut u8).write_volatile(0xa5);
+        }
+        proc_get_mut(pid).expect("lifecycle process").user_region = Some(region);
         let (endpoint, _) = ipc::create_endpoint_for_process("lifecycle", pid, proc::HandleRight::all())
             .expect("lifecycle endpoint slot");
 
         unsafe { last_stack_byte.write_volatile(0xa5) };
         proc::proc_exit(pid);
         assert!(proc::proc_get(pid).is_none(), "released process slot");
+        assert_eq!(
+            unsafe { (heap as *const u8).read_volatile() },
+            0,
+            "heap reclaimed on exit"
+        );
         assert!(ipc::get_endpoint(endpoint).is_none(), "released endpoint");
         assert_eq!(unsafe { last_stack_byte.read_volatile() }, 0, "scrubbed user stack");
     }
@@ -223,6 +235,7 @@ fn lifecycle_selftest() {
     assert!(ipc::get_endpoint(endpoint).is_none(), "last orphaned handle released");
 
     uart_write_line("RDK:M5:LIFECYCLE:OK");
+    uart_write_line("RDK:M006:HEAP:EXIT:OK");
 }
 
 /// Verify per-endpoint backpressure, capacity clamping, FIFO and ring wrap.
@@ -703,6 +716,24 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 let pid = proc::current_pid();
                 proc::proc_set_state(pid, ProcState::Ready);
                 return dispatch_user(proc::schedule_next(pid).expect("yielding process is runnable"));
+            }
+            SYSCALL_HEAP_GROW | SYSCALL_HEAP_SHRINK => {
+                let pages = unsafe { (*tf).a0 };
+                let mut result = usize::MAX;
+                if let Some(process) = proc_get_mut(proc::current_pid()) {
+                    if let Some(region) = process.user_region.as_mut() {
+                        if syscall_num == SYSCALL_HEAP_GROW {
+                            result = unsafe { region.grow_heap(pages) }.unwrap_or(usize::MAX);
+                        } else if unsafe { region.shrink_heap(pages) } {
+                            result = 0;
+                        }
+                        region.activate();
+                    }
+                }
+                unsafe {
+                    (*tf).a0 = result;
+                    (*tf).sepc = epc + 4;
+                }
             }
             SYSCALL_IPC_ENDPOINT_CREATE => {
                 // a0=name_ptr, a1=name_len, a2=rights, a3=queue_capacity (0 => 1)

@@ -111,7 +111,7 @@ if printf '%s\n' "$CLEAN_LOG" | grep -Fq "RDK:TRAP:unexpected"; then
   show_logs
   exit 1
 fi
-if printf '%s\n' "$CLEAN_LOG" | grep -Eq "RDK:M5:.*:FAIL|RDK:IPC:.*:FAIL|RDK:CAP:.*:FAIL|RDK:USER:.*:(FAIL|BAD)|RDK:INIT:EVENT:INVALID|RDK:STORAGE:USER:FAIL"; then
+if printf '%s\n' "$CLEAN_LOG" | grep -Eq "RDK:M006:.*:FAIL|RDK:M5:.*:FAIL|RDK:IPC:.*:FAIL|RDK:CAP:.*:FAIL|RDK:USER:.*:(FAIL|BAD)|RDK:INIT:EVENT:INVALID|RDK:STORAGE:USER:FAIL"; then
   echo "[test-boot] FALHA: marcador de falha M5/IPC/USER detectado."
   show_logs
   exit 1
@@ -179,7 +179,7 @@ if ! (( cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_send < svc_
   exit 1
 fi
 
-if ! grep -Fq "RDK:M5:LIFECYCLE:OK" <<< "$CLEAN_LOG"; then
+if ! grep -Fq "RDK:M006:HEAP:EXIT:OK" <<< "$CLEAN_LOG" || ! grep -Fq "RDK:M5:LIFECYCLE:OK" <<< "$CLEAN_LOG"; then
   echo "[test-boot] FALHA: reciclagem de processos e endpoints sem comprovação."
   show_logs
   exit 1
@@ -207,6 +207,9 @@ pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG
 pmp_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x80400000/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_store=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000007 addr=0x80710000/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_exec=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000001 addr=0x8072fffc/ {print NR; exit}' <<< "$CLEAN_LOG")
+heap_free_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x80732000/ {print NR; exit}' <<< "$CLEAN_LOG")
+heap_nx_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000001 addr=0x80742000/ {print NR; exit}' <<< "$CLEAN_LOG")
+heap_user_ok=$(awk '/RDK:M006:HEAP:U:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_restart=$(awk '/RDK:M5:SERVICE:RESTART:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x00000000/ {print NR; exit}' <<< "$CLEAN_LOG")
 service_backoff=$(awk '/RDK:INIT:SERVICE:BACKOFF:WAIT/ {print NR; exit}' <<< "$CLEAN_LOG")
@@ -223,7 +226,7 @@ restart_ids=$(sed -n 's/.*RDK:M5:SERVICE:RESTART:OK old=\(0x[0-9a-f]*\) new=\(0x
 restart_old_pid="${restart_ids%% *}"
 restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
-if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$service_fault" || -z "$service_backoff" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 8 || "$service_restart_count" != 3 || "$second_attempt_count" != 1 || "$supervised_restart_count" != 3 || "$service_exhausted_count" != 2 ]] ||
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$heap_free_fault" || -z "$heap_nx_fault" || -z "$heap_user_ok" || -z "$service_fault" || -z "$service_backoff" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 10 || "$service_restart_count" != 3 || "$second_attempt_count" != 1 || "$supervised_restart_count" != 3 || "$service_exhausted_count" != 2 ]] ||
    ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_deny < cli_pong && svc_recv < svc_send && service_exhausted < service_exhausted_last && service_exhausted_last < init_ready_after_exhaustion )); then
   echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação (faults=$fault_count restarts=$service_restart_count attempt2=$second_attempt_count supervised=$supervised_restart_count exhausted=$service_exhausted_count backoff=$service_backoff)."
   show_logs
