@@ -1,0 +1,32 @@
+[
+  {
+    "kernel_sha256": "475f390df3b990d419e95117188ad08730f21c28ef4a76e77d0922a0abbf1243",
+    "wall_seconds": 5.0,
+    "qemu_cpu_percent": 0.8,
+    "baseline": false
+  },
+  {
+    "kernel_sha256": "475f390df3b990d419e95117188ad08730f21c28ef4a76e77d0922a0abbf1243",
+    "wall_seconds": 5.0,
+    "qemu_cpu_percent": 0.8,
+    "baseline": false
+  },
+  {
+    "kernel_sha256": "475f390df3b990d419e95117188ad08730f21c28ef4a76e77d0922a0abbf1243",
+    "wall_seconds": 5.0,
+    "qemu_cpu_percent": 0.8,
+    "baseline": false
+  },
+  {
+    "kernel_sha256": "475f390df3b990d419e95117188ad08730f21c28ef4a76e77d0922a0abbf1243",
+    "wall_seconds": 5.0,
+    "qemu_cpu_percent": 0.6,
+    "baseline": false
+  },
+  {
+    "kernel_sha256": "475f390df3b990d419e95117188ad08730f21c28ef4a76e77d0922a0abbf1243",
+    "wall_seconds": 5.0,
+    "qemu_cpu_percent": 0.8,
+    "baseline": false
+  }
+]

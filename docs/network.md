@@ -13,8 +13,8 @@ derivado do MAC e responde à descoberta de vizinhos.
 
 O aplicativo usa os sockets e permanece independente dos registradores
 VirtIO. O kernel inicializa a rede antes de entrar em modo usuário. O driver
-processa um lote limitado de quadros a cada syscall e continua
-consultando os sockets no idle após a saída do último processo.
+processa lotes limitados nas syscalls e no timer CLINT, inclusive quando
+o init está bloqueado e o escalonador aguarda interrupções.
 O boot sem dispositivo VirtIO mantém o caminho de espera do escalonador.
 
 ## Validação
@@ -23,7 +23,14 @@ O boot sem dispositivo VirtIO mantém o caminho de espera do escalonador.
 ./build.sh
 ./test-boot.sh 10
 python3 scripts/test-network.py
+RDK_SPIN_STRESS=1 ./build.sh
+python3 scripts/test-network.py --serial-log /tmp/stress.uart
+grep -F RDK:M006:SPIN:STRESS /tmp/stress.uart
+./build.sh
 ```
+
+No boot comum, a tarefa sem yield termina após comprovar a preempção.
+O segundo build mantém a tarefa ativa durante a regressão de rede.
 
 O teste de rede confirma pela UART que a rede foi processada em um
 trap de usuário antes do fim do fluxo IPC. Também aguarda DHCP e verifica
@@ -45,8 +52,7 @@ A porta do convidado continua sendo 47030.
 
 ## Etapas pendentes
 
-- Usar temporizador e interrupções VirtIO para progredir sem depender
-  de syscalls dos processos ou de polling no idle.
+- Usar interrupções VirtIO para reduzir o polling periódico no repouso.
 - Fornecer sockets por uma ABI mediada por capabilities e executar
   aplicativos Rust independentes em modo usuário.
 - Validar TCP em IPv6 e adicionar autoconfiguração IPv6 global, DNS,

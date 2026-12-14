@@ -648,7 +648,7 @@ External provider TLS security depends on actual endpoint support and interopera
 
 **Etapa do kernel:** M005, Serviços Isolados e Falhas, concluído em QEMU
 RV64: IPC, isolamento PMP, capabilities atenuadas com revogação, backoff
-monotônico e supervisão de dois serviços. M006 segue em validação. [Permissões ELF](docs/evidence/elf-permissions.md) passaram em firmware isolado e processos U-mode no QEMU RV64. Falta homologação no PVE. Consulte o [roadmap de engenharia](ROADMAP.md) e o
+monotônico e supervisão de dois serviços. M006 segue em validação. [Permissões ELF](docs/evidence/elf-permissions.md) passaram em firmware isolado e processos U-mode no QEMU RV64. O [teste de CPU e memória](docs/evidence/cpu-memory.md) confirmou a entrada em repouso e a devolução das 80 páginas dos cinco processos dinâmicos. Ainda faltam testes prolongados sob pressão, proteção da imagem do kernel em operação, IRQs de dispositivos e homologação no PVE. Consulte o [roadmap de engenharia](ROADMAP.md) e o
 [backlog](ISSUES.md).
 
 Os identificadores abaixo pertencem à trilha de produto e segurança e são

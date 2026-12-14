@@ -1,15 +1,15 @@
 # RDK OS - Contexto para agentes
 
-## Estado atual (2026-12-13)
+## Estado atual (2026-12-14)
 - **Marco atual:** M005 concluído; M006 em andamento. Em QEMU RV64, CLINT preempta U-mode, `IPC_RECV` bloqueia/acorda por endpoint e o timer mantém o polling VirtIO ativo com uma tarefa sem yield.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
-- **Validação local:** `./build.sh`, `./test-boot.sh 20`, testes Rust do kernel/workspace e `scripts/test-network.py` passam; a regressão de rede roda com tarefa U-mode não cooperativa ativa.
+- Validar repouso com `python3 scripts/test-idle.py --output-dir /tmp/idle`. Repetir `scripts/test-network.py` após `RDK_SPIN_STRESS=1 ./build.sh` e restaurar o build normal com `./build.sh`.
 - **CI:** `RDK OS - CI/CD` passou para `d264de1`, run `49148888958`: Rust, boot/rede/armazenamento (incluindo matriz de recuperação) e Aurora host.
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).
 - Marcador de sucesso: `RDK:BOOT:OK`.
-- M3: bump allocator + estruturas Sv39 (`kernel/src/mem.rs`, `kernel/src/paging.rs`).
+- M006 usa bitmap físico de páginas de 4 KiB, blocos dinâmicos de 64 KiB e tabelas Sv39 inativas com devolução automática. Ver `docs/evidence/cpu-memory.md`.
 - M4: `TrapFrame`/processos/handles (`kernel/src/proc.rs`), trap vector M-mode (`kernel/src/start.S`), init usuário (`kernel/src/init.S`/`init_bin.rs`) executa `write` e `exit` via `ecall`.
 - M5 (base): `kernel/src/ipc.rs` com endpoints, ring buffer de até quatro mensagens por endpoint e validação por direitos; provas `RDK:M5:CAP:OK`, `RDK:M5:IPC:OK`, `RDK:M5:CAP:DENY:OK`, `RDK:M5:IPC:QUEUE:OK`.
 - M5 (syscalls): `endpoint_create/send/recv` (10/11/12), `service_restart` (13), `cap_delegate` (14) e `cap_revoke` (15); direitos de grant são atenuados e o restart respeita backoff monotônico.
@@ -36,7 +36,7 @@
 
 ## Próximos passos (M006)
 1. Ampliar a carga sustentada para duração/volume configuráveis e medir entrega/perda; a regressão atual cobre UDP por 3 s e quatro sessões TCP simultâneas, com RTT ponta a ponta do host (issue #13).
-2. Avançar alocação dinâmica e recuperação de páginas por processo (issue #10).
+2. Validar pressão física, fragmentação prolongada e devolução granular durante a execução (issue #10).
 3. Manter W^X do kernel durante operação normal sem conceder acesso U-mode aos segmentos do kernel.
 4. Homologar o ciclo completo em uma instância dedicada no PVE (issue #15).
 5. Atualizar `ROADMAP.md`/`ISSUES.md` a cada validação; commitar e validar CI.

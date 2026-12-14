@@ -35,11 +35,11 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | `20` | `SYSCALL_HEAP_GROW` | Aloca páginas contíguas no heap do processo | `a0`=páginas; retorna endereço inicial ou `usize::MAX` |
 | `21` | `SYSCALL_HEAP_SHRINK` | Libera páginas do final do heap | `a0`=páginas; retorna `0` ou `usize::MAX` |
 
-O heap atual é uma arena contígua dentro da região física fixa do processo, com
+O heap atual é uma arena contígua dentro do bloco físico de cada processo, com
 até nove páginas de 4 KiB em imagens planas e sete nos ELFs de prova. Crescimento zera os bytes antes de habilitar
 acesso U-mode. Redução limpa a cauda e a revoga no PMP. Uma página de guarda
-separa heap, imagem executável e stack. Isso não fornece paginação virtual,
-alocação física global ou recuperação de páginas para outros processos.
+separa heap, imagem executável e stack. O bloco dinâmico só volta ao alocador físico após
+o encerramento do processo. A redução do heap conserva a reserva.
 
 ### Retornos de Syscall
 
@@ -136,8 +136,7 @@ pub struct TrapFrame {
 
 - **Kernel load address**: `0x80000000` (QEMU raw `-kernel`)
 - **User init address**: `0x80400000` (`USER_INIT_ADDR`)
-- **User svc address**: `0x80500000` (`USER_SVC_ADDR`)
-- **User cli address**: `0x80600000` (`USER_CLI_ADDR`)
+- Serviços e clientes recebem endereços dinâmicos a cada criação ou reinício.
 - **ELFs de prova** de `0x80780000` até `0x807D0000` exclusivo.
 
 Cada processo dispõe de 64 KiB. Imagens planas usam uma página RX.
@@ -172,8 +171,6 @@ pub fn has_right(rights: u8, right: HandleRight) -> bool {
 - `_initial_stack_space`: Base da stack inicial do kernel (32KB)
 - `_kernel_trap_frame`: Frame de trap estático (280 bytes)
 - `USER_INIT_ADDR`: `0x80400000` - Endereço onde o init usuário é carregado
-- `USER_SVC_ADDR`: `0x80500000` - Endereço do serviço usuário
-- `USER_CLI_ADDR`: `0x80600000` - Endereço do cliente usuário
 - `ep_ping`, `ep_pong`: Endpoints IPC criados durante o boot
 
 ## Exemplos de Uso

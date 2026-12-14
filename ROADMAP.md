@@ -146,7 +146,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | ELF validado em M-mode isolado e U-mode, preempção CLINT, IPC bloqueante/wake e polling VirtIO por timer demonstrados em QEMU RV64. Regressão DHCP/TCP/UDP/IPv6/xHCI passa sob tarefa U-mode não cooperativa; carga adicional valida UDP sustentado por 3 s e quatro sessões TCP simultâneas. Faltam armazenamento sob carga, IRQs de dispositivo, alocador físico recuperável e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão de memória, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida permissões ELF em firmware isolado e processos de teste, boot com BSS zerado, regressões e empacotamento. QEMU prova preempção CLINT, bloqueio/wake IPC e rede DHCP/TCP/UDP/IPv6 com tarefa sem yield; carga UDP sustentada (3 s) e quatro sessões TCP simultâneas passam. Armazenamento sob carga, IRQs de dispositivo, alocador físico recuperável e homologação dedicada no PVE continuam pendentes. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão de memória, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -281,8 +281,13 @@ rdk-os/
 - [x] Validar crescimento e redução de arena limitada de heap em U-mode,
   incluindo zeragem, limite, revogação PMP e heap não executável. PoC QEMU
   documentada em [process-heap](docs/evidence/process-heap.md).
-- [ ] Implementar alocador físico geral e recuperação de páginas entre
-  processos. Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
+- [x] [Reciclar memória física no QEMU RV64](docs/evidence/cpu-memory.md).
+  Dois serviços, dois clientes e a tarefa de preempção recebem blocos de
+  16 páginas. Saída e falha devolvem os blocos zerados. Tabelas Sv39
+  inativas devolvem páginas individuais.
+- [ ] Validar esgotamento físico no reinício de serviços em U-mode,
+  fragmentação prolongada e devolução granular durante a vida do processo.
+  Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
 - [x] Validar delegação e revogação de capabilities e reinício de serviço
   sob supervisão do init (QEMU RV64; ver issues #11 e #12).
 - [x] Validar interrupção CLINT e preempção round-robin de tarefa U-mode
@@ -354,6 +359,11 @@ métrica em que ela for demonstrada.
 - [x] Validar escalonamento de processos e IPC autorizado/negado
 - [x] Validar contenção, uma recuperação e exaustão do orçamento de restart
 - [x] Validar preempção CLINT de tarefa U-mode sem yield em QEMU RV64
+- [x] [Medir repouso e recuperação de memória](docs/evidence/cpu-memory.md).
+  No boot comum a tarefa de prova termina após a preempção. A CI exige
+  timer ativo, CPU do QEMU abaixo do limite de regressão e zero páginas
+  dinâmicas após a saída dos cinco processos. A carga contínua usa
+  `RDK_SPIN_STRESS=1`.
 - [x] Separar LOAD ELF RX, R e RW, rejeitar segmento RWX no build, zerar BSS antes do uso da stack e testar boot raw/ELF em QEMU
 - [x] [Validar permissões ELF efetivas](docs/evidence/elf-permissions.md) em QEMU RV64. Firmware isolado aplica os flags do kernel empacotado em M-mode. O kernel aplica RX/R/RW em cinco processos ELF de teste em U-mode.
 - [ ] [Manter proteção da própria imagem do kernel](https://github.com/rsdenck/rdk-os/issues/24) durante o boot normal e a execução de processos. O firmware de prova termina antes de iniciar o sistema.

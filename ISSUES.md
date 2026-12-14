@@ -7,7 +7,8 @@ identificadores originais.
 
 | Prioridade | Issue | Lacuna conhecida | Evidência para conclusão |
 |---|---|---|---|
-| Alta | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | O exit limpa slots e recursos fixos, e a reutilização do slot agora recebe PID monotônico novo. A [arena limitada](docs/evidence/process-heap.md) passou. Falta redistribuir páginas físicas entre processos. | Ciclos repetidos de criação e saída, sem reutilizar identidade, com limpeza verificada; ciclo de páginas segue pendente. |
+| Em andamento | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | [65 ciclos de reuso e limpeza](docs/evidence/cpu-memory.md), saída por falha e reinício liberam blocos de 64 KiB. | Validar pressão física real no reinício e fragmentação prolongada. O heap reduzido ainda retém o bloco até a saída. |
+| Corrigido em QEMU | [#25](https://github.com/rsdenck/rdk-os/issues/25) · CPU em repouso | A tarefa de preempção mantinha um núcleo ocupado. | [Amostras de 5 s](docs/evidence/cpu-memory.md) mostram 100,2% antes e 0,8% depois. A CI verifica timer e rede em perfis separados. |
 | Resolvido | [#11](https://github.com/rsdenck/rdk-os/issues/11) · Capabilities IPC | ABI U-mode de delegação/revogação implementada com direitos estritamente atenuados, sem delegação transitiva; revogação remove cópias diretas e saída do concedente recolhe concessões. | QEMU prova deny sem direito, deny de escalada, transferência, uso real, revogação e negação do handle revogado; PID/handle inválidos também são recusados. `docs/capabilities.md`. |
 | Resolvido | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | Backoff monotônico exponencial e duas entradas de serviço supervisionadas pelo mesmo init. Orçamentos de restart independentes; exaustão não causa loop de restart e init permanece ativo. | QEMU prova três restarts (tentativas 1 e 2), dois eventos de exaustão, ping/pong, capability e init persistente; unidade Rust valida atrasos 1x/2x/4x e teto 64x. |
 | Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | CLINT preempta U-mode, IPC bloqueia/acorda receptores e o timer executa polling VirtIO limitado. DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6 e xHCI passaram com tarefa sem yield ativa; falta teste de tráfego sustentado/latência e armazenamento. | Tarefa sem yield é preemptada e IPC bloqueante, tráfego de rede e serviços continuam progredindo sob carga; validar também armazenamento. |
@@ -33,6 +34,16 @@ processos ELF via PMP. Permanece pendente manter W^X na imagem do próprio
 kernel durante o boot normal sem expor seus segmentos a U-mode. O critério
 é repetir as quatro negações em M-mode com init ativo, confirmar a negação
 de leitura do kernel em U-mode e manter o fluxo IPC após trocas de contexto.
+
+## CPU e memória do M006
+
+A tarefa introduzida em `c6a34e2` permanecia pronta após provar a preempção.
+A correção `0e2c98d` limita a carga permanente ao build de estresse.
+No alocador inicial de `f3900b9` a liberação era vazia e as tabelas
+Sv39 de `fde95ba` ignoravam os índices superiores ao criar mapeamentos.
+Essa estrutura estava inativa no boot normal. A revisão `7a4dd4b` valida
+os índices e recupera memória de processos e tabelas. A medição do QEMU
+no host não resolve a telemetria nativa do [#20](https://github.com/rsdenck/rdk-os/issues/20).
 
 ## Evidência local
 
@@ -127,11 +138,9 @@ O roadmap tinha prazo de oito meses sem base verificável e critérios de M006
 resumidos a CI/documentação. A seção 7 agora exige portões de kernel, sistema
 userspace, Aurora guest, distribuição segura e homologação.
 
-O alocador físico publicava incremento antes de verificar capacidade e tentava
-desfazê-lo na exaustão. A reserva agora usa compare/exchange com checked_add,
-rejeita cursor não inicializado/desalinhado e mantém o cursor na falha. Testes
-cobrem exaustão repetida e overflow. Isso não implementa recuperação de páginas
-nem habilita SMP; essas pendências do issue #10 continuam abertas.
+O antigo alocador físico publicava o incremento antes de verificar a capacidade.
+A correção histórica verificava o limite antes de avançar o cursor. Em
+`7a4dd4b` um bitmap substituiu o cursor. A validação permanece em um hart.
 
 ### Backlog transversal: auditoria de evidências
 

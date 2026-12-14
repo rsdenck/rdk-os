@@ -16,16 +16,12 @@ acesso amplo. Os processos usam PMP programado pelo kernel.
 |---|---:|---:|---|
 | Imagem do kernel | `0x80000000` | `_kernel_end` | Código, dados, BSS e stack de 32 KiB |
 | Init | `0x80400000` | `0x80410000` | Imagem e stack do init |
-| Serviço IPC | `0x80500000` | `0x80510000` | Imagem e stack do serviço |
-| Cliente IPC | `0x80600000` | `0x80610000` | Imagem e stack do cliente |
 | Provas PMP e heap | `0x80700000` | `0x80750000` | Cinco processos |
 | Provas ELF | `0x80780000` | `0x807D0000` | Cinco executáveis com endereços fixos |
-| Segundo serviço | `0x80800000` | `0x80810000` | Supervisão |
-| Preempção | `0x80900000` | `0x80910000` | Tarefa sem yield |
-| Cliente de armazenamento | `0x80A00000` | `0x80A10000` | IPC |
-| Alocação física | `0x80A10000` | `0x90000000` | Páginas de 4 KiB do bump allocator |
+| Alocação física | `0x807D0000` | `0x8FE00000` | Páginas de 4 KiB e blocos de 64 KiB |
+| Reserva do DTB | `0x8FE00000` | `0x90000000` | Área excluída do alocador para a árvore de dispositivos do QEMU |
 
-O kernel reserva a arena de processos, incluindo as lacunas entre as
+O kernel reserva a arena de endereços fixos, incluindo as lacunas entre as
 regiões, e verifica durante o boot que a imagem do kernel termina antes
 do primeiro slot de usuário.
 
@@ -43,6 +39,12 @@ A validação dos buffers inclui overflow e permissões de toda a região.
 O teste exige que IPC recuse destinos RX e R. Acesso direto proibido gera
 exceção e encerra o processo. Os demais completam o fluxo IPC.
 
-As estruturas Sv39 permanecem disponíveis como base de desenvolvimento.
-O boot atual usa endereços físicos e PMP. Paginação por processo e
-recuperação de memória no ciclo de vida continuam pendentes.
+Dois serviços, os clientes IPC e de armazenamento e a tarefa de preempção
+usam blocos de 16 páginas contíguas alinhados em 64 KiB. O processo é dono
+do bloco até a saída ou falha. A liberação limpa o conteúdo antes de
+permitir a reutilização. O heap reduzido permanece reservado no bloco.
+
+Cada árvore Sv39 inativa possui uma raiz e até 16 tabelas auxiliares,
+com uma página por tabela. O dono dos dados mapeados mantém a responsabilidade
+por sua liberação. O boot usa endereços físicos e PMP. A [prova de
+reciclagem](evidence/cpu-memory.md) não ativa paginação via SATP.
