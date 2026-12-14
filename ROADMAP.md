@@ -301,6 +301,10 @@ rdk-os/
   sem yield ativa; polling VirtIO limitado é acionado pelo timer.
 - [ ] Medir tráfego sustentado, latência e interrupções de rede e armazenamento
   sob carga preemptiva; homologar também o driver de armazenamento.
+- [x] Medir carga de rede por 30 segundos em QEMU RV64, incluindo quatro
+  sessões TCP paralelas e conferir os dados recebidos. Ver
+  [prova de carga](docs/evidence/network-soak-30s.md). A prova serializada
+  não mede saturação nem perda sob concorrência UDP.
 - [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
   em uma instância de homologação dedicada no PVE. O convidado usa
   QEMU RV64. A etapa gráfica segue os marcos M012 e M013.

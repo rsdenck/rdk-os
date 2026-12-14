@@ -37,6 +37,13 @@ de leitura do kernel em U-mode e manter o fluxo IPC após trocas de contexto.
 
 ## CPU e memória do M006
 
+## Carga sustentada de rede no M006
+
+O guest RV64 processou 2.973 datagramas UDP em 30 segundos e quatro sessões
+TCP paralelas de 32 KiB, com conteúdo validado. A latência inclui QEMU user
+networking. A [evidência](docs/evidence/network-soak-30s.md) não mede perda
+sob saturação ou throughput máximo. IRQ VirtIO permanece pendente no issue #13.
+
 A tarefa introduzida em `c6a34e2` permanecia pronta após provar a preempção.
 A correção `0e2c98d` limita a carga permanente ao build de estresse.
 No alocador inicial de `f3900b9` a liberação era vazia e as tabelas
