@@ -1,0 +1,19 @@
+QEMU emulator version 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)
+
+python3 scripts/test-network.py --serial-log /tmp/network-final-baseline-1x32.uart --udp-duration 3 --tcp-sessions 4 --tcp-bytes 32768 --udp-clients 1 --udp-packets-per-client 32
+RDK:NET:LOAD:UDP packets=316 bytes=220606 host_rtt_ms_p50=10.03 host_rtt_ms_p95=10.15
+RDK:NET:LOAD:UDP_CONCURRENT clients=1 sent=32 received=32 lost=0 bytes_sent=4096 host_rtt_ms_p95=248.58
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI
+
+python3 scripts/test-network.py --serial-log /tmp/network-final-baseline-2x32.uart --udp-duration 3 --tcp-sessions 4 --tcp-bytes 32768 --udp-clients 2 --udp-packets-per-client 32
+RDK:NET:LOAD:UDP packets=297 bytes=208069 host_rtt_ms_p50=10.02 host_rtt_ms_p95=10.14
+RDK:NET:LOAD:UDP_CONCURRENT clients=2 sent=64 received=64 lost=0 bytes_sent=8192 host_rtt_ms_p95=550.74
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI
+
+python3 scripts/test-network.py --serial-log /tmp/network-final-baseline-4x32.uart --udp-duration 3 --tcp-sessions 4 --tcp-bytes 32768 --udp-clients 4 --udp-packets-per-client 32
+RDK:NET:LOAD:UDP packets=324 bytes=224986 host_rtt_ms_p50=10.02 host_rtt_ms_p95=10.14
+RDK:NET:LOAD:UDP_CONCURRENT clients=4 sent=128 received=128 lost=0 bytes_sent=16384 host_rtt_ms_p95=1166.98
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI

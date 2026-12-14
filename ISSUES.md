@@ -11,7 +11,7 @@ identificadores originais.
 | Corrigido em QEMU | [#25](https://github.com/rsdenck/rdk-os/issues/25) · CPU em repouso | A tarefa de preempção mantinha um núcleo ocupado. | [Amostras de 5 s](docs/evidence/cpu-memory.md) mostram 100,2% antes e 0,8% depois. A CI verifica timer e rede em perfis separados. |
 | Resolvido | [#11](https://github.com/rsdenck/rdk-os/issues/11) · Capabilities IPC | ABI U-mode de delegação/revogação implementada com direitos estritamente atenuados, sem delegação transitiva; revogação remove cópias diretas e saída do concedente recolhe concessões. | QEMU prova deny sem direito, deny de escalada, transferência, uso real, revogação e negação do handle revogado; PID/handle inválidos também são recusados. `docs/capabilities.md`. |
 | Resolvido | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | Backoff monotônico exponencial e duas entradas de serviço supervisionadas pelo mesmo init. Orçamentos de restart independentes; exaustão não causa loop de restart e init permanece ativo. | QEMU prova três restarts (tentativas 1 e 2), dois eventos de exaustão, ping/pong, capability e init persistente; unidade Rust valida atrasos 1x/2x/4x e teto 64x. |
-| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | Fila UDP de 64 pacotes passou carga controlada de quatro emissores, 128/128 respostas também sob tarefa spin-stress. RTT p95 do host foi 1164 ms. | Medir/baixar latência, executar soak e saturação, testar interrupções VirtIO. Evidência em `docs/evidence/network-queue64.md`. |
+| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | Fila UDP de 64 pacotes passou quatro emissores, 128/128, inclusive sob spin-stress. Sem spin-stress, RTT p95 foi 249 ms em 1x32, 551 ms em 2x32 e 1167 ms em 4x32. | Reduzir latência, executar soak e saturação, testar interrupções VirtIO. Evidências em `docs/evidence/network-queue64.md` e `docs/evidence/network-latency.md`. |
 | Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | VirtIO Block e persistência passaram. Recuperação relê capacidade via ConfigGeneration após reset e bloqueia FLUSH quando o recurso não foi negociado. | Validar a recusa sem FLUSH com dispositivo configurado para omitir o recurso, além de IRQ, hotplug e carga prolongada. Evidências em `docs/evidence/m006-combined.md` e `docs/evidence/storage-recovery-refresh.md`. |
 | Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
@@ -41,9 +41,11 @@ de leitura do kernel em U-mode e manter o fluxo IPC após trocas de contexto.
 
 Uma regressão inicial recebeu 1 de 8 datagramas UDP concorrentes em QEMU RV64.
 A fila de aplicação com 64 pacotes removeu as perdas na carga controlada de
-quatro emissores: 128 de 128 respostas, inclusive sob spin-stress. O RTT p95
-foi 1164 ms. Ainda faltam soak, saturação, redução de latência e IRQ VirtIO.
-Ver [evidência atual](docs/evidence/network-queue64.md).
+quatro emissores: 128 de 128 respostas, inclusive sob spin-stress. Medições
+equivalentes sem spin-stress mostram RTT p95 crescente de 249 ms, 551 ms e
+1167 ms para 1, 2 e 4 emissores. Faltam soak, saturação, redução de latência e
+IRQ VirtIO. Ver [carga sem perdas](docs/evidence/network-queue64.md) e
+[latência](docs/evidence/network-latency.md).
 
 O guest RV64 processou 2.973 datagramas UDP em 30 segundos e quatro sessões
 TCP paralelas de 32 KiB, com conteúdo validado. A latência inclui QEMU user
@@ -265,8 +267,8 @@ passou Rust e AArch64, mas o test-boot rejeitou uma ordem legítima. O processo
 U-mode de teste PMP pode executar antes do primeiro marcador de init devido ao
 escalonamento round-robin. O verificador exigia o inverso. Ajustado para exigir
 que o teste PMP venha após `RDK:BOOT:OK`, mantendo a ordem dos faults e do
-supervisor. Log preservado em `docs/evidence/ci-pmp-order/`. A CI do ajuste
-precisa passar antes de encerrar esta regressão.
+supervisor. Log preservado em `docs/evidence/ci-pmp-order/`. A correção passou
+em [49377917568](https://github.com/rsdenck/rdk-os/actions/runs/49377917568).
 
 ### Aurora gráfico oficial
 

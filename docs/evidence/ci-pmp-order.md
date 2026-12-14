@@ -18,8 +18,9 @@ log eram `faults=15`, `restarts=3`, `attempt2=1`, `supervised=3` e
 
 `test-boot.sh` agora exige `boot_line < pmp_deny < pmp_fault`, preservando a
 ordem causal da prova de hardware sem supor qual processo U-mode agenda
-primeiro. `./test-boot.sh 10` passou localmente após a alteração. A validação
-da CI para o commit de correção ainda está pendente.
+primeiro. `./test-boot.sh 10` passou localmente. A CI completa passou em
+[49377917568](https://github.com/rsdenck/rdk-os/actions/runs/49377917568),
+incluindo o mesmo job de boot no runner QEMU 8.2.2.
 
 ## Artefatos
 

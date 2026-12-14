@@ -1,0 +1,4 @@
+RDK:NET:LOAD:UDP packets=297 bytes=208069 host_rtt_ms_p50=10.02 host_rtt_ms_p95=10.13
+RDK:NET:LOAD:UDP_CONCURRENT clients=1 sent=32 received=32 lost=0 bytes_sent=4096 host_rtt_ms_p95=248.31
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI
