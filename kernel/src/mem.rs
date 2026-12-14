@@ -180,4 +180,49 @@ mod tests {
             assert_eq!(pool.claim(n), None);
         }
     }
+
+    #[test]
+    fn repeated_pressure_fragmentation_and_recovery_preserve_pool() {
+        // A small pool makes exhaustion deterministic without relying on the
+        // physical layout of the QEMU guest or allocating large host buffers.
+        let pool = Pool::<4>::new();
+        pool.init(3);
+        let initial_free = pool.free();
+        let mut held = [None; 16];
+
+        for cycle in 0..128 {
+            let mut acquired = 0;
+            for slot in &mut held {
+                if slot.is_none() {
+                    *slot = pool.claim(SLOT_PAGES);
+                    acquired += usize::from(slot.is_some());
+                }
+            }
+            assert!(acquired > 0 || held.iter().all(Option::is_some));
+            assert_eq!(
+                pool.claim(SLOT_PAGES),
+                None,
+                "full pool must reject allocation"
+            );
+
+            // Release alternating slots to create fragmentation, then reclaim
+            // them in reverse order. Every successful claim is returned once.
+            for index in (cycle % 2..held.len()).step_by(2) {
+                if let Some(page) = held[index].take() {
+                    pool.release(page, SLOT_PAGES);
+                }
+            }
+            for index in (0..held.len()).rev() {
+                if held[index].is_none() {
+                    held[index] = pool.claim(SLOT_PAGES);
+                }
+            }
+            for slot in &mut held {
+                if let Some(page) = slot.take() {
+                    pool.release(page, SLOT_PAGES);
+                }
+            }
+            assert_eq!(pool.free(), initial_free, "cycle leaked physical pages");
+        }
+    }
 }

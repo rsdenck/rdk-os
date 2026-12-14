@@ -74,8 +74,8 @@ o perfil comum. A CI preserva `idle-proof`, `rdk-boot-logs`, `elf-proof`,
 
 ## Falhas, segurança e decisão de engenharia
 
-Os 11 testes Rust passaram, incluindo exaustão repetida e fragmentação
-em um bitmap pequeno. Os 14 cenários do firmware ELF passaram.
+Os 12 testes Rust passaram, incluindo 128 ciclos de pressão, fragmentação,
+exaustão e recuperação num bitmap pequeno. Os 14 cenários do firmware ELF passaram.
 O alocador anterior não devolvia páginas na via experimental Sv39.
 Não foi observado crescimento contínuo de RAM no boot anterior.
 Agora o proprietário de cada bloco limpa os bytes antes de devolver a

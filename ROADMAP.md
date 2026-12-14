@@ -288,6 +288,9 @@ rdk-os/
 - [ ] Validar esgotamento físico no reinício de serviços em U-mode,
   fragmentação prolongada e devolução granular durante a vida do processo.
   Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
+- [x] Exercitar 128 ciclos de pressão, fragmentação, exaustão e recuperação
+  em pool reduzido do alocador. O teste host valida que nenhum bloco fica
+  reservado após cada ciclo. Isso não substitui OOM real no guest.
 - [x] Validar delegação e revogação de capabilities e reinício de serviço
   sob supervisão do init (QEMU RV64; ver issues #11 e #12).
 - [x] Validar interrupção CLINT e preempção round-robin de tarefa U-mode
