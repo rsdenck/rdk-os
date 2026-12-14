@@ -10,7 +10,7 @@ const WORD_PAGES: usize = usize::BITS as usize;
 const WORD_BYTES: usize = WORD_PAGES * PAGE_SIZE;
 const WORDS: usize = DRAM_SIZE / WORD_BYTES;
 const DTB_RESERVE: usize = 2 * 1024 * 1024;
-const SLOT_PAGES: usize = crate::user_mem::REGION_SIZE / PAGE_SIZE;
+pub const SLOT_PAGES: usize = crate::user_mem::REGION_SIZE / PAGE_SIZE;
 
 struct Pool<const N: usize> {
     used: [AtomicUsize; N],
@@ -103,6 +103,11 @@ pub fn allocated_pages_count() -> usize {
     CAPACITY.load(Ordering::Relaxed) - POOL.free()
 }
 
+#[cfg(feature = "oom-recovery-selftest")]
+pub fn free_pages_count() -> usize {
+    POOL.free()
+}
+
 /// Unique ownership. Dropping a process or table returns its allocation once.
 #[derive(Debug)]
 pub struct Frames {
@@ -125,6 +130,23 @@ impl Frames {
 
     pub fn page_table() -> Option<Self> {
         Self::allocate(1)
+    }
+
+    #[cfg(feature = "oom-recovery-selftest")]
+    pub fn retain_one_page_for_fragmentation(self) -> Self {
+        assert_eq!(self.pages, SLOT_PAGES);
+        let first_page = self.page;
+        core::mem::forget(self);
+        for offset in 1..SLOT_PAGES {
+            drop(Self {
+                page: first_page + offset,
+                pages: 1,
+            });
+        }
+        Self {
+            page: first_page,
+            pages: 1,
+        }
     }
 
     pub fn addr(&self) -> usize {

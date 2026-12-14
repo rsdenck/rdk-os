@@ -1,4 +1,4 @@
-//! main.rs — núcleo do rdk-kernel (Rust no_std), M3+M4.
+//! main.rs: núcleo do rdk-kernel (Rust no_std), M3+M4.
 //! Bare metal RISC-V 64-bit (M-mode), QEMU virt -kernel.
 
 #![cfg_attr(not(test), no_std)]
@@ -478,12 +478,30 @@ fn restart_after_guest_oom(supervisor_pid: u32, event_endpoint: u32, image: &'st
     assert!(service::restart_deferred(plan.slot, plan.old_pid));
     uart_write_line("RDK:M006:MEM:OOM:RESTART_DEFERRED");
 
-    // Return exactly one contiguous region, allowing the same service to retry.
-    unsafe {
-        let frame = core::ptr::addr_of_mut!(HELD[held - 1]).read();
-        core::ptr::addr_of_mut!(HELD[held - 1]).write(None);
-        drop(frame);
-    }
+    // Keep one page in a returned slot so free pages exist without a slot-sized run.
+    let free_at_oom = mem::free_pages_count();
+    let last_slot = unsafe {
+        core::ptr::addr_of_mut!(HELD[held - 1])
+            .replace(None)
+            .expect("last held slot")
+    };
+    let fragment_page = last_slot.retain_one_page_for_fragmentation();
+    assert_eq!(
+        mem::free_pages_count(),
+        free_at_oom + (mem::SLOT_PAGES - 1),
+        "fragmentation must release fifteen pages"
+    );
+    assert!(mem::Frames::process_slot().is_none());
+
+    let fragmented = wait_for_plan(service_pid);
+    assert!(matches!(
+        restart_service(fragmented, false),
+        Err(RestartError::NoMemory)
+    ));
+    assert!(service::restart_deferred(fragmented.slot, fragmented.old_pid));
+    uart_write_line("RDK:M006:MEM:OOM:FRAGMENTED");
+
+    drop(fragment_page);
     let retry = wait_for_plan(service_pid);
     let replacement = restart_service(retry, false).expect("service restart after memory release");
     uart_write_line("RDK:M006:MEM:OOM:RESTART_RECOVERED");

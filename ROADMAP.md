@@ -288,6 +288,12 @@ rdk-os/
 - [ ] Validar esgotamento físico no reinício de serviços em U-mode,
   fragmentação prolongada e devolução granular durante a vida do processo.
   Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
+- [x] No autoteste OOM do guest, liberar 15 páginas de um bloco alinhado de
+  16 páginas e manter uma página ocupada. O supervisor nega o restart apesar
+  das páginas livres, depois recupera o serviço quando o bloco contíguo volta.
+  Ver [prova QEMU](docs/evidence/m006-memory-fragmentation.md).
+- [ ] Estender a fragmentação guest a vários serviços com reinícios pendentes
+  simultâneos e operação prolongada.
 - [x] Exercitar 128 ciclos de pressão, fragmentação, exaustão e recuperação
   em pool reduzido do alocador. O teste host valida que nenhum bloco fica
   reservado após cada ciclo. Isso não substitui OOM real no guest.
