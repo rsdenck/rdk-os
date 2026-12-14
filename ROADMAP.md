@@ -897,6 +897,12 @@ Regressão integrada à CI; política em docs/storage-ipc.md. Hardware/PVE, IRQ,
 SMP, hotplug e administração de saúde/reset por IPC seguem pendentes.
 A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
 
+Na recuperação, o driver relê a capacidade com ConfigGeneration antes de
+reinstanciar a fila. O pedido FLUSH é recusado localmente se a feature não foi
+negociada. QEMU 7.2.22 passou na suíte de recuperação e no boot normal; ainda
+falta um dispositivo de teste que omita FLUSH para provar a negação sem DMA.
+Ver `docs/evidence/storage-recovery-refresh.md`.
+
 ### Homologação PVE: arquitetura verificada
 
 Preflight executado no host Proxmox real: gerenciador oferece x86_64/aarch64,

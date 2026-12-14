@@ -18,16 +18,7 @@ pub fn probe() {
             continue;
         }
         // ConfigGeneration protects split 64-bit capacity reads against changes.
-        let mut capacity = None;
-        for _ in 0..8 {
-            let generation = read(base, 0xfc);
-            let low = read(base, 0x100);
-            let high = read(base, 0x104);
-            if generation == read(base, 0xfc) {
-                capacity = Some((u64::from(high) << 32) | u64::from(low));
-                break;
-            }
-        }
+        let capacity = read_capacity(base);
         match capacity {
             Some(sectors) if sectors > 0 => {
                 uart_write_str("RDK:BLOCK:CAPACITY_SECTORS_HIGH=");
@@ -49,6 +40,19 @@ pub fn probe() {
         return;
     }
     uart_write_line("RDK:BLOCK:ABSENT");
+}
+
+fn read_capacity(base: usize) -> Option<u64> {
+    for _ in 0..8 {
+        let generation = read(base, 0xfc);
+        let low = read(base, 0x100);
+        let high = read(base, 0x104);
+        if generation == read(base, 0xfc) {
+            let sectors = (u64::from(high) << 32) | u64::from(low);
+            return (sectors > 0).then_some(sectors);
+        }
+    }
+    None
 }
 
 // One outstanding request, one boot hart, identity-mapped physical DMA.
@@ -128,6 +132,7 @@ struct Block {
     capacity: u64,
     index: u16,
     readonly: bool,
+    flush_supported: bool,
     failed: bool,
     active: Option<(u32, u64)>,
 }
@@ -172,6 +177,7 @@ impl Block {
             capacity,
             index: 0,
             readonly: low & (1 << 5) != 0,
+            flush_supported: low & (1 << 9) != 0,
             failed: false,
             active: None,
         })
@@ -182,6 +188,9 @@ impl Block {
         }
         if self.failed {
             return Err(Error::Device);
+        }
+        if kind == 4 && !self.flush_supported {
+            return Err(Error::Unsupported);
         }
         if kind != 4 {
             crate::block::Request::new(sector, 512, self.capacity).map_err(|_| Error::Bounds)?;
@@ -410,12 +419,15 @@ pub fn recover() -> bool {
             return false;
         }
         let base = device.base;
-        let capacity = device.capacity;
         write(base, 0x70, 0);
         fence();
         if read(base, 0x70) != 0 {
             return false;
         }
+        let Some(capacity) = read_capacity(base) else {
+            DEVICE = None;
+            return false;
+        };
         DEVICE = Block::init(base, capacity).ok();
         DEVICE.is_some()
     }
