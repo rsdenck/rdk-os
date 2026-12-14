@@ -118,6 +118,18 @@ jobs:
         with:
           name: idle-proof
           path: idle-proof/
+      - name: Validar OOM real e recuperação de serviço no guest
+        run: |
+          RDK_OOM_RECOVERY_SELFTEST=1 ./build.sh
+          python3 scripts/test-memory-oom.py --output-dir memory-oom-proof
+          ./build.sh
+      - name: Preservar prova de OOM no guest
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: memory-oom-proof
+          path: memory-oom-proof/
+          if-no-files-found: error
       - name: Validar descoberta de armazenamento do pacote
         run: python3 scripts/test-block-discovery.py --output-dir block-proof
       - name: Validar I/O em disco descartável

@@ -381,12 +381,13 @@ fn dispatch_user(pid: u32) -> *mut TrapFrame {
     &mut process.tf
 }
 
+#[derive(Debug)]
 enum RestartError {
     NoMemory,
     InvalidState,
 }
 
-fn restart_service(plan: service::RestartPlan) -> Result<u32, RestartError> {
+fn restart_service(plan: service::RestartPlan, emit_log: bool) -> Result<u32, RestartError> {
     let pid = proc_create().ok_or(RestartError::NoMemory)?;
     if prepare_dynamic(pid, plan.image, plan.args).is_none() {
         proc::proc_exit(pid);
@@ -416,14 +417,91 @@ fn restart_service(plan: service::RestartPlan) -> Result<u32, RestartError> {
         proc::proc_exit(pid);
         return Err(RestartError::InvalidState);
     }
-    uart_write_str("RDK:M5:SERVICE:RESTART:OK old=");
-    uart_write_hex(plan.old_pid as usize);
-    uart_write_str(" new=");
-    uart_write_hex(pid as usize);
-    uart_write_str(" attempt=");
-    uart_write_hex(plan.attempt as usize);
-    uart_write_line("");
+    if emit_log {
+        uart_write_str("RDK:M5:SERVICE:RESTART:OK old=");
+        uart_write_hex(plan.old_pid as usize);
+        uart_write_str(" new=");
+        uart_write_hex(pid as usize);
+        uart_write_str(" attempt=");
+        uart_write_hex(plan.attempt as usize);
+        uart_write_line("");
+    }
     Ok(pid)
+}
+
+#[cfg(feature = "oom-recovery-selftest")]
+fn restart_after_guest_oom(supervisor_pid: u32, event_endpoint: u32, image: &'static [u8]) {
+    const MAX_HELD_SLOTS: usize = 4096;
+    static mut HELD: [Option<mem::Frames>; MAX_HELD_SLOTS] =
+        [const { None }; MAX_HELD_SLOTS];
+
+    let before = mem::allocated_pages_count();
+    let service_pid = proc_create().expect("OOM selftest process slot");
+    prepare_dynamic(service_pid, image, [0; 3]).expect("OOM selftest process frames");
+    assert!(service::register(
+        service_pid, image, [0; 3], &[], 1, supervisor_pid, event_endpoint
+    ), "register OOM selftest service");
+    assert!(service::faulted(service_pid).is_some(), "registered service fault");
+    proc::proc_exit(service_pid);
+
+    let mut held = 0;
+    loop {
+        assert!(held < MAX_HELD_SLOTS, "OOM hold array too small");
+        let Some(frame) = mem::Frames::process_slot() else { break };
+        unsafe { core::ptr::addr_of_mut!(HELD[held]).write(Some(frame)) };
+        held += 1;
+    }
+    assert!(held > 0, "guest allocator was not exhausted");
+    uart_write_line("RDK:M006:MEM:OOM:EXHAUSTED");
+
+    let read_time = || {
+        let ticks: u64;
+        unsafe { core::arch::asm!("rdtime {0}", out(reg) ticks, options(nomem, nostack)) };
+        ticks
+    };
+    let wait_for_plan = |old_pid| {
+        let start = read_time();
+        loop {
+            match service::request_restart(supervisor_pid, old_pid) {
+                service::RestartRequest::Ready(plan) => return plan,
+                service::RestartRequest::Backoff => {
+                    assert!(read_time().wrapping_sub(start) < 2_000_000,
+                        "restart backoff did not expire");
+                }
+                service::RestartRequest::Denied => panic!("pending restart was lost"),
+            }
+        }
+    };
+
+    let plan = wait_for_plan(service_pid);
+    assert!(matches!(restart_service(plan, false), Err(RestartError::NoMemory)));
+    assert!(service::restart_deferred(plan.slot, plan.old_pid));
+    uart_write_line("RDK:M006:MEM:OOM:RESTART_DEFERRED");
+
+    // Return exactly one contiguous region, allowing the same service to retry.
+    unsafe {
+        let frame = core::ptr::addr_of_mut!(HELD[held - 1]).read();
+        core::ptr::addr_of_mut!(HELD[held - 1]).write(None);
+        drop(frame);
+    }
+    let retry = wait_for_plan(service_pid);
+    let replacement = restart_service(retry, false).expect("service restart after memory release");
+    uart_write_line("RDK:M006:MEM:OOM:RESTART_RECOVERED");
+
+    service::clean_exit(replacement);
+    proc::proc_exit(replacement);
+
+    for index in 0..held - 1 {
+        unsafe {
+            let slot = core::ptr::addr_of_mut!(HELD[index]);
+            let frame = slot.read();
+            slot.write(None);
+            drop(frame);
+        }
+    }
+    assert_eq!(mem::allocated_pages_count(), before,
+        "OOM selftest leaked process frames");
+    uart_write_line("RDK:M006:MEM:OOM:RECLAIMED");
 }
 
 #[cfg(not(test))]
@@ -628,6 +706,10 @@ pub extern "C" fn rust_main() -> ! {
     ), "register second supervised service");
     prepare_dynamic(cli_pid, cli_code, [cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize])
         .expect("boot process frames");
+    #[cfg(feature = "oom-recovery-selftest")]
+    {
+        restart_after_guest_oom(init_pid, service_events_endpoint, svc_code);
+    }
     proc_get_mut(cli_pid).unwrap().tf.a3 = svc_pid as usize;
     prepare_dynamic(spin_pid, spin_code, [0, 0, 0]).expect("boot process frames");
     proc_get_mut(cli_pid).expect("cli process").tf.a4 = cli_cap_recv as usize;
@@ -969,7 +1051,7 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                     service::RestartRequest::Backoff => usize::MAX,
                     service::RestartRequest::Ready(plan) => {
                         let slot = plan.slot;
-                        match restart_service(plan) {
+                        match restart_service(plan, true) {
                             Ok(restarted_pid) => restarted_pid as usize,
                             Err(RestartError::NoMemory) => {
                                 service::restart_deferred(slot, plan.old_pid);

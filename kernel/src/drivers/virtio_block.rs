@@ -269,6 +269,11 @@ impl Block {
                 used.id = u32::MAX;
                 FORCE_INVALID = false;
             }
+            #[cfg(feature = "storage-recovery-selftest")]
+            if FORCE_INVALID_LEN {
+                used.len = used.len.wrapping_add(1);
+                FORCE_INVALID_LEN = false;
+            }
             if ptr::addr_of!((*q).used.idx).read_volatile() != self.index.wrapping_add(1)
                 || used.id != 0
                 || used.len != if kind == 0 { 513 } else { 1 }
@@ -446,5 +451,13 @@ static mut FORCE_INVALID: bool = false;
 pub fn inject_invalid_completion() {
     unsafe {
         FORCE_INVALID = true;
+    }
+}
+#[cfg(feature = "storage-recovery-selftest")]
+static mut FORCE_INVALID_LEN: bool = false;
+#[cfg(feature = "storage-recovery-selftest")]
+pub fn inject_invalid_completion_len() {
+    unsafe {
+        FORCE_INVALID_LEN = true;
     }
 }

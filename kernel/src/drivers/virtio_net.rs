@@ -4,7 +4,8 @@ use core::{arch::asm, ptr};
 use smoltcp::phy::{Device, DeviceCapabilities, Medium, RxToken, TxToken};
 use smoltcp::time::Instant;
 
-const QUEUE_SIZE: usize = 8;
+const MAX_QUEUE_SIZE: usize = 32;
+const MIN_QUEUE_SIZE: usize = 8;
 const MTU: usize = 1514;
 const HEADER: usize = 12;
 const PACKET_SIZE: usize = HEADER + MTU;
@@ -33,7 +34,7 @@ struct Descriptor {
 struct Available {
     flags: u16,
     index: u16,
-    entries: [u16; QUEUE_SIZE],
+    entries: [u16; MAX_QUEUE_SIZE],
     used_event: u16,
 }
 
@@ -48,16 +49,16 @@ struct Completion {
 struct Used {
     flags: u16,
     index: u16,
-    entries: [Completion; QUEUE_SIZE],
+    entries: [Completion; MAX_QUEUE_SIZE],
     avail_event: u16,
 }
 
 #[repr(C)]
 struct Queue {
-    descriptors: [Descriptor; QUEUE_SIZE],
+    descriptors: [Descriptor; MAX_QUEUE_SIZE],
     available: Available,
     used: Used,
-    packets: [[u8; PACKET_SIZE]; QUEUE_SIZE],
+    packets: [[u8; PACKET_SIZE]; MAX_QUEUE_SIZE],
 }
 
 // The sole hart owns both queues. DMA addresses are physical in M-mode.
@@ -95,6 +96,7 @@ impl Registers {
 
 struct Ring {
     queue: *mut Queue,
+    size: usize,
     submitted: u16,
     completed: u16,
 }
@@ -102,12 +104,16 @@ struct Ring {
 impl Ring {
     unsafe fn setup(regs: Registers, index: u32, queue: *mut Queue) -> Option<Self> {
         regs.write(0x30, index);
-        if regs.read(0x34) < QUEUE_SIZE as u32 || regs.read(0x44) != 0 {
+        let device_max = regs.read(0x34) as usize;
+        if device_max < MIN_QUEUE_SIZE || regs.read(0x44) != 0 {
             return None;
         }
+        let size = (MIN_QUEUE_SIZE..=MAX_QUEUE_SIZE)
+            .rev()
+            .find(|size| size.is_power_of_two() && *size <= device_max)?;
 
         ptr::addr_of_mut!((*queue).available.flags).write_volatile(1);
-        regs.write(0x38, QUEUE_SIZE as u32);
+        regs.write(0x38, size as u32);
         regs.address(0x80, ptr::addr_of!((*queue).descriptors) as usize);
         regs.address(0x90, ptr::addr_of!((*queue).available) as usize);
         regs.address(0xa0, ptr::addr_of!((*queue).used) as usize);
@@ -115,6 +121,7 @@ impl Ring {
         regs.write(0x44, 1);
         Some(Self {
             queue,
+            size,
             submitted: 0,
             completed: 0,
         })
@@ -132,7 +139,7 @@ impl Ring {
                 flags,
                 next: 0,
             });
-            let entry = self.submitted as usize % QUEUE_SIZE;
+            let entry = self.submitted as usize % self.size;
             ptr::addr_of_mut!((*self.queue).available.entries[entry]).write_volatile(slot as u16);
             dma_fence();
             self.submitted = self.submitted.wrapping_add(1);
@@ -147,7 +154,7 @@ impl Ring {
                 return None;
             }
             dma_fence();
-            let entry = self.completed as usize % QUEUE_SIZE;
+            let entry = self.completed as usize % self.size;
             let result = ptr::addr_of!((*used).entries[entry]).read_volatile();
             self.completed = self.completed.wrapping_add(1);
             Some(result)
@@ -205,7 +212,7 @@ impl Ethernet {
             *byte = unsafe { ptr::read_volatile((regs.0 + 0x100 + offset) as *const u8) };
         }
 
-        for slot in 0..QUEUE_SIZE {
+        for slot in 0..rx.size {
             rx.submit(slot, PACKET_SIZE, DEVICE_WRITE);
         }
         regs.write(STATUS, ACK_DRIVER | FEATURES_OK | DRIVER_OK);
@@ -281,7 +288,7 @@ impl Device for Ethernet {
         }
         let used = self.rx.complete()?;
         let slot = used.id as usize;
-        if slot >= QUEUE_SIZE {
+        if slot >= self.rx.size {
             return None;
         }
         let len = used.len as usize;

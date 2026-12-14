@@ -17,6 +17,8 @@ echo "[build] Compilando kernel para $TARGET (release)..."
   cd kernel
   if [[ "${RDK_SPIN_STRESS:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features spin-stress
+  elif [[ "${RDK_OOM_RECOVERY_SELFTEST:-0}" == 1 ]]; then
+    cargo build --locked --release --target "$TARGET" --features oom-recovery-selftest
   elif [[ "${RDK_STORAGE_RECOVERY_SELFTEST:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features storage-recovery-selftest
   elif [[ "${RDK_STORAGE_SELFTEST:-0}" == 1 ]]; then

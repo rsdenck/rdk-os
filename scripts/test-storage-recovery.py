@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
             finally:
                 process.kill()
                 process.wait()
-        for expected in ('REVOKED_QUEUED', 'REVOKED_ACTIVE', 'CLIENT_EXIT', 'CANCEL_QUEUED', 'INVALID_COMPLETION', 'WRITE_UNCERTAIN:NO_REPLAY', 'FLUSH_UNCERTAIN:NO_REPLAY', 'BUDGET_OFFLINE', 'DRAIN_OFFLINE', 'RESET_REFUSED', 'SUITE'):
+        for expected in ('REVOKED_QUEUED', 'REVOKED_ACTIVE', 'CLIENT_EXIT', 'CANCEL_QUEUED', 'INVALID_COMPLETION', 'INVALID_LENGTH', 'WRITE_UNCERTAIN:NO_REPLAY', 'FLUSH_UNCERTAIN:NO_REPLAY', 'BUDGET_OFFLINE', 'DRAIN_OFFLINE', 'RESET_REFUSED', 'SUITE'):
             if f'RDK:STORAGE:RECOVERY:{expected}:OK'.encode() not in data:
                 raise RuntimeError(f'missing recovery marker {expected}')
         print('RDK:STORAGE:RECOVERY:TEST:OK',name)

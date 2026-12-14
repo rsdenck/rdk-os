@@ -293,7 +293,8 @@ rdk-os/
   reservado após cada ciclo. Isso não substitui OOM real no guest.
 - [x] Preservar o registro e o orçamento de reinício se a alocação do
   processo substituto falhar. O supervisor recebe adiamento com backoff.
-  Teste unitário simula OOM. A injeção real de OOM no guest segue pendente.
+  Teste unitário e [OOM real em QEMU](docs/evidence/m006-combined.md)
+  validam exaustão, adiamento, liberação e reinício.
 - [x] Validar delegação e revogação de capabilities e reinício de serviço
   sob supervisão do init (QEMU RV64; ver issues #11 e #12).
 - [x] Validar interrupção CLINT e preempção round-robin de tarefa U-mode
@@ -309,8 +310,12 @@ rdk-os/
   [prova de carga](docs/evidence/network-soak-30s.md). A prova serializada
   não mede saturação nem perda sob concorrência UDP.
 - [ ] Investigar perda em envio UDP concorrente. A prova controlada recebeu
-  1 de 8 datagramas em dois emissores. Ver
-  [evidência](docs/evidence/network-load-concurrent.md) e issue #13.
+  1 de 8 antes do aumento de fila. Agora 2 emissores recebem 8/8, enquanto
+  4 emissores recebem 69/128. O caso maior segue pendente. Ver
+  [evidência atualizada](docs/evidence/m006-combined.md) e issue #13.
+- [x] Injetar conclusão VirtIO Block com comprimento inválido. O buffer DMA
+  não é reutilizado antes do reset e uma leitura seguinte passa. Ver
+  [evidência](docs/evidence/m006-combined.md).
 - [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
   em uma instância de homologação dedicada no PVE. O convidado usa
   QEMU RV64. A etapa gráfica segue os marcos M012 e M013.

@@ -538,6 +538,19 @@ mod runtime {
             submit(endpoint, client, h, 15, &read).unwrap();
             assert_eq!(drain(endpoint).len, 81);
             crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:INVALID_COMPLETION:OK");
+            // An invalid DMA length follows the reset path and never exposes
+            // shared DMA contents as a successful IPC read.
+            let submissions = disk::submissions();
+            submit(endpoint, client, h, 15, &read).unwrap();
+            poll();
+            disk::inject_invalid_completion_len();
+            let invalid_len = drain(endpoint);
+            assert_eq!(invalid_len.bytes[0], 6);
+            assert_eq!(disk::submissions(), submissions + 1);
+            assert!(!OFFLINE);
+            submit(endpoint, client, h, 15, &read).unwrap();
+            assert_eq!(drain(endpoint).len, 81);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:INVALID_LENGTH:OK");
             // Each independent fault-budget scenario begins at a fresh budget.
             RECOVERIES = 0;
             // Stage one complete sector through IPC; confirm only one write DMA.

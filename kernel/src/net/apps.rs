@@ -8,6 +8,8 @@ use smoltcp::{
 
 pub const ECHO_PORT: u16 = 47030;
 const DATAGRAM_SIZE: usize = 1472;
+const UDP_QUEUE_PACKETS: usize = 32;
+const UDP_PACKETS_PER_POLL: usize = 32;
 const TCP_BUFFER_SIZE: usize = 2048;
 const TCP_SESSIONS: usize = 4;
 pub const SOCKET_COUNT: usize = TCP_SESSIONS + 2;
@@ -18,20 +20,20 @@ struct TcpBuffers {
 }
 
 pub struct Buffers {
-    udp_rx_meta: [udp::PacketMetadata; 1],
-    udp_tx_meta: [udp::PacketMetadata; 1],
-    udp_rx: [u8; DATAGRAM_SIZE],
-    udp_tx: [u8; DATAGRAM_SIZE],
+    udp_rx_meta: [udp::PacketMetadata; UDP_QUEUE_PACKETS],
+    udp_tx_meta: [udp::PacketMetadata; UDP_QUEUE_PACKETS],
+    udp_rx: [u8; DATAGRAM_SIZE * UDP_QUEUE_PACKETS],
+    udp_tx: [u8; DATAGRAM_SIZE * UDP_QUEUE_PACKETS],
     tcp: [TcpBuffers; TCP_SESSIONS],
 }
 
 impl Buffers {
     pub const fn new() -> Self {
         Self {
-            udp_rx_meta: [udp::PacketMetadata::EMPTY; 1],
-            udp_tx_meta: [udp::PacketMetadata::EMPTY; 1],
-            udp_rx: [0; DATAGRAM_SIZE],
-            udp_tx: [0; DATAGRAM_SIZE],
+            udp_rx_meta: [udp::PacketMetadata::EMPTY; UDP_QUEUE_PACKETS],
+            udp_tx_meta: [udp::PacketMetadata::EMPTY; UDP_QUEUE_PACKETS],
+            udp_rx: [0; DATAGRAM_SIZE * UDP_QUEUE_PACKETS],
+            udp_tx: [0; DATAGRAM_SIZE * UDP_QUEUE_PACKETS],
             tcp: [const {
                 TcpBuffers {
                     rx: [0; TCP_BUFFER_SIZE],
@@ -69,14 +71,23 @@ impl Echo {
 
     pub fn poll(&self, sockets: &mut SocketSet<'_>) {
         let udp = sockets.get_mut::<udp::Socket>(self.udp);
-        if udp.can_send() {
-            if let Ok((packet, from)) = udp.recv() {
-                let mut reply = [0; DATAGRAM_SIZE];
-                reply[..packet.len()].copy_from_slice(packet);
-                let len = packet.len();
-                // The received metadata carries the local address for the reply.
-                let _ = udp.send_slice(&reply[..len], from);
+        // Bound work per timer tick. The RX and TX queues have the same fixed
+        // packet limit so bursts cannot grow memory without a configured cap.
+        for _ in 0..UDP_PACKETS_PER_POLL {
+            if !udp.can_send() {
+                break;
             }
+            let Ok((packet, from)) = udp.recv() else {
+                break;
+            };
+            if packet.len() > DATAGRAM_SIZE {
+                continue;
+            }
+            let mut reply = [0; DATAGRAM_SIZE];
+            let len = packet.len();
+            reply[..len].copy_from_slice(packet);
+            // Copy before send because recv borrows the socket's RX buffer.
+            let _ = udp.send_slice(&reply[..len], from);
         }
 
         for handle in self.tcp {
