@@ -207,7 +207,7 @@ flowchart TD
         IPC["Endpoints IPC<br/>Filas limitadas e bloqueio/wake"]
         SCHED["Processos e scheduler<br/>Preempção por timer CLINT"]
         MEM["Memória física e isolamento PMP<br/>Estruturas Sv39 parciais"]
-        KTODO["Maturidade do kernel pendente<br/>Páginas recuperáveis, ELF, IRQs e SMP"]
+        KTODO["Maturidade do kernel pendente<br/>Páginas recuperáveis, IRQs e SMP"]
         STORAGE["Serviço de armazenamento no kernel<br/>IPC assíncrono, sessões e recuperação"]
         NETSTACK["Rede no kernel: smoltcp<br/>DHCPv4, TCP/UDP e IPv6 link-local"]
         BLOCK["Driver VirtIO Block<br/>DMA, leitura, escrita e flush"]
@@ -648,8 +648,7 @@ External provider TLS security depends on actual endpoint support and interopera
 
 **Etapa do kernel:** M005, Serviços Isolados e Falhas, concluído em QEMU
 RV64: IPC, isolamento PMP, capabilities atenuadas com revogação, backoff
-monotônico e supervisão de dois serviços. M006 segue em validação e
-homologação no PVE; consulte o [roadmap de engenharia](ROADMAP.md) e o
+monotônico e supervisão de dois serviços. M006 segue em validação. [Permissões ELF](docs/evidence/elf-permissions.md) passaram em firmware isolado e processos U-mode no QEMU RV64. Falta homologação no PVE. Consulte o [roadmap de engenharia](ROADMAP.md) e o
 [backlog](ISSUES.md).
 
 Os identificadores abaixo pertencem à trilha de produto e segurança e são

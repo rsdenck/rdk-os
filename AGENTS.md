@@ -28,8 +28,8 @@
 - `mtvec` aponta para `trap_vector` em `kernel/src/start.S`; `trap_vector` salva em `TrapFrame` e chama `trap_handler(tf_ptr) -> tf_ptr`.
 - `mscratch` guarda ponteiro do `TrapFrame` do processo atual; `0` = trap vindo do kernel.
 - `context_restore` configura `mscratch`, restaura `mepc/mstatus` e faz `mret`. Para entrar em U-mode: `mstatus = MPIE|MPP=U` (`0x80`).
-- **PMP** é reprogramado por processo em `user_mem.rs` com TOR: código RX, stack RW e demais regiões negadas em U-mode. O kernel M-mode continua com acesso físico amplo.
-- O linker mantém ELF LOAD RX, R e RW em segmentos separados; `build.sh` rejeita LOAD RWX ou a ausência de qualquer classe. `_start` zera o BSS antes de usar a stack. QEMU não aplica flags ELF às páginas; validar permissões efetivas em um loader que as imponha ainda falta.
+- **PMP** é reprogramado por processo em `user_mem.rs` com TOR: oito entradas para imagem RX ou ELF RX/R/RW, heap, guardas e stack RW. O kernel M-mode continua com acesso físico amplo.
+- O linker mantém ELF LOAD RX, R e RW em segmentos separados; `build.sh` rejeita LOAD RWX ou a ausência de qualquer classe. `_start` zera o BSS antes de usar a stack. Após o build, `python3 scripts/test-elf-permissions.py --output-dir /tmp/elf-proof` valida os flags do ELF em firmware isolado. O boot normal valida cinco processos ELF em U-mode.
 - **Endereço de carga (CRÍTICO):** QEMU `-bios none -kernel kernel.bin` (raw) carrega em `0x80000000`. O `linker.x` deve usar `0x80000000`. Se linkar em `0x80200000`, código PC-relativo pode "funcionar" mas jump tables/endereços absolutos quebram (sintoma: `illegal instruction`, `epc`/ponteiros com offset errado).
 - Init de usuário é blob PC-relativo copiado para `0x80400000` (`USER_INIT_ADDR`), stack em `0x80410000`.
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
@@ -37,7 +37,7 @@
 ## Próximos passos (M006)
 1. Ampliar a carga sustentada para duração/volume configuráveis e medir entrega/perda; a regressão atual cobre UDP por 3 s e quatro sessões TCP simultâneas, com RTT ponta a ponta do host (issue #13).
 2. Avançar alocação dinâmica e recuperação de páginas por processo (issue #10).
-3. Validar permissões ELF efetivas em um loader que aplique os flags RX/R/RW.
+3. Manter W^X do kernel durante operação normal sem conceder acesso U-mode aos segmentos do kernel.
 4. Homologar o ciclo completo em uma instância dedicada no PVE (issue #15).
 5. Atualizar `ROADMAP.md`/`ISSUES.md` a cada validação; commitar e validar CI.
 

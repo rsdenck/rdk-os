@@ -146,7 +146,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | CI automatizada, preempção CLINT, IPC bloqueante/wake e polling VirtIO por timer demonstrados em QEMU RV64. Regressão DHCP/TCP/UDP/IPv6/xHCI passa sob tarefa U-mode não cooperativa; carga adicional valida UDP sustentado por 3 s e quatro sessões TCP simultâneas. Faltam armazenamento sob carga, IRQs de dispositivo, loader com permissões ELF efetivas e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | ELF validado em M-mode isolado e U-mode, preempção CLINT, IPC bloqueante/wake e polling VirtIO por timer demonstrados em QEMU RV64. Regressão DHCP/TCP/UDP/IPv6/xHCI passa sob tarefa U-mode não cooperativa; carga adicional valida UDP sustentado por 3 s e quatro sessões TCP simultâneas. Faltam armazenamento sob carga, IRQs de dispositivo, alocador físico recuperável e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida ELF sem segmentos LOAD RWX, boot com BSS zerado, regressões e empacotamento. QEMU prova preempção CLINT, bloqueio/wake IPC e rede DHCP/TCP/UDP/IPv6 com tarefa sem yield; carga UDP sustentada (3 s) e quatro sessões TCP simultâneas passam. Armazenamento sob carga, IRQs de dispositivo, loader com permissões ELF efetivas e homologação dedicada no PVE continuam pendentes. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | CI valida permissões ELF em firmware isolado e processos de teste, boot com BSS zerado, regressões e empacotamento. QEMU prova preempção CLINT, bloqueio/wake IPC e rede DHCP/TCP/UDP/IPv6 com tarefa sem yield; carga UDP sustentada (3 s) e quatro sessões TCP simultâneas passam. Armazenamento sob carga, IRQs de dispositivo, alocador físico recuperável e homologação dedicada no PVE continuam pendentes. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -355,7 +355,8 @@ métrica em que ela for demonstrada.
 - [x] Validar contenção, uma recuperação e exaustão do orçamento de restart
 - [x] Validar preempção CLINT de tarefa U-mode sem yield em QEMU RV64
 - [x] Separar LOAD ELF RX, R e RW, rejeitar segmento RWX no build, zerar BSS antes do uso da stack e testar boot raw/ELF em QEMU
-- [ ] Validar permissões ELF efetivas com um loader/ambiente que aplique os flags (QEMU raw não as aplica)
+- [x] [Validar permissões ELF efetivas](docs/evidence/elf-permissions.md) em QEMU RV64. Firmware isolado aplica os flags do kernel empacotado em M-mode. O kernel aplica RX/R/RW em cinco processos ELF de teste em U-mode.
+- [ ] [Manter proteção da própria imagem do kernel](https://github.com/rsdenck/rdk-os/issues/24) durante o boot normal e a execução de processos. O firmware de prova termina antes de iniciar o sistema.
 
 **Critério de Entrega:**
 - Cumprir integralmente o portão M006 da seção 7, incluindo armazenamento e recuperação de memória
@@ -623,7 +624,7 @@ classificada como protótipo. Ferramentas destinadas ao host são validadas nele
 
 Estados: **Pendente**, **Em desenvolvimento**, **Em validação**, **Concluído com
  evidências** ou **Bloqueado** (com dependência e issue). Uma regressão reabre a
-validação afetada. Os rótulos históricos de conclusão de M001–M005 preservam o
+validação afetada. Os rótulos históricos de conclusão de M001 a M005 preservam o
 registro anterior, mas sua conformidade com esta regra está **em revisão de
 evidências** até que cada critério tenha um registro completo. Não presumir
 aprovação retroativa nem apagar resultados já comprovados.
@@ -687,7 +688,7 @@ dependências e testes. Progresso de protótipo host não conclui integração g
 ### Portões obrigatórios para um SO completo
 
 1. **M006, fundação do kernel:** recuperar páginas por processo, tratar OOM,
-   executar ELF em U-mode com RX/R/RW efetivos, VirtIO Block com leitura/escrita,
+   ampliar o loader ELF além dos executáveis de teste com link fixo, VirtIO Block com leitura/escrita,
    flush e persistência após reinício, IRQs e carga concorrente, homologação RV64.
    CI verde é necessária, mas cada cenário exige resultado observável no guest.
 2. **Sistema utilizável sem GUI:** VFS, sistema de arquivos com recuperação após
@@ -709,7 +710,7 @@ dependências e testes. Progresso de protótipo host não conclui integração g
    reproduzíveis; não declarar equivalência funcional ao Alpine sem cobertura.
 
 Cada portão permanece aberto até ter commit, plataforma, comando de teste,
-resultado e limitações registrados. M001–M005 preservam seus escopos históricos;
+resultado e limitações registrados. M001 a M005 preservam seus escopos históricos;
 não significam que memória virtual, drivers ou serviços estejam completos.
 
 ---
@@ -787,12 +788,12 @@ Todos os 9 issues do [relatório histórico](docs/issues-history.md) foram corri
 **Resultado:** backlog de issues zerado. Zero issues abertos no repositório remoto `rsdenck/rdk-os`.
 
 **Validação final completa (2026-12-09):**
-- Kernel boot QEMU: `RDK:BOOT:OK`, `RDK:INIT:modo usuario OK`, fluxo M5 `CLI:SEND→DENY→SVC:RECV→SVC:SEND→CLI:PONG` e init persistente (`RDK:INIT:SUPERVISOR:READY`) — todos passando
+- Kernel boot QEMU: `RDK:BOOT:OK`, `RDK:INIT:modo usuario OK`, fluxo M5 `CLI:SEND→DENY→SVC:RECV→SVC:SEND→CLI:PONG` e init persistente (`RDK:INIT:SUPERVISOR:READY`), todos passando
 - Host tests: `cargo test -p rdkctl` (26 passados), `cargo test -p rdk-ai-core` (4 passados), `cargo run -p policy-test` (todos M014/M015 passaram)
 - Aurora Desktop (host): núcleo Rust 7/7 testes, bridge C++/Qt compilada, execução headless com Xvfb validada (casos Ok e Unavailable)
 - Sem regressões observadas. Nenhuma funcionalidade removida.
 
-### M006 — carga ampliada configurável
+### M006 com carga ampliada configurável
 
 `python3 scripts/test-network.py --udp-duration 30 --tcp-bytes 65536` passou
 em QEMU RV64: 2984 respostas UDP (2089716 bytes) em 30 segundos e quatro
@@ -801,7 +802,7 @@ Os parâmetros são limitados e validados antes de iniciar QEMU. O teste UDP
 é request/response, falha no primeiro timeout e não mede saturação ou perda
 sob envio aberto. IRQs de dispositivo, armazenamento, loader e PVE seguem pendentes.
 
-### M006 — validação de requisições de armazenamento
+### M006 com validação de requisições de armazenamento
 
 `kernel/src/block.rs` define requisições com campos privados e valida setor,
 comprimento múltiplo de 512, limite de descritor u32 e capacidade do disco,

@@ -7,11 +7,11 @@ identificadores originais.
 
 | Prioridade | Issue | Lacuna conhecida | Evidência para conclusão |
 |---|---|---|---|
-| Alta | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | O exit limpa slots e recursos fixos, e a reutilização do slot agora recebe PID monotônico novo. Faltam alocação dinâmica e recuperação de páginas para processos U-mode. | Ciclos repetidos de criação e saída, sem reutilizar identidade, com limpeza verificada; ciclo de páginas segue pendente. |
+| Alta | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | O exit limpa slots e recursos fixos, e a reutilização do slot agora recebe PID monotônico novo. A [arena limitada](docs/evidence/process-heap.md) passou. Falta redistribuir páginas físicas entre processos. | Ciclos repetidos de criação e saída, sem reutilizar identidade, com limpeza verificada; ciclo de páginas segue pendente. |
 | Resolvido | [#11](https://github.com/rsdenck/rdk-os/issues/11) · Capabilities IPC | ABI U-mode de delegação/revogação implementada com direitos estritamente atenuados, sem delegação transitiva; revogação remove cópias diretas e saída do concedente recolhe concessões. | QEMU prova deny sem direito, deny de escalada, transferência, uso real, revogação e negação do handle revogado; PID/handle inválidos também são recusados. `docs/capabilities.md`. |
 | Resolvido | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | Backoff monotônico exponencial e duas entradas de serviço supervisionadas pelo mesmo init. Orçamentos de restart independentes; exaustão não causa loop de restart e init permanece ativo. | QEMU prova três restarts (tentativas 1 e 2), dois eventos de exaustão, ping/pong, capability e init persistente; unidade Rust valida atrasos 1x/2x/4x e teto 64x. |
 | Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | CLINT preempta U-mode, IPC bloqueia/acorda receptores e o timer executa polling VirtIO limitado. DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6 e xHCI passaram com tarefa sem yield ativa; falta teste de tráfego sustentado/latência e armazenamento. | Tarefa sem yield é preemptada e IPC bloqueante, tráfego de rede e serviços continuam progredindo sob carga; validar também armazenamento. |
-| Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | Falta o driver VirtIO Block e a validação do caminho de I/O persistente. | Leitura, escrita e persistência verificadas no QEMU, com regressões sem disco. |
+| Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | VirtIO Block e persistência passaram em QEMU. Faltam IRQ e homologação sob carga. | Leitura, escrita e persistência verificadas no QEMU, com regressões sem disco. |
 | Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
 | Resolvido | [#21](https://github.com/rsdenck/rdk-os/issues/21) · Timeout CI Aurora | O job Aurora atingiu o limite de 15 minutos durante a instalação Qt e a prova headless. O limite foi ampliado para 30 minutos. | Execução [48581575529](https://github.com/rsdenck/rdk-os/actions/runs/48581575529) passou com validação completa. |
@@ -24,6 +24,15 @@ identificadores originais.
 | [#18](https://github.com/rsdenck/rdk-os/issues/18) | Serviço e overlay funcionando na sessão Aurora dentro do guest RV64. |
 | [#19](https://github.com/rsdenck/rdk-os/issues/19) | Serviços autorizados, pesquisa, rascunho e envio verificado usando caixa de teste. |
 | [#20](https://github.com/rsdenck/rdk-os/issues/20) | Telemetria real de CPU e memória do convidado para painel e voz. |
+
+## Proteção ELF no M006 ([#24](https://github.com/rsdenck/rdk-os/issues/24))
+
+[Prova de 56a791d](docs/evidence/elf-permissions.md) em QEMU RV64. O firmware
+isolado trava os segmentos do kernel em M-mode. O boot normal protege os
+processos ELF via PMP. Permanece pendente manter W^X na imagem do próprio
+kernel durante o boot normal sem expor seus segmentos a U-mode. O critério
+é repetir as quatro negações em M-mode com init ativo, confirmar a negação
+de leitura do kernel em U-mode e manter o fluxo IPC após trocas de contexto.
 
 ## Evidência local
 

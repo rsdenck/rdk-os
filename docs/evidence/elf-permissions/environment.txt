@@ -1,0 +1,23 @@
+QEMU emulator version 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)
+Copyright (c) 2003-2022 Fabrice Bellard and the QEMU Project developers
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+e73feb0e562a1216c96d49c6dc324f0f2679a4209e94c57c8468c9aac23f9d9b  kernel.elf
+c3dc2d333425b4bc21a4c372835e8907f7eb3945f1ad0d1c7c13d93665563e12  loader.elf
+
+Elf file type is EXEC (Executable file)
+Entry point 0x80000000
+There are 4 program headers, starting at offset 64
+
+Program Headers:
+  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align
+  RISCV_ATTRIBUT 0x063edc 0x0000000000000000 0x0000000000000000 0x000078 0x000000 R   0x1
+  LOAD           0x001000 0x0000000080000000 0x0000000080000000 0x01bcde 0x01bcde R E 0x1000
+  LOAD           0x01d000 0x000000008001c000 0x000000008001c000 0x01a276 0x01a276 R   0x1000
+  LOAD           0x038000 0x0000000080037000 0x0000000080037000 0x02bedc 0x045470 RW  0x1000
+
+ Section to Segment mapping:
+  Segment Sections...
+   00     .riscv.attributes
+   01     .text.init .text
+   02     .rodata
+   03     .data .bss

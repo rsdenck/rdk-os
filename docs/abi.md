@@ -36,7 +36,7 @@ Todas as syscalls usam `ecall` com `a7` contendo o número da syscall.
 | `21` | `SYSCALL_HEAP_SHRINK` | Libera páginas do final do heap | `a0`=páginas; retorna `0` ou `usize::MAX` |
 
 O heap atual é uma arena contígua dentro da região física fixa do processo, com
-limite de nove páginas de 4 KiB. Crescimento zera os bytes antes de habilitar
+até nove páginas de 4 KiB em imagens planas e sete nos ELFs de prova. Crescimento zera os bytes antes de habilitar
 acesso U-mode. Redução limpa a cauda e a revoga no PMP. Uma página de guarda
 separa heap, imagem executável e stack. Isso não fornece paginação virtual,
 alocação física global ou recuperação de páginas para outros processos.
@@ -138,8 +138,11 @@ pub struct TrapFrame {
 - **User init address**: `0x80400000` (`USER_INIT_ADDR`)
 - **User svc address**: `0x80500000` (`USER_SVC_ADDR`)
 - **User cli address**: `0x80600000` (`USER_CLI_ADDR`)
-Cada processo dispõe de um slot físico de 64 KiB, com uma página RX
-para código, uma stack RW e uma faixa intermediária inacessível. As
+- **ELFs de prova** de `0x80780000` até `0x807D0000` exclusivo.
+
+Cada processo dispõe de 64 KiB. Imagens planas usam uma página RX.
+ELFs estáticos usam três segmentos RX, R e RW. A entrada é a base do slot.
+O heap e a stack são RW com guardas. As
 syscalls validam o tamanho e a permissão do buffer inteiro. Uma exceção em U-mode encerra o processo e
 cede a CPU a outro processo pronto. Veja o [mapa de memória](memory-map.md).
 
