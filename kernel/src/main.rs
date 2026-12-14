@@ -81,6 +81,20 @@ const USER_MEMORY_END: usize = USER_STORAGE_PEER_ADDR + user_mem::REGION_SIZE;
 static mut TIMER_PROBE_PID: u32 = u32::MAX;
 static mut TIMER_PROOF_EMITTED: bool = false;
 
+// Only the boot hart updates this counter, with interrupts masked in the trap.
+#[cfg(not(test))]
+fn note_idle_tick() {
+    static mut IDLE_TICKS: u32 = 0;
+    let ticks = unsafe { &mut *(&raw mut IDLE_TICKS) };
+    if *ticks >= 200 || proc::proc_count() != 1 { return; }
+    *ticks += 1;
+    match *ticks {
+        10 => uart_write_line("RDK:M006:IDLE:OK"),
+        200 => uart_write_line("RDK:M006:IDLE:ALIVE"),
+        _ => (),
+    }
+}
+
 /// Arm the QEMU virt CLINT machine timer before entering U-mode.
 #[cfg(not(test))]
 fn timer_init() {
@@ -399,7 +413,8 @@ fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
             uart_write_line("RDK:M5:SERVICE:NOTIFY:FAIL");
         }
     }
-    if let Some(next) = next {
+    // Cleanup and notification can wake a blocked receiver.
+    if let Some(next) = next.or_else(|| proc::schedule_next(0)) {
         return dispatch_user(next);
     }
     proc::set_current_pid(0);
@@ -478,8 +493,8 @@ pub extern "C" fn rust_main() -> ! {
     let svc2_pid = proc_create().expect("falha ao criar svc2");
     // Processo cliente (usuário): envia ping, testa negação, recebe pong
     let cli_pid = proc_create().expect("falha ao criar cli");
-    // A tarefa deliberadamente nunca faz yield. O timer deve preemptá-la
-    // para que os processos cooperativos continuem progredindo.
+    // The normal image retires this non-cooperative probe at the first
+    // proven context switch. Only the stress image keeps it runnable.
     let spin_pid = proc_create().expect("falha ao criar timer preemption probe");
     unsafe { TIMER_PROBE_PID = spin_pid; }
 
@@ -682,10 +697,21 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
             if pid == unsafe { TIMER_PROBE_PID } && next != pid && !unsafe { TIMER_PROOF_EMITTED } {
                 unsafe { TIMER_PROOF_EMITTED = true; }
                 uart_write_line("RDK:M006:TIMER:PREEMPT:OK");
+                #[cfg(feature = "spin-stress")]
+                uart_write_line("RDK:M006:SPIN:STRESS");
+                #[cfg(not(feature = "spin-stress"))]
+                {
+                    // Leave through the normal exit path before restoring a
+                    // different frame. The interrupted frame is no longer live.
+                    unsafe { TIMER_PROBE_PID = u32::MAX; }
+                    uart_write_line("RDK:M006:SPIN:RETIRED");
+                    return finish_user(pid, false);
+                }
             }
             return dispatch_user(next);
         }
         if pid == 0 {
+            note_idle_tick();
             return tf;
         }
         proc::set_current_pid(0);

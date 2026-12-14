@@ -105,6 +105,19 @@ jobs:
           ./test-boot.sh 20
           KERNEL_BIN="$RUNNER_TEMP/rdk-kernel/rdk-kernel.elf" LOG_FILE=boot-elf.log ./test-boot.sh 20
           python3 scripts/test-network.py --serial-log network.uart
+      - name: Medir CPU em repouso e repetir a rede sob carga de CPU
+        run: |
+          python3 scripts/test-idle.py --output-dir idle-proof
+          RDK_SPIN_STRESS=1 ./build.sh
+          KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-network.py --serial-log idle-proof/stress.uart
+          grep -Fq 'RDK:M006:SPIN:STRESS' idle-proof/stress.uart
+          ./build.sh
+      - name: Preservar a medição de CPU
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: idle-proof
+          path: idle-proof/
       - name: Validar descoberta de armazenamento do pacote
         run: python3 scripts/test-block-discovery.py --output-dir block-proof
       - name: Validar I/O em disco descartável

@@ -13,3 +13,4 @@ smoltcp = { version = "0.12.0", default-features = false, features = ["medium-et
 block-selftest = []
 storage-selftest = []
 storage-recovery-selftest = []
+spin-stress = []
