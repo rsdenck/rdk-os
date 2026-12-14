@@ -69,14 +69,9 @@ const SYSCALL_HEAP_SHRINK: usize = 21;
 
 // Endereços de usuário (RAM livre após o kernel)
 const USER_INIT_ADDR: usize = 0x8040_0000;
-const USER_SVC_ADDR: usize = 0x8050_0000;
-const USER_CLI_ADDR: usize = 0x8060_0000;
 const USER_PROBE_ADDR: usize = 0x8070_0000;
-const USER_SVC2_ADDR: usize = 0x8080_0000;
-const USER_SPIN_ADDR: usize = 0x8090_0000;
 const USER_PROBE_COUNT: usize = 5;
-const USER_STORAGE_PEER_ADDR: usize = 0x80a0_0000;
-const USER_MEMORY_END: usize = USER_STORAGE_PEER_ADDR + user_mem::REGION_SIZE;
+const USER_MEMORY_END: usize = USER_PROBE_ADDR + 13 * user_mem::REGION_SIZE;
 
 static mut TIMER_PROBE_PID: u32 = u32::MAX;
 static mut TIMER_PROOF_EMITTED: bool = false;
@@ -89,8 +84,18 @@ fn note_idle_tick() {
     if *ticks >= 200 || proc::proc_count() != 1 { return; }
     *ticks += 1;
     match *ticks {
-        10 => uart_write_line("RDK:M006:IDLE:OK"),
-        200 => uart_write_line("RDK:M006:IDLE:ALIVE"),
+        10 => {
+            uart_write_str("RDK:M006:MEM:LIVE_PAGES=");
+            uart_write_hex(mem::allocated_pages_count());
+            uart_write_line("");
+            uart_write_line("RDK:M006:IDLE:OK");
+        }
+        200 => {
+            uart_write_str("RDK:M006:MEM:IDLE_PAGES=");
+            uart_write_hex(mem::allocated_pages_count());
+            uart_write_line("");
+            uart_write_line("RDK:M006:IDLE:ALIVE");
+        }
         _ => (),
     }
 }
@@ -191,14 +196,20 @@ fn m5_selftest() {
 
 /// Exercise reuse beyond the process and IPC table capacities on the boot hart.
 fn lifecycle_selftest() {
-    let probe = user_mem::UserRegion::new(USER_PROBE_ADDR);
-    let last_stack_byte = (probe.stack_top() - 1) as *mut u8;
+    let mut recycled = None;
+    let initial = mem::allocated_pages_count();
     let mut last_pid = 0;
     for _ in 0..=proc::MAX_PROCS.max(ipc::MAX_ENDPOINTS) {
         let pid = proc_create().expect("lifecycle process slot");
         assert_ne!(pid, last_pid, "reused process slots must receive fresh PIDs");
         last_pid = pid;
-        let mut region = probe;
+        let frames = mem::Frames::process_slot().expect("lifecycle frames");
+        let base = frames.addr();
+        if let Some(previous) = recycled { assert_eq!(base, previous); }
+        recycled = Some(base);
+        proc_get_mut(pid).unwrap().frames = Some(frames);
+        let mut region = user_mem::UserRegion::new(base);
+        let last_stack_byte = (region.stack_top() - 1) as *mut u8;
         let heap = unsafe { region.grow_heap(1) }.expect("lifecycle heap");
         unsafe {
             (heap as *mut u8).write_volatile(0xa5);
@@ -210,6 +221,7 @@ fn lifecycle_selftest() {
         unsafe { last_stack_byte.write_volatile(0xa5) };
         proc::proc_exit(pid);
         assert!(proc::proc_get(pid).is_none(), "released process slot");
+        assert_eq!(mem::allocated_pages_count(), initial);
         assert_eq!(
             unsafe { (heap as *const u8).read_volatile() },
             0,
@@ -219,6 +231,7 @@ fn lifecycle_selftest() {
         assert_eq!(unsafe { last_stack_byte.read_volatile() }, 0, "scrubbed user stack");
     }
 
+    uart_write_line("RDK:M006:MEM:SLOT_REUSE:OK");
     let full = proc_create().expect("process for handle exhaustion");
     let (kept, _) = ipc::create_endpoint_for_process("lifecycle-kept", full, proc::HandleRight::all())
         .expect("initial endpoint");
@@ -349,6 +362,17 @@ fn prepare_user(pid: u32, base: usize, code: &[u8], a0: usize, a1: usize, a2: us
     process.state = ProcState::Ready;
 }
 
+fn prepare_dynamic(pid: u32, code: &[u8], args: [usize; 3]) -> Option<()> {
+    let frames = mem::Frames::process_slot()?;
+    let base = frames.addr();
+    proc_get_mut(pid)?.frames = Some(frames);
+    prepare_user(pid, base, code, args[0], args[1], args[2], 0);
+    // A restart can reuse a slot that previously contained other instructions.
+    #[cfg(not(test))]
+    unsafe { core::arch::asm!("fence.i", options(nostack)) };
+    Some(())
+}
+
 fn dispatch_user(pid: u32) -> *mut TrapFrame {
     let process = proc_get_mut(pid).expect("scheduled process");
     process.user_region.expect("user region").activate();
@@ -359,7 +383,10 @@ fn dispatch_user(pid: u32) -> *mut TrapFrame {
 
 fn restart_service(plan: service::RestartPlan) -> Option<u32> {
     let pid = proc_create()?;
-    prepare_user(pid, plan.base, plan.image, plan.args[0], plan.args[1], plan.args[2], 0);
+    if prepare_dynamic(pid, plan.image, plan.args).is_none() {
+        proc::proc_exit(pid);
+        return None;
+    }
 
     for grant in plan.handles.iter().take(plan.handle_count) {
         if !ipc::owner_restarted(grant.endpoint_id, pid) {
@@ -439,6 +466,7 @@ fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize, a
 pub extern "C" fn rust_main() -> ! {
     mem_init(USER_INIT_ADDR, USER_MEMORY_END);
     proc::init();
+    paging::reclamation_selftest();
     lifecycle_selftest();
     ipc_queue_selftest();
 
@@ -466,7 +494,7 @@ pub extern "C" fn rust_main() -> ! {
         prepare_user(pid, base, probe_code, USER_INIT_ADDR, scenario, 0, 0);
     }
 
-    // Only load bundled executables into exclusive slots below USER_SVC2_ADDR.
+    // Only load bundled executables into exclusive slots below USER_MEMORY_END.
     let probes: [&[u8]; 5] = [
         include_bytes!(concat!(env!("OUT_DIR"), "/probe0.elf")),
         include_bytes!(concat!(env!("OUT_DIR"), "/probe1.elf")),
@@ -560,10 +588,9 @@ pub extern "C" fn rust_main() -> ! {
     let svc_code = unsafe { linked_image(&raw const user_svc_start, &raw const user_svc_end) };
     let cli_code = unsafe { linked_image(&raw const user_cli_start, &raw const user_cli_end) };
     let spin_code = unsafe { linked_image(&raw const user_spin_start, &raw const user_spin_end) };
-    prepare_user(svc_pid, USER_SVC_ADDR, svc_code, svc_h_recv as usize, svc_h_send as usize, 1, 0);
+    prepare_dynamic(svc_pid, svc_code, [svc_h_recv as usize, svc_h_send as usize, 1]).expect("boot process frames");
     assert!(service::register(
         svc_pid,
-        USER_SVC_ADDR,
         svc_code,
         [svc_h_recv as usize, svc_h_send as usize, 0],
         &[
@@ -585,10 +612,9 @@ pub extern "C" fn rust_main() -> ! {
         rights: proc::HandleRight::Receive as u8,
         owner_pid: svc2_pid,
     }).expect("svc2 handle");
-    prepare_user(svc2_pid, USER_SVC2_ADDR, svc_code, svc2_handle as usize, 0, 1, 0);
+    prepare_dynamic(svc2_pid, svc_code, [svc2_handle as usize, 0, 1]).expect("boot process frames");
     assert!(service::register(
         svc2_pid,
-        USER_SVC2_ADDR,
         svc_code,
         [svc2_handle as usize, 0, 1],
         &[service::HandleGrant { endpoint_id: ep_svc2, rights: proc::HandleRight::Receive as u8 }],
@@ -596,14 +622,19 @@ pub extern "C" fn rust_main() -> ! {
         init_pid,
         service_events_endpoint,
     ), "register second supervised service");
-    prepare_user(cli_pid, USER_CLI_ADDR, cli_code, cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize, svc_pid as usize);
-    prepare_user(spin_pid, USER_SPIN_ADDR, spin_code, 0, 0, 0, 0);
+    prepare_dynamic(cli_pid, cli_code, [cli_h_send as usize, cli_h_nosend as usize, cli_h_recv_pong as usize])
+        .expect("boot process frames");
+    proc_get_mut(cli_pid).unwrap().tf.a3 = svc_pid as usize;
+    prepare_dynamic(spin_pid, spin_code, [0, 0, 0]).expect("boot process frames");
     proc_get_mut(cli_pid).expect("cli process").tf.a4 = cli_cap_recv as usize;
     proc_get_mut(cli_pid).expect("cli process").tf.a5 = cli_cap_ack as usize;
     let peer_pid = proc_create().expect("storage peer");
     let peer_handle = storage_service::open(init_pid, peer_pid);
     let peer_code = unsafe { linked_image(&raw const user_storage_peer_start, &raw const user_storage_peer_end) };
-    prepare_user(peer_pid, USER_STORAGE_PEER_ADDR, peer_code, peer_handle as usize, 0, 0, 0);
+    prepare_dynamic(peer_pid, peer_code, [peer_handle as usize, 0, 0]).expect("boot process frames");
+    uart_write_str("RDK:M006:MEM:BOOT_PAGES=");
+    uart_write_hex(mem::allocated_pages_count());
+    uart_write_line("");
     let storage_handle = storage_service::open(init_pid, cli_pid);
     proc_get_mut(cli_pid).expect("cli process").tf.a6 = storage_handle as usize;
     #[cfg(feature = "storage-selftest")]

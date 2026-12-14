@@ -53,7 +53,6 @@ impl HandleGrant {
 pub struct RestartPlan {
     pub slot: usize,
     pub old_pid: u32,
-    pub base: usize,
     pub image: &'static [u8],
     pub args: [usize; 3],
     pub handles: [HandleGrant; MAX_SERVICE_HANDLES],
@@ -73,7 +72,6 @@ pub struct FaultNotice {
 struct Service {
     used: bool,
     pid: u32,
-    base: usize,
     image: &'static [u8],
     args: [usize; 3],
     handles: [HandleGrant; MAX_SERVICE_HANDLES],
@@ -90,7 +88,6 @@ impl Service {
     const EMPTY: Self = Self {
         used: false,
         pid: 0,
-        base: 0,
         image: &[],
         args: [0; 3],
         handles: [HandleGrant::EMPTY; MAX_SERVICE_HANDLES],
@@ -110,7 +107,6 @@ static SERVICES: Registry = Registry(UnsafeCell::new([Service::EMPTY; MAX_SERVIC
 
 pub fn register(
     pid: u32,
-    base: usize,
     image: &'static [u8],
     args: [usize; 3],
     handles: &[HandleGrant],
@@ -129,7 +125,6 @@ pub fn register(
         services[slot] = Service {
             used: true,
             pid,
-            base,
             image,
             args,
             handles: grants,
@@ -221,7 +216,6 @@ pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> RestartRequest 
             return RestartRequest::Ready(RestartPlan {
                 slot,
                 old_pid: service_pid,
-                base: service.base,
                 image: service.image,
                 args: service.args,
                 handles: service.handles,

@@ -179,6 +179,13 @@ if ! (( cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_send < svc_
   exit 1
 fi
 
+for marker in RDK:M006:MEM:SV39:RECLAIM:OK RDK:M006:MEM:SLOT_REUSE:OK RDK:M006:MEM:BOOT_PAGES=0x00000050; do
+  if ! grep -Fq "$marker" <<< "$CLEAN_LOG"; then
+    echo "[test-boot] FALHA: marcador de memória ausente ($marker)"
+    show_logs
+    exit 1
+  fi
+done
 if ! grep -Fq "RDK:M006:HEAP:EXIT:OK" <<< "$CLEAN_LOG" || ! grep -Fq "RDK:M5:LIFECYCLE:OK" <<< "$CLEAN_LOG"; then
   echo "[test-boot] FALHA: reciclagem de processos e endpoints sem comprovação."
   show_logs

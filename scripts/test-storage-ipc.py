@@ -33,7 +33,9 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
                     data = log.read_bytes()
                     if b'RDK:STORAGE:USER:FAIL' in data or process.poll() is not None:
                         raise RuntimeError(f'{name} failed; see {log}')
-                    if marker in data and b'RDK:BOOT:OK' in data and b'RDK:STORAGE:PEER:CONCURRENT:OK' in data and b'RDK:STORAGE:RECOVERED' in data:
+                    if all(proof in data for proof in (
+                            marker, b'RDK:BOOT:OK', b'RDK:STORAGE:PEER:CONCURRENT:OK',
+                            b'RDK:STORAGE:RECOVERED', b'RDK:M006:MEM:LIVE_PAGES=0x00000000')):
                         break
                     time.sleep(.05)
                 else:

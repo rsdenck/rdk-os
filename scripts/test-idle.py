@@ -35,6 +35,7 @@ with log.open("wb") as out, subprocess.Popen(cmd, stdout=out) as vm:
             if (trace.count(b"RDK:INIT:SERVICE:RESTARTS_EXHAUSTED") == 2
                     and b"RDK:USER:CLI:PONG:OK" in trace
                     and (args.baseline or (b"RDK:M006:IDLE:OK" in trace
+                                           and b"RDK:M006:MEM:LIVE_PAGES=0x00000000" in trace
                                            and b"RDK:M006:SPIN:RETIRED" in trace))):
                 break
             time.sleep(.05)
@@ -53,7 +54,8 @@ with log.open("wb") as out, subprocess.Popen(cmd, stdout=out) as vm:
         trace = log.read_bytes()
         if vm.poll() is not None or any(m in trace for m in (b":FAIL", b":PANIC", b":unexpected")):
             raise RuntimeError(f"guest failed, see {log}")
-        if not args.baseline and (percent > 30 or b"RDK:M006:IDLE:ALIVE" not in trace):
+        if not args.baseline and (percent > 30 or b"RDK:M006:IDLE:ALIVE" not in trace
+                                  or b"RDK:M006:MEM:IDLE_PAGES=0x00000000" not in trace):
             raise RuntimeError(f"idle regression or timer stopped, see {log}")
     finally:
         vm.terminate()

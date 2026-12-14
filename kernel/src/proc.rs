@@ -57,6 +57,8 @@ pub struct Process {
     pub pending: u32,
     pub wait_endpoint: Option<u32>,
     pub user_region: Option<crate::user_mem::UserRegion>,
+    // The non-copyable owner is dropped when this PCB leaves PROC_TABLE.
+    pub(crate) frames: Option<crate::mem::Frames>,
     pub handle_table: HandleTable,
 }
 
@@ -69,6 +71,7 @@ impl Process {
             pending: 0,
             wait_endpoint: None,
             user_region: None,
+            frames: None,
             handle_table: HandleTable::new(),
         }
     }
@@ -234,11 +237,13 @@ pub fn proc_exit(pid: u32) {
     let Some(index) = (0..MAX_PROCS).find(|&index| unsafe {
         PROC_TABLE[index].as_ref().is_some_and(|process| process.pid == pid)
     }) else { return };
-    let region = unsafe { PROC_TABLE[index].as_ref().and_then(|process| process.user_region) };
+    // Dynamic slots are scrubbed by Frames::drop. Fixed slots need explicit clearing.
+    let fixed = unsafe { PROC_TABLE[index].as_ref().filter(|p| p.frames.is_none())
+        .and_then(|process| process.user_region) };
     revoke_all_grants_by(pid);
     unsafe {
         PROC_TABLE[index] = None;
-        if let Some(region) = region {
+        if let Some(region) = fixed {
             region.scrub();
         }
     }
