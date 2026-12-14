@@ -11,7 +11,7 @@ identificadores originais.
 | Corrigido em QEMU | [#25](https://github.com/rsdenck/rdk-os/issues/25) · CPU em repouso | A tarefa de preempção mantinha um núcleo ocupado. | [Amostras de 5 s](docs/evidence/cpu-memory.md) mostram 100,2% antes e 0,8% depois. A CI verifica timer e rede em perfis separados. |
 | Resolvido | [#11](https://github.com/rsdenck/rdk-os/issues/11) · Capabilities IPC | ABI U-mode de delegação/revogação implementada com direitos estritamente atenuados, sem delegação transitiva; revogação remove cópias diretas e saída do concedente recolhe concessões. | QEMU prova deny sem direito, deny de escalada, transferência, uso real, revogação e negação do handle revogado; PID/handle inválidos também são recusados. `docs/capabilities.md`. |
 | Resolvido | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | Backoff monotônico exponencial e duas entradas de serviço supervisionadas pelo mesmo init. Orçamentos de restart independentes; exaustão não causa loop de restart e init permanece ativo. | QEMU prova três restarts (tentativas 1 e 2), dois eventos de exaustão, ping/pong, capability e init persistente; unidade Rust valida atrasos 1x/2x/4x e teto 64x. |
-| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | Carga UDP serializada por 30 s passou. Com buffers e anel ampliados, teste de dois emissores passou 8/8, mas quatro emissores perderam 59/128. | Resolver perda em rajadas maiores, testar saturação e interrupções VirtIO. Evidências em `docs/evidence/m006-combined.md`. |
+| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | Fila UDP de 64 pacotes passou carga controlada de quatro emissores, 128/128 respostas também sob tarefa spin-stress. RTT p95 do host foi 1164 ms. | Medir/baixar latência, executar soak e saturação, testar interrupções VirtIO. Evidência em `docs/evidence/network-queue64.md`. |
 | Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | VirtIO Block e persistência passaram. Recuperação relê capacidade via ConfigGeneration após reset e bloqueia FLUSH quando o recurso não foi negociado. | Validar a recusa sem FLUSH com dispositivo configurado para omitir o recurso, além de IRQ, hotplug e carga prolongada. Evidências em `docs/evidence/m006-combined.md` e `docs/evidence/storage-recovery-refresh.md`. |
 | Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
@@ -39,10 +39,11 @@ de leitura do kernel em U-mode e manter o fluxo IPC após trocas de contexto.
 
 ## Carga sustentada de rede no M006
 
-O teste UDP concorrente recebeu 1 de 8 datagramas em QEMU RV64. TCP, DHCP,
-UDP serializado, IPv6 link-local e xHCI passaram na mesma execução. A causa
-exata ainda não está isolada entre a fila do guest, o polling e o transporte
-de rede virtual. Ver [prova reproduzível](docs/evidence/network-load-concurrent.md).
+Uma regressão inicial recebeu 1 de 8 datagramas UDP concorrentes em QEMU RV64.
+A fila de aplicação com 64 pacotes removeu as perdas na carga controlada de
+quatro emissores: 128 de 128 respostas, inclusive sob spin-stress. O RTT p95
+foi 1164 ms. Ainda faltam soak, saturação, redução de latência e IRQ VirtIO.
+Ver [evidência atual](docs/evidence/network-queue64.md).
 
 O guest RV64 processou 2.973 datagramas UDP em 30 segundos e quatro sessões
 TCP paralelas de 32 KiB, com conteúdo validado. A latência inclui QEMU user
@@ -83,7 +84,7 @@ VirtIO por timer em QEMU. A regressão também valida carga UDP sustentada e TCP
 simultâneo; seguem pendentes armazenamento sob carga, interrupções reais de
 dispositivo, homologação no PVE e permissões ELF aplicadas por um loader.
 
-## Progresso M006 — preempção CLINT
+## Progresso M006: preempção CLINT
 
 QEMU RV64 validou o comparador CLINT `mtime/mtimecmp` em M-mode. Uma tarefa
 userspace intencionalmente infinita (sem syscall de yield) foi interrompida,
@@ -126,7 +127,7 @@ Na entrega seguinte, o commit `47b67b7` adicionou wait/wake de IPC e polling
 VirtIO por timer. Os critérios parciais e evidências do issue #13 foram
 atualizados; o CI completo passou em [48767339683](https://github.com/rsdenck/rdk-os/actions/runs/48767339683).
 
-### M006 — carga ampliada configurável
+### M006: carga ampliada configurável
 
 `python3 scripts/test-network.py --udp-duration 30 --tcp-bytes 65536` passou
 em QEMU RV64: 2984 respostas UDP (2089716 bytes) em 30 segundos e quatro
@@ -135,7 +136,7 @@ Os parâmetros são limitados e validados antes de iniciar QEMU. O teste UDP
 é request/response, falha no primeiro timeout e não mede saturação ou perda
 sob envio aberto. IRQs de dispositivo, armazenamento, loader e PVE seguem pendentes.
 
-### M006 — validação de requisições de armazenamento
+### M006: validação de requisições de armazenamento
 
 `kernel/src/block.rs` define requisições com campos privados e valida setor,
 comprimento múltiplo de 512, limite de descritor u32 e capacidade do disco,

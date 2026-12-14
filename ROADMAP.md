@@ -309,10 +309,12 @@ rdk-os/
   sessões TCP paralelas e conferir os dados recebidos. Ver
   [prova de carga](docs/evidence/network-soak-30s.md). A prova serializada
   não mede saturação nem perda sob concorrência UDP.
-- [ ] Investigar perda em envio UDP concorrente. A prova controlada recebeu
-  1 de 8 antes do aumento de fila. Agora 2 emissores recebem 8/8, enquanto
-  4 emissores recebem 69/128. O caso maior segue pendente. Ver
-  [evidência atualizada](docs/evidence/m006-combined.md) e issue #13.
+- [x] Eliminar perdas na carga UDP concorrente controlada: fila de aplicação
+  aumentada para 64 pacotes, com quatro emissores recebendo 128/128 respostas,
+  inclusive sob a tarefa spin-stress. Ver
+  [evidência](docs/evidence/network-queue64.md) e issue #13.
+- [ ] Reduzir RTT p95 da carga concorrente, observado em 1164 ms, e medir
+  saturação/soak e interrupções VirtIO antes de concluir a validação de rede.
 - [x] Injetar conclusão VirtIO Block com comprimento inválido. O buffer DMA
   não é reutilizado antes do reset e uma leitura seguinte passa. Ver
   [evidência](docs/evidence/m006-combined.md).

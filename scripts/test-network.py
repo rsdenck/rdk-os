@@ -149,8 +149,8 @@ def check_concurrent_udp(endpoint, clients=4, packets_per_client=32):
         f"RDK:NET:LOAD:UDP_CONCURRENT clients={clients} sent={sent} received={received} "
         f"lost={lost} bytes_sent={total_bytes} host_rtt_ms_p95={p95:.2f}"
     )
-    if received == 0:
-        raise RuntimeError("nenhuma resposta UDP concorrente foi recebida")
+    if received != sent:
+        raise RuntimeError(f"carga UDP concorrente incompleta: {received} de {sent} respostas")
 
 
 def ipv6_packet(src, dst, protocol, header, payload=b"", hop_limit=64):
@@ -298,7 +298,7 @@ def main():
             args.serial_log.write_bytes(log.read_bytes())
 
     check_ipv6()
-    print("RDK:NET:TEST:OK — rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI")
+    print("RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI")
 
 
 if __name__ == "__main__":
