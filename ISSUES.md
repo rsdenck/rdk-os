@@ -7,11 +7,11 @@ identificadores originais.
 
 | Prioridade | Issue | Lacuna conhecida | Evidência para conclusão |
 |---|---|---|---|
-| Em andamento | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | [65 ciclos de reuso e limpeza](docs/evidence/cpu-memory.md), saída por falha e reinício liberam blocos de 64 KiB. | Validar pressão física real no reinício e fragmentação prolongada. O heap reduzido ainda retém o bloco até a saída. |
+| Em andamento | [#10](https://github.com/rsdenck/rdk-os/issues/10) · Ciclo de vida e recursos | [65 ciclos de reuso e limpeza](docs/evidence/cpu-memory.md), saída por falha e reinício liberam blocos de 64 KiB. OOM temporário agora preserva registro e orçamento para retry. | Validar OOM real no guest, pressão física durante reinício e fragmentação prolongada. O heap reduzido ainda retém o bloco até a saída. |
 | Corrigido em QEMU | [#25](https://github.com/rsdenck/rdk-os/issues/25) · CPU em repouso | A tarefa de preempção mantinha um núcleo ocupado. | [Amostras de 5 s](docs/evidence/cpu-memory.md) mostram 100,2% antes e 0,8% depois. A CI verifica timer e rede em perfis separados. |
 | Resolvido | [#11](https://github.com/rsdenck/rdk-os/issues/11) · Capabilities IPC | ABI U-mode de delegação/revogação implementada com direitos estritamente atenuados, sem delegação transitiva; revogação remove cópias diretas e saída do concedente recolhe concessões. | QEMU prova deny sem direito, deny de escalada, transferência, uso real, revogação e negação do handle revogado; PID/handle inválidos também são recusados. `docs/capabilities.md`. |
 | Resolvido | [#12](https://github.com/rsdenck/rdk-os/issues/12) · Supervisor init | Backoff monotônico exponencial e duas entradas de serviço supervisionadas pelo mesmo init. Orçamentos de restart independentes; exaustão não causa loop de restart e init permanece ativo. | QEMU prova três restarts (tentativas 1 e 2), dois eventos de exaustão, ping/pong, capability e init persistente; unidade Rust valida atrasos 1x/2x/4x e teto 64x. |
-| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | CLINT preempta U-mode, IPC bloqueia/acorda receptores e o timer executa polling VirtIO limitado. DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6 e xHCI passaram com tarefa sem yield ativa; falta teste de tráfego sustentado/latência e armazenamento. | Tarefa sem yield é preemptada e IPC bloqueante, tráfego de rede e serviços continuam progredindo sob carga; validar também armazenamento. |
+| Em andamento | [#13](https://github.com/rsdenck/rdk-os/issues/13) · Preempção e interrupções | Carga UDP serializada por 30 s passou. Teste simultâneo de dois emissores recebeu 1 de 8 datagramas. CLINT, IPC bloqueante e polling de rede estão validados. | Investigar perda UDP concorrente, testar saturação e interrupções VirtIO. Evidência em `docs/evidence/network-load-concurrent.md`. |
 | Alta | [#14](https://github.com/rsdenck/rdk-os/issues/14) · Armazenamento | VirtIO Block e persistência passaram em QEMU. Faltam IRQ e homologação sob carga. | Leitura, escrita e persistência verificadas no QEMU, com regressões sem disco. |
 | Resolvido | [#16](https://github.com/rsdenck/rdk-os/issues/16) · Capacidade de fila IPC | Capacidade por endpoint aplicada ao envio e à movimentação do ring buffer. | Selftest QEMU valida capacidade 1, capacidade máxima 4, contrapressão, FIFO e wrap-around (`RDK:M5:IPC:QUEUE:OK`). |
 | Homologação | [#15](https://github.com/rsdenck/rdk-os/issues/15) · PVE | O cenário dedicado de homologação ainda precisa passar pelo ciclo completo. | Artefato identificado, UART e resultados de boot, operação, reinício e parada anexados ao issue. |
@@ -38,6 +38,11 @@ de leitura do kernel em U-mode e manter o fluxo IPC após trocas de contexto.
 ## CPU e memória do M006
 
 ## Carga sustentada de rede no M006
+
+O teste UDP concorrente recebeu 1 de 8 datagramas em QEMU RV64. TCP, DHCP,
+UDP serializado, IPv6 link-local e xHCI passaram na mesma execução. A causa
+exata ainda não está isolada entre a fila do guest, o polling e o transporte
+de rede virtual. Ver [prova reproduzível](docs/evidence/network-load-concurrent.md).
 
 O guest RV64 processou 2.973 datagramas UDP em 30 segundos e quatro sessões
 TCP paralelas de 32 KiB, com conteúdo validado. A latência inclui QEMU user

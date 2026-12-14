@@ -2,10 +2,12 @@
 """Boot the RV64 guest and exercise its built-in TCP and UDP echo app."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from ipaddress import IPv6Address
 import os
 from pathlib import Path
+import select
 import socket
 import struct
 import subprocess
@@ -106,6 +108,49 @@ def check_parallel(endpoint, sessions=4, size=8192):
         for client in clients:
             client.close()
     print(f"RDK:NET:LOAD:TCP sessions={len(payloads)} bytes={sum(map(len, payloads))}")
+
+
+def check_concurrent_udp(endpoint, clients=4, packets_per_client=32):
+    def exercise(client_id):
+        sent_bytes = 0
+        latencies = []
+        with socket.socket(type=socket.SOCK_DGRAM) as client:
+            client.connect(endpoint)
+            pending = {}
+            for sequence in range(packets_per_client):
+                payload = struct.pack("!II", client_id, sequence) + bytes(
+                    (client_id * 19 + sequence + offset) & 0xFF for offset in range(120)
+                )
+                pending[payload] = time.perf_counter()
+                client.send(payload)
+                sent_bytes += len(payload)
+                time.sleep(0.002)
+            deadline = time.monotonic() + 2
+            while pending and time.monotonic() < deadline:
+                readable, _, _ = select.select([client], [], [], max(0, deadline - time.monotonic()))
+                if not readable:
+                    break
+                response = client.recv(256)
+                started = pending.pop(response, None)
+                if started is None:
+                    raise RuntimeError(f"cliente UDP {client_id} recebeu resposta inesperada")
+                latencies.append((time.perf_counter() - started) * 1000)
+        return sent_bytes, latencies, len(pending)
+
+    with ThreadPoolExecutor(max_workers=clients) as pool:
+        results = list(pool.map(exercise, range(clients)))
+    samples = sorted(latency for _, latencies, _ in results for latency in latencies)
+    total_bytes = sum(byte_count for byte_count, _, _ in results)
+    received = len(samples)
+    sent = clients * packets_per_client
+    lost = sum(missing for _, _, missing in results)
+    p95 = samples[min(len(samples) - 1, (len(samples) * 95) // 100)] if samples else float("nan")
+    print(
+        f"RDK:NET:LOAD:UDP_CONCURRENT clients={clients} sent={sent} received={received} "
+        f"lost={lost} bytes_sent={total_bytes} host_rtt_ms_p95={p95:.2f}"
+    )
+    if received == 0:
+        raise RuntimeError("nenhuma resposta UDP concorrente foi recebida")
 
 
 def ipv6_packet(src, dst, protocol, header, payload=b"", hop_limit=64):
@@ -215,10 +260,15 @@ def main():
     parser.add_argument("--udp-duration", type=int, default=3, help="duração UDP em segundos (3..300)")
     parser.add_argument("--tcp-sessions", type=int, default=4, help="sessões TCP simultâneas (1..4)")
     parser.add_argument("--tcp-bytes", type=int, default=8192, help="bytes por sessão TCP (1..65536)")
+    parser.add_argument("--udp-clients", type=int, default=4, help="emissores UDP concorrentes (1..8)")
+    parser.add_argument("--udp-packets-per-client", type=int, default=32,
+                        help="datagramas verificados por emissor concorrente (1..1000)")
     args = parser.parse_args()
     for name, value, lower, upper in (("udp-duration", args.udp_duration, 3, 300),
                                       ("tcp-sessions", args.tcp_sessions, 1, 4),
-                                      ("tcp-bytes", args.tcp_bytes, 1, 65536)):
+                                      ("tcp-bytes", args.tcp_bytes, 1, 65536),
+                                      ("udp-clients", args.udp_clients, 1, 8),
+                                      ("udp-packets-per-client", args.udp_packets_per_client, 1, 1000)):
         if not lower <= value <= upper:
             parser.error(f"--{name} deve estar entre {lower} e {upper}")
     configured_port = os.environ.get("RDK_ECHO_HOST_PORT")
@@ -237,6 +287,8 @@ def main():
         if b"RDK:USB:XHCI:OK" in log.read_bytes():
             raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")
         for label, check in (("UDP", lambda endpoint: check_udp(endpoint, args.udp_duration)),
+                             ("UDP concorrente", lambda endpoint: check_concurrent_udp(
+                                 endpoint, args.udp_clients, args.udp_packets_per_client)),
                              ("TCP", lambda endpoint: check_parallel(endpoint, args.tcp_sessions, args.tcp_bytes))):
             try:
                 check(endpoint)

@@ -291,6 +291,9 @@ rdk-os/
 - [x] Exercitar 128 ciclos de pressão, fragmentação, exaustão e recuperação
   em pool reduzido do alocador. O teste host valida que nenhum bloco fica
   reservado após cada ciclo. Isso não substitui OOM real no guest.
+- [x] Preservar o registro e o orçamento de reinício se a alocação do
+  processo substituto falhar. O supervisor recebe adiamento com backoff.
+  Teste unitário simula OOM. A injeção real de OOM no guest segue pendente.
 - [x] Validar delegação e revogação de capabilities e reinício de serviço
   sob supervisão do init (QEMU RV64; ver issues #11 e #12).
 - [x] Validar interrupção CLINT e preempção round-robin de tarefa U-mode
@@ -305,6 +308,9 @@ rdk-os/
   sessões TCP paralelas e conferir os dados recebidos. Ver
   [prova de carga](docs/evidence/network-soak-30s.md). A prova serializada
   não mede saturação nem perda sob concorrência UDP.
+- [ ] Investigar perda em envio UDP concorrente. A prova controlada recebeu
+  1 de 8 datagramas em dois emissores. Ver
+  [evidência](docs/evidence/network-load-concurrent.md) e issue #13.
 - [ ] Executar a suíte e um ciclo de boot, operação, reinício e parada
   em uma instância de homologação dedicada no PVE. O convidado usa
   QEMU RV64. A etapa gráfica segue os marcos M012 e M013.

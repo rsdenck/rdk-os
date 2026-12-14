@@ -210,9 +210,6 @@ pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> RestartRequest 
             if (monotonic_ticks().wrapping_sub(service.restart_ready_at) as i64) < 0 {
                 return RestartRequest::Backoff;
             }
-            service.attempts += 1;
-            service.pid = 0;
-            service.fault_pending = false;
             return RestartRequest::Ready(RestartPlan {
                 slot,
                 old_pid: service_pid,
@@ -220,7 +217,7 @@ pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> RestartRequest 
                 args: service.args,
                 handles: service.handles,
                 handle_count: service.handle_count,
-                attempt: service.attempts,
+                attempt: service.attempts + 1,
             });
         }
     }
@@ -229,7 +226,7 @@ pub fn request_restart(supervisor_pid: u32, service_pid: u32) -> RestartRequest 
 
 #[cfg(test)]
 mod tests {
-    use super::{backoff_ticks, RESTART_BACKOFF_BASE_TICKS, RESTART_BACKOFF_MAX_SHIFT};
+    use super::{backoff_ticks, faulted, register, request_restart, restart_deferred, RestartRequest, RESTART_BACKOFF_BASE_TICKS, RESTART_BACKOFF_MAX_SHIFT};
 
     #[test]
     fn restart_backoff_grows_exponentially_and_is_capped() {
@@ -238,22 +235,82 @@ mod tests {
         assert_eq!(backoff_ticks(2), RESTART_BACKOFF_BASE_TICKS * 4);
         assert_eq!(backoff_ticks(20), RESTART_BACKOFF_BASE_TICKS * (1 << RESTART_BACKOFF_MAX_SHIFT));
     }
+
+    #[test]
+    fn retryable_restart_failure_preserves_pending_state_and_budget() {
+        static IMAGE: [u8; 1] = [0];
+        assert!(register(700, &IMAGE, [0; 3], &[], 1, 701, 702));
+        assert!(faulted(700).is_some());
+
+        // Host tests have a fixed clock. Expire the initial backoff directly,
+        // then simulate an allocation failure and verify the retry state.
+        unsafe { (*super::SERVICES.0.get())[0].restart_ready_at = 0; }
+        let first = match request_restart(701, 700) {
+            RestartRequest::Ready(plan) => plan,
+            _ => panic!("first request should be ready"),
+        };
+        assert_eq!(first.attempt, 1);
+        assert!(restart_deferred(first.slot, first.old_pid));
+        assert!(matches!(request_restart(701, 700), RestartRequest::Backoff));
+
+        unsafe {
+            let service = &mut (*super::SERVICES.0.get())[first.slot];
+            assert!(service.used);
+            assert_eq!(service.pid, 700);
+            assert!(service.fault_pending);
+            assert_eq!(service.attempts, 0);
+            service.restart_ready_at = 0;
+        }
+        let retry = match request_restart(701, 700) {
+            RestartRequest::Ready(plan) => plan,
+            _ => panic!("deferred request should be retryable"),
+        };
+        assert_eq!(retry.attempt, 1, "failed allocation must not consume budget");
+        unsafe {
+            let service = &(*super::SERVICES.0.get())[retry.slot];
+            assert!(service.fault_pending);
+            assert_eq!(service.attempts, 0);
+        }
+    }
 }
 
-pub fn restarted(slot: usize, pid: u32) -> bool {
+pub fn restarted(slot: usize, old_pid: u32, pid: u32) -> bool {
     if slot >= MAX_SERVICES || pid == 0 { return false; }
     unsafe {
         let service = &mut (*SERVICES.0.get())[slot];
-        if !service.used || service.pid != 0 { return false; }
+        if !service.used || service.pid != old_pid || !service.fault_pending ||
+            service.attempts >= service.restart_limit
+        { return false; }
+        service.attempts += 1;
         service.pid = pid;
+        service.fault_pending = false;
     }
     true
 }
 
-pub fn restart_failed(slot: usize) {
+/// Defer a retryable allocation failure without consuming the restart budget.
+pub fn restart_deferred(slot: usize, old_pid: u32) -> bool {
+    if slot >= MAX_SERVICES { return false; }
+    unsafe {
+        let service = &mut (*SERVICES.0.get())[slot];
+        if !service.used || service.pid != old_pid || !service.fault_pending {
+            return false;
+        }
+        service.restart_ready_at = monotonic_ticks().wrapping_add(backoff_ticks(0));
+    }
+    true
+}
+
+pub fn restart_failed(slot: usize, old_pid: u32) {
     if slot < MAX_SERVICES {
-        unsafe { (*SERVICES.0.get())[slot] = Service::EMPTY; }
-        crate::ipc::collect_orphans();
+        let removed = unsafe {
+            let service = &mut (*SERVICES.0.get())[slot];
+            if service.used && service.pid == old_pid && service.fault_pending {
+                *service = Service::EMPTY;
+                true
+            } else { false }
+        };
+        if removed { crate::ipc::collect_orphans(); }
     }
 }
 

@@ -381,18 +381,23 @@ fn dispatch_user(pid: u32) -> *mut TrapFrame {
     &mut process.tf
 }
 
-fn restart_service(plan: service::RestartPlan) -> Option<u32> {
-    let pid = proc_create()?;
+enum RestartError {
+    NoMemory,
+    InvalidState,
+}
+
+fn restart_service(plan: service::RestartPlan) -> Result<u32, RestartError> {
+    let pid = proc_create().ok_or(RestartError::NoMemory)?;
     if prepare_dynamic(pid, plan.image, plan.args).is_none() {
         proc::proc_exit(pid);
-        return None;
+        return Err(RestartError::NoMemory);
     }
 
     for grant in plan.handles.iter().take(plan.handle_count) {
         if !ipc::owner_restarted(grant.endpoint_id, pid) {
             proc::proc_exit(pid);
-            service::restart_failed(plan.slot);
-            return None;
+            service::restart_failed(plan.slot, plan.old_pid);
+            return Err(RestartError::InvalidState);
         }
         let handle = proc::Handle {
             id: 0,
@@ -402,15 +407,14 @@ fn restart_service(plan: service::RestartPlan) -> Option<u32> {
         };
         if proc_get_mut(pid).unwrap().handle_table.add(handle).is_none() {
             proc::proc_exit(pid);
-            service::restart_failed(plan.slot);
-            return None;
+            service::restart_failed(plan.slot, plan.old_pid);
+            return Err(RestartError::InvalidState);
         }
     }
 
-    if !service::restarted(plan.slot, pid) {
+    if !service::restarted(plan.slot, plan.old_pid, pid) {
         proc::proc_exit(pid);
-        service::restart_failed(plan.slot);
-        return None;
+        return Err(RestartError::InvalidState);
     }
     uart_write_str("RDK:M5:SERVICE:RESTART:OK old=");
     uart_write_hex(plan.old_pid as usize);
@@ -419,7 +423,7 @@ fn restart_service(plan: service::RestartPlan) -> Option<u32> {
     uart_write_str(" attempt=");
     uart_write_hex(plan.attempt as usize);
     uart_write_line("");
-    Some(pid)
+    Ok(pid)
 }
 
 #[cfg(not(test))]
@@ -966,9 +970,14 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                     service::RestartRequest::Ready(plan) => {
                         let slot = plan.slot;
                         match restart_service(plan) {
-                            Some(restarted_pid) => restarted_pid as usize,
-                            None => {
-                                service::restart_failed(slot);
+                            Ok(restarted_pid) => restarted_pid as usize,
+                            Err(RestartError::NoMemory) => {
+                                service::restart_deferred(slot, plan.old_pid);
+                                uart_write_line("RDK:M006:MEM:RESTART:DEFERRED");
+                                usize::MAX
+                            }
+                            Err(RestartError::InvalidState) => {
+                                service::restart_failed(slot, plan.old_pid);
                                 uart_write_line("RDK:M5:SERVICE:RESTART:FAIL");
                                 0
                             }
