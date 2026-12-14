@@ -258,6 +258,16 @@ preservada em docs/evidence/aarch64-ci-failure/.
 
 Falha AArch64 resolvida no commit `0ba7a97`, issue [#22](https://github.com/rsdenck/rdk-os/issues/22). CI completa [49152147736](https://github.com/rsdenck/rdk-os/actions/runs/49152147736) verde; evidência em docs/evidence/aarch64-ci-fixed.md.
 
+### Falha no verificador de ordem do boot
+
+O run [49374401967](https://github.com/rsdenck/rdk-os/actions/runs/49374401967)
+passou Rust e AArch64, mas o test-boot rejeitou uma ordem legítima. O processo
+U-mode de teste PMP pode executar antes do primeiro marcador de init devido ao
+escalonamento round-robin. O verificador exigia o inverso. Ajustado para exigir
+que o teste PMP venha após `RDK:BOOT:OK`, mantendo a ordem dos faults e do
+supervisor. Log preservado em `docs/evidence/ci-pmp-order/`. A CI do ajuste
+precisa passar antes de encerrar esta regressão.
+
 ### Aurora gráfico oficial
 
 Pacote graf/Aurora adotado como referência. Implementados temas Original e

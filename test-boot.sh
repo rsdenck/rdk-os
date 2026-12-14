@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# test-boot.sh — Teste de boot do RDK OS no QEMU virt (imagem raw ou ELF).
+# test-boot.sh: Teste de boot do RDK OS no QEMU virt (imagem raw ou ELF).
 #
 # Valida, em ordem:
 #   1) boot concluído (RDK:BOOT:OK)
@@ -227,7 +227,8 @@ if ! awk '
   exit 1
 fi
 
-# The probe must be denied both through the syscall and by hardware.
+# The PMP probe is a separate U-mode process. Round-robin scheduling may run it
+# before init's first marker, so only require that it follows the boot marker.
 pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x80400000/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_store=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000007 addr=0x80710000/ {print NR; exit}' <<< "$CLEAN_LOG")
@@ -252,7 +253,7 @@ restart_old_pid="${restart_ids%% *}"
 restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
 if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$heap_free_fault" || -z "$heap_nx_fault" || -z "$heap_user_ok" || -z "$service_fault" || -z "$service_backoff" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 15 || "$service_restart_count" != 3 || "$second_attempt_count" != 1 || "$supervised_restart_count" != 3 || "$service_exhausted_count" != 2 ]] ||
-   ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_deny < cli_pong && svc_recv < svc_send && service_exhausted < service_exhausted_last && service_exhausted_last < init_ready_after_exhaustion )); then
+   ! (( boot_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_deny < cli_pong && svc_recv < svc_send && service_exhausted < service_exhausted_last && service_exhausted_last < init_ready_after_exhaustion )); then
   echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação (faults=$fault_count restarts=$service_restart_count attempt2=$second_attempt_count supervised=$supervised_restart_count exhausted=$service_exhausted_count backoff=$service_backoff)."
   show_logs
   exit 1
