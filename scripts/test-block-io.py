@@ -21,9 +21,12 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
     with disk.open('wb') as stream:
         stream.truncate(4*1024*1024)
         stream.write(b'RDK-BLOCK-TEST-v1')
-    def boot(name, marker, readonly=False):
+    def boot(name, marker, readonly=False, device_options='', drive_cache='writeback'):
         log = args.output_dir / (name+'.uart')
-        command = ['qemu-system-riscv64','-machine','virt','-cpu','rv64','-m','256M','-bios','none','-kernel',str(kernel),'-nographic','-monitor','none','-global','virtio-mmio.force-legacy=false','-drive',f'file={disk},format=raw,if=none,id=d,cache=writeback'+(',readonly=on' if readonly else ''),'-device','virtio-blk-device,drive=d']
+        device = 'virtio-blk-device,drive=d'
+        if device_options:
+            device += ',' + device_options
+        command = ['qemu-system-riscv64','-machine','virt','-cpu','rv64','-m','256M','-bios','none','-kernel',str(kernel),'-nographic','-monitor','none','-global','virtio-mmio.force-legacy=false','-drive',f'file={disk},format=raw,if=none,id=d,cache={drive_cache}'+(',readonly=on' if readonly else ''),'-device',device]
         (args.output_dir / (name+'.command.txt')).write_text(repr(command)+'\n')
         with log.open('wb') as output:
             process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
@@ -43,6 +46,7 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
                 process.wait()
         print('RDK:BLOCK:IO:TEST:OK',name)
     boot('readonly', b'RDK:BLOCK:READONLY:OK', True)
+    boot('flush-unsupported', b'RDK:BLOCK:FLUSH:UNSUPPORTED:OK', device_options='config-wce=off,write-cache=off', drive_cache='unsafe')
     boot('write-flush-read', b'RDK:BLOCK:WRITE:FLUSH:READ:OK')
     with disk.open('rb') as stream:
         if stream.read(17) != b'RDK-BLOCK-TEST-v1':

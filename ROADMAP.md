@@ -146,7 +146,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão de memória, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão prolongada simultânea entre serviços, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão de memória, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão prolongada simultânea entre serviços, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -866,6 +866,17 @@ descartável: leitura/escrita, flush, 20 ciclos de fila, somente leitura, limite
 e persistência entre guests. [Evidências](docs/evidence/block-io.md).
 Ainda faltam API de serviço/userspace, IRQ, concorrência, recuperação por
 timeout e persistência sob falhas físicas. Não conclui M006 nem o issue #14.
+
+### M006: dispositivo sem FLUSH negociado
+
+O driver inicializa VirtIO Block gravável quando FLUSH não é oferecido e
+recusa a operação de FLUSH com `Unsupported`. QEMU RV64 7.2.22 com backend
+`cache=unsafe`, `config-wce=off` e `write-cache=off` emite
+`RDK:BLOCK:FLUSH:UNSUPPORTED:OK`; o fluxo com FLUSH suportado, somente leitura,
+20 reutilizações e persistência após reinício também passou. Ver
+[evidência](docs/evidence/block-no-flush.md). Esta validação não mede perda de
+energia, IRQ, hardware físico nem carga prolongada. O issue #14 e M006 seguem
+abertos.
 
 ### M006: serviço IPC de armazenamento experimental
 

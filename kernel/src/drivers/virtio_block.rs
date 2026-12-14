@@ -147,7 +147,7 @@ impl Block {
         write(base, 0x14, 0);
         let low = read(base, 0x10);
         write(base, 0x14, 1);
-        if read(base, 0x10) & 1 == 0 || (low & (1 << 9) == 0 && low & (1 << 5) == 0) {
+        if read(base, 0x10) & 1 == 0 {
             return Err(Error::Unsupported);
         }
         write(base, 0x24, 0);
@@ -329,6 +329,13 @@ fn io_proof(base: usize, capacity: u64) {
             return Err(Error::Device);
         }
         uart_write_line("RDK:BLOCK:BOUNDS:OK");
+        if !disk.flush_supported {
+            if disk.request(4, 0, &mut sector) != Err(Error::Unsupported) {
+                return Err(Error::Device);
+            }
+            uart_write_line("RDK:BLOCK:FLUSH:UNSUPPORTED:OK");
+            return Ok(());
+        }
         disk.request(0, 1, &mut sector)?;
         let pattern = core::array::from_fn::<_, 512, _>(|i| (i as u8).wrapping_mul(37));
         if sector == pattern {
