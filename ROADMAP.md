@@ -278,8 +278,11 @@ rdk-os/
 - [x] Limpar slots físicos fixos na saída, liberar handles e reciclar
   endpoints após a última referência. Testar drenagem de mensagens e
   reciclagem acima da capacidade das tabelas.
-- [ ] Validar alocação dinâmica e recuperação de páginas para processos
-  iniciados em U-mode. Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
+- [x] Validar crescimento e redução de arena limitada de heap em U-mode,
+  incluindo zeragem, limite, revogação PMP e heap não executável. PoC QEMU
+  documentada em [process-heap](docs/evidence/process-heap.md).
+- [ ] Implementar alocador físico geral e recuperação de páginas entre
+  processos. Ver [#10](https://github.com/rsdenck/rdk-os/issues/10).
 - [x] Validar delegação e revogação de capabilities e reinício de serviço
   sob supervisão do init (QEMU RV64; ver issues #11 e #12).
 - [x] Validar interrupção CLINT e preempção round-robin de tarefa U-mode
