@@ -13,6 +13,7 @@ mod storage_service;
 mod paging;
 mod proc;
 mod user_mem;
+mod elf;
 mod ipc;
 mod service;
 mod fb;
@@ -448,6 +449,25 @@ pub extern "C" fn rust_main() -> ! {
         let pid = proc_create().expect("isolation probe process");
         let base = USER_PROBE_ADDR + scenario * user_mem::REGION_SIZE;
         prepare_user(pid, base, probe_code, USER_INIT_ADDR, scenario, 0, 0);
+    }
+
+    // Only load bundled executables into exclusive slots below USER_SVC2_ADDR.
+    let probes: [&[u8]; 5] = [
+        include_bytes!(concat!(env!("OUT_DIR"), "/probe0.elf")),
+        include_bytes!(concat!(env!("OUT_DIR"), "/probe1.elf")),
+        include_bytes!(concat!(env!("OUT_DIR"), "/probe2.elf")),
+        include_bytes!(concat!(env!("OUT_DIR"), "/probe3.elf")),
+        include_bytes!(concat!(env!("OUT_DIR"), "/probe4.elf")),
+    ];
+    for (scenario, bytes) in probes.into_iter().enumerate() {
+        let base = USER_PROBE_ADDR + (8 + scenario) * user_mem::REGION_SIZE;
+        let region = unsafe { user_mem::UserRegion::load_elf(base, bytes) }
+            .expect("invalid bundled RV64 ELF");
+        let pid = proc_create().expect("ELF process slot");
+        let process = proc_get_mut(pid).expect("ELF process");
+        process.user_region = Some(region);
+        process.tf = make_user_tf(base, region.stack_top(), scenario, 0, 0, 0);
+        process.state = ProcState::Ready;
     }
 
     // M014: Integrar policy engine no processo init

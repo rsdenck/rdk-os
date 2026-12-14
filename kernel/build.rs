@@ -49,4 +49,20 @@ fn main() {
         );
         println!("cargo:rustc-link-arg={}", object.display());
     }
+
+    // Link one fixed-address ET_EXEC per isolated probe slot.
+    println!("cargo:rerun-if-changed=src/user/elf_probe.S");
+    println!("cargo:rerun-if-changed=src/user/elf_probe.ld");
+    let object = out_dir.join("elf_probe.o");
+    assert!(std::process::Command::new(&assembler)
+        .args(["-march=rv64gc", "-mabi=lp64d", "-o"])
+        .arg(&object).arg("src/user/elf_probe.S").status().unwrap().success());
+    for i in 0..5 {
+        let slot = 0x8078_0000u32 + i * 0x10000;
+        assert!(std::process::Command::new("riscv64-linux-gnu-ld")
+            .args(["--no-relax", "-z", "max-page-size=4096", "-T", "src/user/elf_probe.ld"])
+            .arg(format!("--defsym=slot={slot}"))
+            .arg(&object).arg("-o").arg(out_dir.join(format!("probe{i}.elf")))
+            .status().unwrap().success());
+    }
 }

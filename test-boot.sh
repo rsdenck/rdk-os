@@ -202,6 +202,24 @@ if [[ -z "$ipc_wait_line" || -z "$ipc_wake_line" ]] || ! (( ipc_wait_line < ipc_
   exit 1
 fi
 
+# Each ELF probe checks data, BSS, IPC and heap before its forbidden access.
+if ! awk '
+  /RDK:M006:ELF:USER:OK/ { ready++ }
+  /RDK:PROC:fault/ {
+    if ($4 == "addr=0x80780000" && $3 == "cause=0x00000007") rx_write++
+    if ($4 == "addr=0x80791000" && $3 == "cause=0x00000007") ro_write++
+    if ($4 == "addr=0x807a1000" && $3 == "cause=0x00000001") ro_exec++
+    if ($4 == "addr=0x807b2000" && $3 == "cause=0x00000001") rw_exec++
+    if ($4 == "addr=0x80000000" && $3 == "cause=0x00000005") kernel_read++
+  }
+  END { exit !(ready == 5 && rx_write == 1 && ro_write == 1 &&
+               ro_exec == 1 && rw_exec == 1 && kernel_read == 1) }
+' <<< "${CLEAN_LOG//$'\r'/}"; then
+  echo "[test-boot] FALHA: permissões ELF em U-mode sem comprovação."
+  show_logs
+  exit 1
+fi
+
 # The probe must be denied both through the syscall and by hardware.
 pmp_deny=$(awk '/RDK:USER:PMP:SYSCALL_DENY:OK/ {print NR; exit}' <<< "$CLEAN_LOG")
 pmp_fault=$(awk '/RDK:PROC:fault pid=0x[0-9a-f]+ cause=0x00000005 addr=0x80400000/ {print NR; exit}' <<< "$CLEAN_LOG")
@@ -226,7 +244,7 @@ restart_ids=$(sed -n 's/.*RDK:M5:SERVICE:RESTART:OK old=\(0x[0-9a-f]*\) new=\(0x
 restart_old_pid="${restart_ids%% *}"
 restart_new_pid="${restart_ids#* }"
 fault_count=$(awk '/RDK:PROC:fault/ {count++} END {print count+0}' <<< "$CLEAN_LOG")
-if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$heap_free_fault" || -z "$heap_nx_fault" || -z "$heap_user_ok" || -z "$service_fault" || -z "$service_backoff" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 10 || "$service_restart_count" != 3 || "$second_attempt_count" != 1 || "$supervised_restart_count" != 3 || "$service_exhausted_count" != 2 ]] ||
+if [[ -z "$pmp_deny" || -z "$pmp_fault" || -z "$pmp_store" || -z "$pmp_exec" || -z "$heap_free_fault" || -z "$heap_nx_fault" || -z "$heap_user_ok" || -z "$service_fault" || -z "$service_backoff" || -z "$service_restart" || -z "$init_supervised" || -z "$init_ready_line" || -z "$service_exhausted" || -z "$init_ready_after_exhaustion" || -z "$restart_new_pid" || "$restart_old_pid" == "$restart_new_pid" || "$fault_count" != 15 || "$service_restart_count" != 3 || "$second_attempt_count" != 1 || "$supervised_restart_count" != 3 || "$service_exhausted_count" != 2 ]] ||
    ! (( init_line < pmp_deny && pmp_deny < pmp_fault && pmp_fault < pmp_store && pmp_store < pmp_exec && pmp_exec < service_fault && service_fault < service_restart && service_restart < init_supervised && init_supervised < init_ready_line && cli_supervisor_deny < cli_send && cli_send < cli_deny && cli_deny < cli_pong && svc_recv < svc_send && service_exhausted < service_exhausted_last && service_exhausted_last < init_ready_after_exhaustion )); then
   echo "[test-boot] FALHA: isolamento PMP ou recuperação supervisionada do serviço sem comprovação (faults=$fault_count restarts=$service_restart_count attempt2=$second_attempt_count supervised=$supervised_restart_count exhausted=$service_exhausted_count backoff=$service_backoff)."
   show_logs
