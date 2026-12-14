@@ -4,7 +4,7 @@
 - **Marco atual:** M005 concluído; M006 em andamento. Em QEMU RV64, CLINT preempta U-mode, `IPC_RECV` bloqueia/acorda por endpoint e o timer mantém o polling VirtIO ativo com uma tarefa sem yield.
 - **Branch:** `main` (remote `origin=https://github.com/rsdenck/rdk-os`)
 - Validar repouso com `python3 scripts/test-idle.py --output-dir /tmp/idle`. Repetir `scripts/test-network.py` após `RDK_SPIN_STRESS=1 ./build.sh` e restaurar o build normal com `./build.sh`.
-- **CI:** `RDK OS - CI/CD` passou para `d264de1`, run `49148888958`: Rust, boot/rede/armazenamento (incluindo matriz de recuperação) e Aurora host.
+- **CI:** código `137f347` passou no run `49392180584`, incluindo o teste QEMU de VirtIO Block sem FLUSH. A revisão documental `ebac401` passou no run `49397207184`. Ambos incluem a matriz de recuperação e Aurora host.
 
 ## O que funciona
 - Boot bare metal RISC-V 64-bit no QEMU virt (`-machine virt -cpu rv64 -bios none -kernel kernel.bin`).
@@ -35,10 +35,10 @@
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M006)
-1. Ampliar a carga sustentada para duração/volume configuráveis e medir entrega/perda; a regressão atual cobre UDP por 3 s e quatro sessões TCP simultâneas, com RTT ponta a ponta do host (issue #13).
-2. Validar pressão física, fragmentação prolongada e devolução granular durante a execução (issue #10).
+1. Investigar a latência concorrente do issue #13 com contadores causais do TX e da fila da aplicação. O teste de oito polls egress não melhorou o p95. Executar soak, saturação e validar interrupções VirtIO.
+2. Validar pressão física, fragmentação prolongada e reinícios pendentes simultâneos em vários serviços (issue #10).
 3. Manter W^X do kernel durante operação normal sem conceder acesso U-mode aos segmentos do kernel.
-4. Homologar o ciclo completo em uma instância dedicada no PVE (issue #15).
+4. Completar IRQ, hotplug e carga prolongada do armazenamento (issue #14), depois homologar o ciclo completo em instância dedicada no PVE (issue #15).
 5. Atualizar `ROADMAP.md`/`ISSUES.md` a cada validação; commitar e validar CI.
 
 ## Erros conhecidos / histórico
@@ -67,8 +67,9 @@ montagem privada, QueueFull antes de acesso ao disco e direitos revalidados.
 RDK_STORAGE_SELFTEST=1 habilita PoC destrutiva em disco descartável assinado;
 script test-storage-ipc.py exige concorrência e recuperação por timeout.
 Reset confirmado antes de reusar DMA, sem repetir escrita/flush incertos,
-até três recuperações por boot. IRQ, abertura dinâmica de sessão e injeções
-de reset recusado/orçamento esgotado continuam pendentes.
+até três recuperações por boot. A suíte de recuperação cobre reset recusado e
+orçamento esgotado. IRQ de dispositivo, abertura dinâmica de sessão, hotplug
+e operação prolongada continuam pendentes.
 
 ## Suíte de recuperação
 
