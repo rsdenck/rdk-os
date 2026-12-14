@@ -322,7 +322,10 @@ rdk-os/
 - [ ] Reduzir RTT p95 da carga concorrente, observado em 1167 ms, e medir
   saturação/soak e interrupções VirtIO antes de concluir a validação de rede.
   A comparação 1x32, 2x32 e 4x32 está em
-  [network-latency.md](docs/evidence/network-latency.md).
+  [network-latency.md](docs/evidence/network-latency.md). Repetir egress oito
+  vezes por poll não reduziu o p95 em 4x32; investigar a ocupação TX e a fila
+  de aplicação com instrumentação causal. Ver
+  [experimento](docs/evidence/network-egress-budget.md).
 - [x] Injetar conclusão VirtIO Block com comprimento inválido. O buffer DMA
   não é reutilizado antes do reset e uma leitura seguinte passa. Ver
   [evidência](docs/evidence/m006-combined.md).

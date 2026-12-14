@@ -1,0 +1,20 @@
+QEMU emulator version 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)
+
+Experimento 1 emissor:
+python3 scripts/test-network.py --udp-duration 3 --tcp-sessions 4 --tcp-bytes 32768 --udp-packets-per-client 32 --udp-clients 1 --serial-log /tmp/m006-egress-1x32.uart
+RDK:NET:LOAD:UDP packets=342 bytes=238549 host_rtt_ms_p50=10.00 host_rtt_ms_p95=10.14
+RDK:NET:LOAD:UDP_CONCURRENT clients=1 sent=32 received=32 lost=0 bytes_sent=4096 host_rtt_ms_p95=248.85
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI
+
+Experimento 4 emissores:
+python3 scripts/test-network.py --udp-duration 3 --tcp-sessions 4 --tcp-bytes 32768 --udp-packets-per-client 32 --udp-clients 4 --serial-log /tmp/m006-egress-4x32.uart
+RDK:NET:LOAD:UDP packets=304 bytes=211576 host_rtt_ms_p50=10.02 host_rtt_ms_p95=10.12
+RDK:NET:LOAD:UDP_CONCURRENT clients=4 sent=128 received=128 lost=0 bytes_sent=16384 host_rtt_ms_p95=1166.45
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI
+
+Kernel normal após restaurar a alteração experimental, SHA-256: 64d84a369c1100f7dc7528ab7870530d97e346f58a66de62f34cc6c236e0f13a
+Fonte kernel/src/net/mod.rs experimental, SHA-256: ad160c90705df0f1a7677ef9b950cf6413eae1352d30284b3aaa255b8f41821a
+Fonte kernel/src/net/apps.rs, SHA-256: a252813e651b3c90547e6d47808569b9a6f2af803204144e77796181b27c2445
+Script scripts/test-network.py, SHA-256: 89dd6c8aeae5cf571ff34014e2b0f39cd742f80dd0adbf24bad0861e6f452e95
