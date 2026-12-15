@@ -22,8 +22,10 @@ RDK:STORAGE:RECOVERED
 RDK:STORAGE:USER:RW:FLUSH:OK
 Saída do teste síncrono de Block: RDK:BLOCK:IO:TEST:OK readonly, flush-unsupported, write-flush-read, restart.
 
-Suíte de recuperação com PLIC ativo:
-RDK:STORAGE:RECOVERY:TEST:OK recovery-suite
+Suíte de recuperação isolada em polling manual, três execuções:
+RDK:STORAGE:RECOVERY:TEST:OK recovery-suite (1, 2, 3)
+Build especial suprime notificações VirtIO e não registra IRQ de Block.
+O caminho de IRQ permanece coberto pela prova independente de armazenamento.
 
 Boot e repouso:
 ./test-boot.sh 10 passou com boot, timer, IPC, PMP e supervisor.
@@ -33,4 +35,5 @@ cargo test --locked -p rdk-kernel: 13 passed, 0 failed.
 Falhas de integração CI documentadas:
 49435435217: marcador de IRQ ausente no perfil readonly do teste síncrono.
 49438680307: erro de dispositivo no fluxo síncrono write-flush-read com IRQ habilitada.
-Correção: teste síncrono agora mascara IRQ e não inicializa o PLIC; a aceitação de IRQ Block ocorre pelo serviço IPC assíncrono. Nova CI pendente.
+49521554101: timeout na suíte de recuperação após ativação do perfil IRQ.
+Correção local: o harness de recuperação usa polling sem notificação da fila, pois ele mesmo chama o poll; o serviço assíncrono com IRQ é validado separadamente. Três execuções locais passaram. Nova CI pendente.

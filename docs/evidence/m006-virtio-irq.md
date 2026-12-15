@@ -4,7 +4,7 @@
 - Estado: Prova funcional integrada, restrita ao perfil QEMU virt RV64
 - Data: 2026-12-14
 - Ambiente: guest rdk-kernel em QEMU 7.2.22
-- Kernel normal após restaurar o build: SHA-256 `46b71fcecacb709968dd312977e80873d5f390041f26d1aad3cab44b39d740a3`
+- Kernel normal após restaurar o build: SHA-256 `117ec206457daae02528f65359d88197f43335e835b3301695d5a69da480d7b0`
 - DTB e DTS do QEMU: [artefatos](m006-virtio-irq/)
 - UARTs, comandos, versões e hashes de cada build: diretórios `block/`, `storage/`, `recovery/`, `network/` e `idle/`
 
@@ -18,7 +18,10 @@ registradores claim/complete.
 
 O serviço de armazenamento assíncrono e o driver VirtIO Net habilitam
 notificações de fila e o roteador habilita `mie.MEIE`. O autoteste síncrono
-de Block usa polling, mantém notificações mascaradas e não inicializa o PLIC.
+de Block e o harness destrutivo de recuperação usam polling, mantêm
+notificações mascaradas e não registram a fonte IRQ do Block. O harness de
+recuperação chama o poll de forma explícita. O serviço assíncrono em perfil
+normal mantém IRQ ativa e é validado separadamente.
 O trap externo faz
 claim, lê e reconhece o status MMIO, registra a origem e faz complete no PLIC.
 Ele não inspeciona o ring DMA, não
@@ -49,18 +52,19 @@ cargo test --locked -p rdk-kernel
 ```
 
 O build normal mantém IRQs PLIC ativos no serviço assíncrono de armazenamento
-e na rede. O autoteste síncrono de Block suprime IRQs e usa polling. O recurso
-`storage-irq-selftest` acrescenta o marcador de aceite; a CI executa as provas
-com discos temporários descartáveis.
+e na rede. Os perfis `block-selftest` e `storage-recovery-selftest` suprimem
+notificações de fila e usam polling. O recurso `storage-irq-selftest`
+acrescenta o marcador de aceite; a CI executa as provas com discos temporários
+descartáveis.
 
 | Critério | Resultado observado | Evidência | Aprovado |
 |---|---|---|---|
 | Autoteste síncrono de Block | Leitura, escrita/flush, somente leitura, dispositivo sem FLUSH e persistência passaram com fila em polling | `block/*.uart` | Sim |
-| IRQ recebida enquanto o kernel estava no idle M-mode | `RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK`, seguido de recuperação e resposta IPC | `storage/write-flush-read.uart` e `storage/restart.uart` | Sim |
-| IRQ de VirtIO Net reconhecida | `RDK:M006:IRQ:VIRTIO_NET:OK`; DHCP, IPv4, IPv6, 7.921 respostas UDP, concorrência UDP sem perdas e quatro sessões TCP | `network/net-irq.uart` | Sim |
-| Recuperação de armazenamento e regras de não repetição | Suíte de recuperação completa passou com roteamento PLIC ativo | `recovery/recovery-suite.uart` | Sim |
-| Boot normal e isolamento | `test-boot.sh 10` passou | `boot-normal.uart` | Sim |
-| Repouso | CPU guest medida em 0,8% | `idle/cpu.json` e `idle/idle.uart` | Sim |
+| IRQ recebida enquanto o kernel estava no idle M-mode | `RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK`, seguido de recuperação e resposta IPC | `storage-irq-current/` | Sim |
+| IRQ de VirtIO Net reconhecida | `RDK:M006:IRQ:VIRTIO_NET:OK`; DHCP, IPv4, IPv6, 8.290 respostas UDP, concorrência UDP sem perdas e quatro sessões TCP | `network/net-irq-current.uart` | Sim |
+| Recuperação de armazenamento e regras de não repetição | Três execuções completas passaram com polling manual e sem notificação de fila | `recovery-repeat/` e `results.txt` | Sim local, CI pendente |
+| Boot normal e isolamento | `test-boot.sh 10` passou | `normal-current/boot-normal.uart` | Sim |
+| Repouso | CPU guest medida em 0,8% | `normal-current/cpu.json` e `normal-current/idle.uart` | Sim |
 | Regressão de rede | UDP 128/128 sem perda, quatro TCP com 131072 bytes, IPv4, IPv6 link-local e xHCI | `network/m006-irq-network.uart` e `results.txt` | Sim |
 | Testes unitários do kernel | 13 testes passaram | `cargo-test.txt` e `results.txt` | Sim |
 
@@ -72,7 +76,13 @@ leitura e a segunda encontrou erro de dispositivo durante escrita/flush quando
 IRQ estava ativa nesse caminho de polling. A validação foi separada: o
 autoteste síncrono mantém supressão de IRQ; a prova real de Block exige IRQ no
 serviço IPC assíncrono, com operação pendente e conclusão em idle M-mode. A
-reexecução da CI após essa correção ainda está pendente.
+Na CI `49521554101`, a suíte de recuperação não alcançou seu marcador final.
+Uma execução local anterior também terminou durante a primeira negação de
+capability, com status de mensagem malformada. O harness fazia polling manual
+ao mesmo tempo que deixava notificações VirtIO e a fonte PLIC habilitadas.
+Agora o perfil `storage-recovery-selftest` suprime notificações da fila e não
+registra a IRQ de Block. Três execuções locais consecutivas passaram; a nova
+execução CI ainda está pendente.
 
 O handler completa fontes desconhecidas sem acessar MMIO fora dos oito slots
 VirtIO. Fonte 0 não gera complete. Um status MMIO vazio é tratado como evento

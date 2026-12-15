@@ -1,0 +1,13 @@
+Kernel SHA-256: bb54fd163e252af5ddfd8757b5c656dfd5dc1d626797c52010ad00feab0f660f
+QEMU: 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)
+Comando repetido três vezes:
+RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh
+KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-recovery.py --output-dir /tmp/irq-recovery-poll-only-N
+
+Resultados:
+run-1.uart: RDK:STORAGE:RECOVERY:SUITE:OK
+run-2.uart: RDK:STORAGE:RECOVERY:SUITE:OK
+run-3.uart: RDK:STORAGE:RECOVERY:SUITE:OK
+
+O perfil desta suíte suprime notificações da fila VirtIO e não registra a IRQ
+de Block. Cada execução cria e valida um disco descartável independente.

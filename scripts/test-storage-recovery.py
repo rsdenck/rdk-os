@@ -31,7 +31,8 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
                 deadline = time.monotonic()+30
                 while time.monotonic()<deadline:
                     data = log.read_bytes()
-                    if b'RDK:STORAGE:USER:FAIL' in data or b'panicked' in data or process.poll() is not None:
+                    if (b'RDK:STORAGE:USER:FAIL' in data or b'RDK:BOOT:PANIC' in data
+                            or b'panicked' in data or process.poll() is not None):
                         raise RuntimeError(f'{name} failed; see {log}')
                     if marker in data and b'RDK:BOOT:OK' in data:
                         break

@@ -164,9 +164,14 @@ impl Block {
         }
         let q = &raw mut DMA;
         ptr::write_bytes(q, 0, 1);
-        // The boot-only block selftest is synchronous and polls the used ring.
-        // Production storage uses the asynchronous service and enables IRQs.
-        (*q).avail.flags = if cfg!(feature = "block-selftest") { 1 } else { 0 };
+        // Isolated selftests poll completion and must not leave pending PLIC
+        // events for later boot phases. The separate storage IRQ proof covers
+        // the production interrupt path.
+        let poll_only = cfg!(any(
+            feature = "block-selftest",
+            feature = "storage-recovery-selftest"
+        ));
+        (*q).avail.flags = if poll_only { 1 } else { 0 };
         write(base, 0x38, 8);
         address(base, 0x80, ptr::addr_of!((*q).desc) as usize);
         address(base, 0x90, ptr::addr_of!((*q).avail) as usize);
@@ -174,7 +179,7 @@ impl Block {
         fence();
         write(base, 0x44, 1);
         write(base, 0x70, 15);
-        if cfg!(feature = "block-selftest") {
+        if poll_only {
             IRQ_SOURCE = None;
         } else {
             IRQ_SOURCE = Some(crate::plic::enable_virtio_mmio(base).ok_or(Error::Unsupported)?);

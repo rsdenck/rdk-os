@@ -478,18 +478,33 @@ mod runtime {
             }
             // Require the complete disposable-disk signature before writes.
             let mut guard = [0; 512];
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:GUARD:BEGIN");
             disk::read_sector(0, &mut guard).expect("guard read");
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:GUARD:READ:OK");
             assert_eq!(&guard[..17], b"RDK-BLOCK-TEST-v1");
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:GUARD:SIGNATURE:OK");
             let read = request(OP_READ, 0);
             // Revocation while queued must prevent DMA entirely.
             submit(endpoint, client, h, 15, &read).unwrap();
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_QUEUED:SUBMITTED");
             proc::proc_get_mut(client)
                 .unwrap()
                 .handle_table
                 .remove(h)
                 .unwrap();
             let before = disk::submissions();
-            assert_eq!(drain(endpoint).bytes[0], 1);
+            let queued_denial = drain(endpoint);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_QUEUED:DRAINED");
+            crate::uart::uart_write_str("RDK:STORAGE:RECOVERY:REVOKED_QUEUED:STATUS=");
+            crate::uart::uart_write_hex(queued_denial.bytes[0] as usize);
+            crate::uart::uart_write_str(" LEN=");
+            crate::uart::uart_write_hex(queued_denial.len);
+            crate::uart::uart_write_str(" SUBMISSIONS=");
+            crate::uart::uart_write_hex(disk::submissions() as usize);
+            crate::uart::uart_write_str(" BEFORE=");
+            crate::uart::uart_write_hex(before as usize);
+            crate::uart::uart_write_line("");
+            assert_eq!(queued_denial.bytes[0], 1);
             assert_eq!(disk::submissions(), before);
             crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_QUEUED:OK");
             let h = test_write_handle(client);

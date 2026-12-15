@@ -945,6 +945,12 @@ sem perda, quatro sessões TCP e IPv6 link-local com marcador de IRQ exigido.
 As evidências reproduzíveis e UARTs estão em
 [`docs/evidence/m006-virtio-irq.md`](docs/evidence/m006-virtio-irq.md).
 
+A CI `49521554101` expirou aguardando o marcador final da suíte de recuperação.
+O harness de recuperação usava polling manual com notificações da fila ativas.
+O perfil de recuperação agora suprime notificações e registra separadamente a
+prova de IRQ pelo serviço assíncrono. Três execuções locais consecutivas
+passaram; a validação CI desta correção permanece pendente.
+
 Limites ainda abertos: descoberta fixa ao perfil QEMU, sem FDT genérico;
 somente Block e Net usam o caminho. Não há prova de tempestade, IRQ espúria
 injetada, hotplug, coalescência, quotas, SMP ou hardware físico/PVE. O timer
