@@ -332,14 +332,18 @@ impl Block {
 
 #[cfg(feature = "block-selftest")]
 fn io_proof(base: usize, capacity: u64) {
+    let mut stage = 0usize;
     let result = (|| -> Result<(), Error> {
+        stage = 1;
         let mut disk = unsafe { Block::init(base, capacity)? };
         let mut sector = [0u8; 512];
+        stage = 2;
         disk.request(0, 0, &mut sector)?;
         // Only an explicitly provisioned disposable image may be modified.
         if &sector[..17] != b"RDK-BLOCK-TEST-v1" {
             return Err(Error::Unsupported);
         }
+        stage = 3;
         if disk.request(0, capacity, &mut sector) != Err(Error::Bounds) {
             return Err(Error::Device);
         }
@@ -351,6 +355,7 @@ fn io_proof(base: usize, capacity: u64) {
             uart_write_line("RDK:BLOCK:FLUSH:UNSUPPORTED:OK");
             return Ok(());
         }
+        stage = 4;
         disk.request(0, 1, &mut sector)?;
         let pattern = core::array::from_fn::<_, 512, _>(|i| (i as u8).wrapping_mul(37));
         if sector == pattern {
@@ -367,18 +372,28 @@ fn io_proof(base: usize, capacity: u64) {
         // Exercise ring reuse beyond queue capacity.
         for _ in 0..20 {
             sector = pattern;
+            stage = 5;
             disk.request(1, 1, &mut sector)?;
+            stage = 6;
             disk.request(4, 0, &mut sector)?;
             sector.fill(0);
+            stage = 7;
             disk.request(0, 1, &mut sector)?;
             if sector != pattern {
+                uart_write_str("RDK:BLOCK:PERSIST:MISMATCH offset=");
+                uart_write_hex(sector.iter().zip(pattern.iter()).position(|(a, b)| a != b).unwrap_or(512));
+                uart_write_line("");
                 return Err(Error::Device);
             }
+            stage = 4;
         }
         uart_write_line("RDK:BLOCK:WRITE:FLUSH:READ:OK");
         Ok(())
     })();
     if let Err(error) = result {
+        uart_write_str("RDK:BLOCK:IO:STAGE=");
+        uart_write_hex(stage);
+        uart_write_line("");
         uart_write_str("RDK:BLOCK:ERROR=");
         uart_write_hex(error as usize);
         uart_write_line("");
