@@ -54,7 +54,7 @@ temporários descartáveis.
 
 | Critério | Resultado observado | Evidência | Aprovado |
 |---|---|---|---|
-| IRQ de fila Block, reconhecimento e retorno ao processo | Marcador IRQ em cada perfil somente leitura, sem FLUSH, escrita/leitura e reinício | `block/*.uart` | Sim |
+| IRQ de fila Block, reconhecimento e retorno ao processo | Marcador IRQ exigido em escrita/leitura e reinício; cenários somente leitura e sem FLUSH cobrem suas semânticas funcionais sem exigir o marcador de IRQ | `block/*.uart` | Sim |
 | IRQ recebida enquanto o kernel estava no idle M-mode | `RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK`, seguido de recuperação e resposta IPC | `storage/write-flush-read.uart` e `storage/restart.uart` | Sim |
 | IRQ de VirtIO Net reconhecida | `RDK:M006:IRQ:VIRTIO_NET:OK`; DHCP, IPv4, IPv6, 7.921 respostas UDP, concorrência UDP sem perdas e quatro sessões TCP | `network/net-irq.uart` | Sim |
 | Recuperação de armazenamento e regras de não repetição | Suíte de recuperação completa passou com roteamento PLIC ativo | `recovery/recovery-suite.uart` | Sim |

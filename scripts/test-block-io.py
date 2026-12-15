@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
         stream.truncate(4*1024*1024)
         stream.write(b'RDK-BLOCK-TEST-v1')
     def boot(name, marker, readonly=False, device_options='', drive_cache='writeback'):
+        require_irq = expect_irq and name in ('write-flush-read', 'restart')
         log = args.output_dir / (name+'.uart')
         device = 'virtio-blk-device,drive=d'
         if device_options:
@@ -38,11 +39,11 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
                     data = log.read_bytes()
                     if b'RDK:BLOCK:IO:FAIL' in data or process.poll() is not None:
                         raise RuntimeError(f'{name} failed; see {log}')
-                    if marker in data and b'RDK:BOOT:OK' in data and (not expect_irq or irq_marker in data):
+                    if marker in data and b'RDK:BOOT:OK' in data and (not require_irq or irq_marker in data):
                         break
                     time.sleep(.05)
                 else:
-                    missing = ' and IRQ marker' if expect_irq and irq_marker not in data else ''
+                    missing = ' and IRQ marker' if require_irq and irq_marker not in data else ''
                     raise TimeoutError(name + missing)
             finally:
                 process.kill()

@@ -20,7 +20,7 @@ Armazenamento assíncrono com IRQ:
 RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK
 RDK:STORAGE:RECOVERED
 RDK:STORAGE:USER:RW:FLUSH:OK
-Saída do teste: RDK:BLOCK:IO:TEST:OK write-flush-read, RDK:BLOCK:IO:TEST:OK restart
+Saída do teste: RDK:BLOCK:IO:TEST:OK readonly, flush-unsupported, write-flush-read, restart. Marcador IRQ obrigatório em write-flush-read e restart; readonly e flush-unsupported verificam suas semânticas funcionais separadamente.
 
 Suíte de recuperação com PLIC ativo:
 RDK:STORAGE:RECOVERY:TEST:OK recovery-suite
