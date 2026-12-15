@@ -1,0 +1,5 @@
+533e526f4aa48dc1302c5aaad4ad76ed0ca89d67b3fb2809ac1328dbc71cd60d  kernel/src/net/apps.rs
+d3dfe9b9a3c2f056f24568b6cdc6a4512ff80c7b98f8b364485b59a2eb9ca796  kernel/src/net/mod.rs
+09c52c8d5f7961a8a21cf360ae522101b42e9ddcc2cca3db21cc1084f0457127  kernel/src/drivers/virtio_net.rs
+293594ddc05046d6b93509d20bd25a32843f79c4a371dfc47c54d9f4fd571418  build.sh
+fd1980e59d881f0195ef9f7e86806a161c674381eec7ec5e4afb11f9ca298fd3  kernel/Cargo.toml

@@ -230,13 +230,17 @@ impl Ethernet {
 
     fn reserve_tx_slot(&mut self) -> Option<usize> {
         while let Some(completion) = self.tx.complete() {
+            crate::net::note_driver_tx_complete();
             let slot = completion.id as usize;
             if slot >= self.tx.size || !self.tx.tx_in_flight[slot] {
                 return None;
             }
             self.tx.tx_in_flight[slot] = false;
         }
-        let slot = (0..self.tx.size).find(|&slot| !self.tx.tx_in_flight[slot])?;
+        let Some(slot) = (0..self.tx.size).find(|&slot| !self.tx.tx_in_flight[slot]) else {
+            crate::net::note_driver_tx_no_slot();
+            return None;
+        };
         self.tx.tx_in_flight[slot] = true;
         Some(slot)
     }
@@ -294,6 +298,7 @@ impl TxToken for Transmit<'_> {
         };
         let result = write(data);
         self.ring.submit(self.slot, HEADER + len, 0);
+        crate::net::note_driver_tx_submit();
         self.submitted = true;
         self.regs.notify(1);
         result
@@ -318,6 +323,7 @@ impl Device for Ethernet {
             self.cancel_tx_reservation(tx_slot);
             return None;
         };
+        crate::net::note_driver_rx();
         let slot = used.id as usize;
         if slot >= self.rx.size {
             self.cancel_tx_reservation(tx_slot);
@@ -325,6 +331,7 @@ impl Device for Ethernet {
         }
         let len = used.len as usize;
         if !(HEADER + 14..=PACKET_SIZE).contains(&len) {
+            crate::net::note_driver_rx_invalid();
             self.rx.submit(slot, PACKET_SIZE, DEVICE_WRITE);
             self.regs.notify(0);
             self.cancel_tx_reservation(tx_slot);

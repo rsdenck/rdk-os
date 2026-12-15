@@ -4,6 +4,8 @@ mod apps;
 use crate::drivers::virtio_net as virtio;
 
 use core::arch::asm;
+#[cfg(feature = "net-diagnostics")]
+use core::sync::atomic::{AtomicU32, Ordering};
 use smoltcp::{
     iface::{Config, Interface, PollIngressSingleResult, SocketHandle, SocketSet, SocketStorage},
     socket::dhcpv4,
@@ -12,6 +14,91 @@ use smoltcp::{
 };
 
 use crate::uart::uart_write_line;
+
+#[cfg(feature = "net-diagnostics")]
+static DIAG: [AtomicU32; 13] = [const { AtomicU32::new(0) }; 13];
+
+#[inline]
+pub(crate) fn note_driver_rx() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[0].fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn note_driver_rx_invalid() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[1].fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn note_driver_tx_submit() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[2].fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn note_driver_tx_complete() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[3].fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn note_driver_tx_no_slot() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[4].fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn note_udp_rx() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[5].fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn note_udp_tx(ok: bool) {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[if ok { 6 } else { 7 }].fetch_add(1, Ordering::Relaxed);
+    #[cfg(not(feature = "net-diagnostics"))]
+    let _ = ok;
+}
+
+#[inline]
+pub(crate) fn note_udp_tx_blocked() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[11].fetch_add(1, Ordering::Relaxed);
+}
+
+#[inline]
+pub(crate) fn note_udp_rx_depth(bytes: usize) {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[12].fetch_max(bytes.min(u32::MAX as usize) as u32, Ordering::Relaxed);
+    #[cfg(not(feature = "net-diagnostics"))]
+    let _ = bytes;
+}
+
+#[inline]
+fn note_rx_budget() {
+    #[cfg(feature = "net-diagnostics")]
+    DIAG[8].fetch_add(1, Ordering::Relaxed);
+}
+
+#[cfg(feature = "net-diagnostics")]
+fn emit_diagnostics() {
+    static TICKS: AtomicU32 = AtomicU32::new(0);
+    let tick = TICKS.fetch_add(1, Ordering::Relaxed) + 1;
+    if tick % 100 != 0 {
+        return;
+    }
+    let labels = ["rx", "bad", "txsub", "txdone", "txfull", "udprx", "udptx", "udpfail", "rxbudget", "polls", "ingress", "udptxblocked", "udprxhighbytes"];
+    uart_write_line("RDK:NET:DIAG");
+    for (index, label) in labels.iter().enumerate() {
+        crate::uart::uart_write_str(label);
+        crate::uart::uart_write_str("=");
+        crate::uart::uart_write_hex(DIAG[index].load(Ordering::Relaxed) as usize);
+        crate::uart::uart_write_str(" ");
+    }
+    uart_write_line("");
+}
 
 // Drain bursts from the VirtIO RX ring in one scheduler tick while keeping
 // per-tick network work finite and predictable.
@@ -116,6 +203,8 @@ pub fn poll_from_user() {
 pub fn poll_from_timer() {
     // SAFETY: the single hart enters the trap handler with MIE cleared.
     if poll_once() {
+        #[cfg(feature = "net-diagnostics")]
+        emit_diagnostics();
         let first = unsafe {
             let runtime = (&mut *(&raw mut RUNTIME)).as_mut().unwrap();
             let first = !runtime.serviced_timer_tick;
@@ -158,16 +247,24 @@ pub fn poll_from_interrupt() {
 
 impl Runtime {
     fn poll(&mut self) {
+        #[cfg(feature = "net-diagnostics")]
+        DIAG[9].fetch_add(1, Ordering::Relaxed);
         let now = clock();
         // Bound receive work so a busy RX queue cannot starve the apps or TX.
+        let mut processed = 0;
         for _ in 0..RX_BUDGET {
-            if self
+            let result = self
                 .interface
-                .poll_ingress_single(now, &mut self.device, &mut self.sockets)
-                == PollIngressSingleResult::None
-            {
+                .poll_ingress_single(now, &mut self.device, &mut self.sockets);
+            if result == PollIngressSingleResult::None {
                 break;
             }
+            processed += 1;
+            #[cfg(feature = "net-diagnostics")]
+            DIAG[10].fetch_add(1, Ordering::Relaxed);
+        }
+        if processed == RX_BUDGET {
+            note_rx_budget();
         }
         match self.sockets.get_mut::<dhcpv4::Socket>(self.dhcp).poll() {
             Some(dhcpv4::Event::Configured(lease)) => {

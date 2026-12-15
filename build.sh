@@ -15,7 +15,11 @@ echo "[build] Compilando kernel para $TARGET (release)..."
 # resolva os caminhos relativos corretamente.
 (
   cd kernel
-  if [[ "${RDK_SPIN_STRESS:-0}" == 1 ]]; then
+  if [[ "${RDK_NET_DIAGNOSTICS:-0}" == 1 && "${RDK_SPIN_STRESS:-0}" == 1 ]]; then
+    cargo build --locked --release --target "$TARGET" --features net-diagnostics,spin-stress
+  elif [[ "${RDK_NET_DIAGNOSTICS:-0}" == 1 ]]; then
+    cargo build --locked --release --target "$TARGET" --features net-diagnostics
+  elif [[ "${RDK_SPIN_STRESS:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features spin-stress
   elif [[ "${RDK_NET_IRQ_SELFTEST:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features net-irq-selftest
