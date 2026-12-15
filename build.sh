@@ -19,8 +19,6 @@ echo "[build] Compilando kernel para $TARGET (release)..."
     cargo build --locked --release --target "$TARGET" --features spin-stress
   elif [[ "${RDK_NET_IRQ_SELFTEST:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features net-irq-selftest
-  elif [[ "${RDK_BLOCK_IRQ_SELFTEST:-0}" == 1 ]]; then
-    cargo build --locked --release --target "$TARGET" --features block-irq-selftest
   elif [[ "${RDK_STORAGE_IRQ_SELFTEST:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features storage-irq-selftest
   elif [[ "${RDK_OOM_RECOVERY_SELFTEST:-0}" == 1 ]]; then

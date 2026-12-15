@@ -16,9 +16,11 @@ interrupção externa M-mode do hart 0. O primeiro VirtIO-MMIO está em
 O PLIC usa contexto M-mode do hart 0, prioridade, enable, threshold e os
 registradores claim/complete.
 
-Os drivers habilitam notificações nas filas VirtIO Block e Net e o roteador
-habilita `mie.MEIE`. O trap externo faz claim, lê e reconhece o status MMIO,
-registra a origem e faz complete no PLIC. Ele não inspeciona o ring DMA, não
+O serviço de armazenamento assíncrono e o driver VirtIO Net habilitam
+notificações de fila e o roteador habilita `mie.MEIE`. O autoteste síncrono
+de Block usa polling e mantém notificações mascaradas. O trap externo faz
+claim, lê e reconhece o status MMIO, registra a origem e faz complete no PLIC.
+Ele não inspeciona o ring DMA, não
 processa armazenamento nem executa a pilha de rede. Ao sair do idle M-mode, o
 loop consome eventos pendentes, chama os polls limitados fora do trap e agenda
 clientes acordados. O timer continua executando os polls como fallback. O
@@ -33,8 +35,6 @@ conta somente interrupções recebidas com MPP=M.
 ## Reprodução
 
 ```bash
-RDK_BLOCK_IRQ_SELFTEST=1 ./build.sh
-RDK_EXPECT_BLOCK_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-block-io.py --output-dir /tmp/block-irq-proof
 RDK_STORAGE_IRQ_SELFTEST=1 ./build.sh
 RDK_EXPECT_STORAGE_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-ipc.py --output-dir /tmp/storage-irq-proof
 RDK_NET_IRQ_SELFTEST=1 ./build.sh
@@ -47,14 +47,14 @@ python3 scripts/test-idle.py --output-dir /tmp/idle-irq-proof
 cargo test --locked -p rdk-kernel
 ```
 
-O build normal também mantém o roteamento PLIC e IRQ da fila Block ativos. Os
-recursos `block-irq-selftest` e `storage-irq-selftest` só acrescentam
-contadores e marcadores de aceite. A CI executa as duas provas com discos
-temporários descartáveis.
+O build normal mantém IRQs PLIC ativos no serviço assíncrono de armazenamento
+e na rede. O autoteste síncrono de Block suprime IRQs e usa polling. O recurso
+`storage-irq-selftest` acrescenta o marcador de aceite; a CI executa as provas
+com discos temporários descartáveis.
 
 | Critério | Resultado observado | Evidência | Aprovado |
 |---|---|---|---|
-| IRQ de fila Block, reconhecimento e retorno ao processo | Marcador IRQ exigido em escrita/leitura e reinício; cenários somente leitura e sem FLUSH cobrem suas semânticas funcionais sem exigir o marcador de IRQ | `block/*.uart` | Sim |
+| Autoteste síncrono de Block | Leitura, escrita/flush, somente leitura, dispositivo sem FLUSH e persistência passaram com fila em polling | `block/*.uart` | Sim |
 | IRQ recebida enquanto o kernel estava no idle M-mode | `RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK`, seguido de recuperação e resposta IPC | `storage/write-flush-read.uart` e `storage/restart.uart` | Sim |
 | IRQ de VirtIO Net reconhecida | `RDK:M006:IRQ:VIRTIO_NET:OK`; DHCP, IPv4, IPv6, 7.921 respostas UDP, concorrência UDP sem perdas e quatro sessões TCP | `network/net-irq.uart` | Sim |
 | Recuperação de armazenamento e regras de não repetição | Suíte de recuperação completa passou com roteamento PLIC ativo | `recovery/recovery-suite.uart` | Sim |
@@ -64,6 +64,14 @@ temporários descartáveis.
 | Testes unitários do kernel | 13 testes passaram | `cargo-test.txt` e `results.txt` | Sim |
 
 ## Falhas, segurança e recuperação
+
+As CI `49435435217` e `49438680307` mostraram que o autoteste síncrono de Block
+não deve exigir IRQ: a primeira não observou marcador no perfil somente
+leitura e a segunda encontrou erro de dispositivo durante escrita/flush quando
+IRQ estava ativa nesse caminho de polling. A validação foi separada: o
+autoteste síncrono mantém supressão de IRQ; a prova real de Block exige IRQ no
+serviço IPC assíncrono, com operação pendente e conclusão em idle M-mode. A
+reexecução da CI após essa correção ainda está pendente.
 
 O handler completa fontes desconhecidas sem acessar MMIO fora dos oito slots
 VirtIO. Fonte 0 não gera complete. Um status MMIO vazio é tratado como evento

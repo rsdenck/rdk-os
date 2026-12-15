@@ -79,7 +79,7 @@ const USER_MEMORY_END: usize = USER_PROBE_ADDR + 13 * user_mem::REGION_SIZE;
 
 static mut TIMER_PROBE_PID: u32 = u32::MAX;
 static mut TIMER_PROOF_EMITTED: bool = false;
-#[cfg(any(feature = "block-irq-selftest", feature = "storage-irq-selftest"))]
+#[cfg(feature = "storage-irq-selftest")]
 static mut BLOCK_IRQ_PROOF_EMITTED: bool = false;
 #[cfg(feature = "net-irq-selftest")]
 static mut NET_IRQ_PROOF_EMITTED: bool = false;
@@ -841,23 +841,13 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
 
     if cause == CAUSE_MACHINE_TIMER {
         timer_ack_and_rearm();
-        #[cfg(any(feature = "block-irq-selftest", feature = "storage-irq-selftest"))]
+        #[cfg(feature = "storage-irq-selftest")]
         if !unsafe { BLOCK_IRQ_PROOF_EMITTED } {
             let source = drivers::virtio_block::irq_source();
-            let seen = source.is_some_and(|source| {
-                if cfg!(feature = "storage-irq-selftest") {
-                    plic::kernel_count(source) > 0
-                } else {
-                    plic::count(source) > 0
-                }
-            });
+            let seen = source.is_some_and(|source| plic::kernel_count(source) > 0);
             if seen {
                 unsafe { BLOCK_IRQ_PROOF_EMITTED = true; }
-                if cfg!(feature = "storage-irq-selftest") {
-                    uart_write_line("RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK");
-                } else {
-                    uart_write_line("RDK:M006:IRQ:VIRTIO_BLOCK:OK");
-                }
+                uart_write_line("RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK");
             }
         }
         #[cfg(feature = "net-irq-selftest")]
