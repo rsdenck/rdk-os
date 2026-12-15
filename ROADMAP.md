@@ -945,13 +945,14 @@ sem perda, quatro sessões TCP e IPv6 link-local com marcador de IRQ exigido.
 As evidências reproduzíveis e UARTs estão em
 [`docs/evidence/m006-virtio-irq.md`](docs/evidence/m006-virtio-irq.md).
 
-A CI `49521554101` expirou aguardando o marcador final da suíte de recuperação.
-A alteração `7bdb640` isolou o harness em polling manual. A CI `49526068522`
-falhou com status de requisição malformada, mas três execuções locais passaram.
-A CI `49527253324` passou a mesma suíte em QEMU 8.2.2. Não houve mudança
-funcional entre as duas execuções CI, então a falha permanece intermitente e a
-causa raiz ainda não está isolada. O kernel agora registra forma e bytes do
-cabeçalho quando uma requisição malformada ocorrer.
+A CI `49521554101` expirou durante recuperação; `49526068522` retornou status
+de payload malformado após revogação. A causa no contrato era a ordem de
+validação: `poll()` interpretava o payload antes de revalidar a capability da
+sessão. Agora a capability é conferida primeiro e payloads de sessões
+revogadas recebem negação sem passar pelo parser. O selftest inclui um
+cabeçalho deliberadamente malformado após revogação e confirma ausência de
+DMA. Oito execuções locais passaram. A CI `49527253324` foi verde antes desta
+correção; a nova versão ainda precisa passar na CI.
 
 Limites ainda abertos: descoberta fixa ao perfil QEMU, sem FDT genérico;
 somente Block e Net usam o caminho. Não há prova de tempestade, IRQ espúria

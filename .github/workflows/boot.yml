@@ -143,7 +143,7 @@ jobs:
           RDK_STORAGE_SELFTEST=1 ./build.sh
           KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-ipc.py --output-dir block-proof/ipc-rw
           RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh
-          KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-recovery.py --output-dir block-proof/recovery
+          KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-recovery.py --output-dir block-proof/recovery --repeat 8
           ./build.sh
       - name: Preservar provas de armazenamento
         if: always()

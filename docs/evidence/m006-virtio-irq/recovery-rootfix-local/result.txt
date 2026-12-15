@@ -1,0 +1,10 @@
+Ambiente: guest RDK OS em QEMU 7.2.22
+Kernel SHA-256: consulte kernel.sha256
+Reprodução: RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh
+KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-recovery.py --output-dir /tmp/recovery-auth-first --repeat 8
+Resultado: oito discos descartáveis independentes passaram toda a suíte.
+
+Nos oito logs, a primeira requisição válida aparece idêntica nos registros
+TRACE:ACCEPTED e TRACE:DISPATCHED. A segunda requisição tem byte inválido
+deliberado no cabeçalho e, após revogação, recebe negação sem DMA. Isso prova
+a precedência da autorização sobre o parser para sessões revogadas.

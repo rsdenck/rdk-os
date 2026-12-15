@@ -154,6 +154,20 @@ mod runtime {
     static mut OFFLINE: bool = false;
     static mut FAULT_INJECTED: bool = false;
     static mut INTERRUPT_PENDING: bool = false;
+    #[cfg(feature = "storage-recovery-selftest")]
+    static mut TRACE_RECOVERY_ENDPOINT: u32 = 0;
+
+    #[cfg(feature = "storage-recovery-selftest")]
+    fn trace_recovery_header(stage: &str, bytes: &[u8]) {
+        crate::uart::uart_write_str("RDK:STORAGE:RECOVERY:TRACE:");
+        crate::uart::uart_write_str(stage);
+        crate::uart::uart_write_str(":");
+        for byte in bytes.iter().take(16) {
+            crate::uart::uart_write_hex(*byte as usize);
+            crate::uart::uart_write_str(",");
+        }
+        crate::uart::uart_write_line("");
+    }
 
     /// Defer storage work after acknowledging a device interrupt.
     pub fn notify_interrupt() {
@@ -227,6 +241,10 @@ mod runtime {
             s.len = bytes.len();
             s.handle = handle;
             s.pending = true;
+            #[cfg(feature = "storage-recovery-selftest")]
+            if TRACE_RECOVERY_ENDPOINT == endpoint {
+                trace_recovery_header("ACCEPTED", &s.bytes[..s.len]);
+            }
             Ok(())
         }
     }
@@ -342,7 +360,16 @@ mod runtime {
                 NEXT = (slot + 1) % SLOTS;
                 let s = &mut sessions[slot];
                 s.pending = false;
+                #[cfg(feature = "storage-recovery-selftest")]
+                if TRACE_RECOVERY_ENDPOINT == s.endpoint {
+                    TRACE_RECOVERY_ENDPOINT = 0;
+                    trace_recovery_header("DISPATCHED", &s.bytes[..s.len]);
+                }
                 let mut header = [0u8; 16];
+                let Some(r) = rights(s) else {
+                    reply(s, 1, &header, None);
+                    return;
+                };
                 let op = s.bytes[0];
                 let chunk = s.bytes[1];
                 let stage = op == 4;
@@ -382,7 +409,6 @@ mod runtime {
                     reply(s, 2, &header, None);
                     return;
                 };
-                let r = rights(s).unwrap_or(0);
                 if request.authorize(r, u64::MAX).is_err() {
                     reply(s, 1, &header, None);
                     return;
@@ -504,6 +530,7 @@ mod runtime {
             crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:GUARD:SIGNATURE:OK");
             let read = request(OP_READ, 0);
             // Revocation while queued must prevent DMA entirely.
+            TRACE_RECOVERY_ENDPOINT = endpoint;
             submit(endpoint, client, h, 15, &read).unwrap();
             crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_QUEUED:SUBMITTED");
             proc::proc_get_mut(client)
@@ -526,6 +553,23 @@ mod runtime {
             assert_eq!(queued_denial.bytes[0], 1);
             assert_eq!(disk::submissions(), before);
             crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_QUEUED:OK");
+            let h = test_write_handle(client);
+            // A revoked session must be denied before inspecting malformed
+            // payload bytes, and must never submit them to the block device.
+            let mut malformed = read;
+            malformed[2] = 1;
+            TRACE_RECOVERY_ENDPOINT = endpoint;
+            submit(endpoint, client, h, 15, &malformed).unwrap();
+            proc::proc_get_mut(client)
+                .unwrap()
+                .handle_table
+                .remove(h)
+                .unwrap();
+            let before = disk::submissions();
+            let malformed_denial = drain(endpoint);
+            assert_eq!(malformed_denial.bytes[0], 1);
+            assert_eq!(disk::submissions(), before);
+            crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_MALFORMED:OK");
             let h = test_write_handle(client);
             // Remove the actual handle after DMA publication, before delivery.
             submit(endpoint, client, h, 15, &read).unwrap();

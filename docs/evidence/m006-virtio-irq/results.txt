@@ -22,20 +22,26 @@ RDK:STORAGE:RECOVERED
 RDK:STORAGE:USER:RW:FLUSH:OK
 Saída do teste síncrono de Block: RDK:BLOCK:IO:TEST:OK readonly, flush-unsupported, write-flush-read, restart.
 
-Suíte de recuperação isolada em polling manual, três execuções:
+Suíte de recuperação isolada em polling manual, três execuções iniciais:
 RDK:STORAGE:RECOVERY:TEST:OK recovery-suite (1, 2, 3)
 Build especial suprime notificações VirtIO e não registra IRQ de Block.
 O caminho de IRQ permanece coberto pela prova independente de armazenamento.
 
+Correção de precedência da capability e oito repetições:
+KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-recovery.py --output-dir /tmp/recovery-auth-first --repeat 8
+RDK:STORAGE:RECOVERY:TEST:OK recovery-suite-01 até recovery-suite-08
+
 Boot e repouso:
 ./test-boot.sh 10 passou com boot, timer, IPC, PMP e supervisor.
-python3 scripts/test-idle.py --output-dir /tmp/normal-7678443-idle: qemu_cpu_percent=1.0 em 5.0 segundos.
+python3 scripts/test-idle.py --output-dir /tmp/rootfix-idle: qemu_cpu_percent=0.8 em 5.0 segundos.
 cargo test --locked -p rdk-kernel: 13 passed, 0 failed.
 
 Falhas de integração CI documentadas:
 49435435217: marcador de IRQ ausente no perfil readonly do teste síncrono.
 49438680307: erro de dispositivo no fluxo síncrono write-flush-read com IRQ habilitada.
 49521554101: timeout na suíte de recuperação após ativação do perfil IRQ.
-49526068522: status 2 de requisição malformada na primeira negação após revogação, também com notificações suprimidas.
-49527253324: suíte completa passou em QEMU CI 8.2.2, com o mesmo perfil funcional.
-Três execuções locais em QEMU 7.2.22 passaram. A falha é intermitente, causa raiz ainda em investigação. UART CI verde em recovery-ci-49527253324/.
+49526068522: parser respondeu status 2 antes da negação por capability revogada.
+Correção: validar a capability da sessão antes de interpretar o payload.
+Oito execuções locais em discos separados passaram, incluindo cabeçalho
+deliberadamente malformado após revogação, negado sem DMA. CI anterior
+49527253324 passou antes da correção. CI da correção pendente.
