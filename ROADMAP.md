@@ -296,6 +296,10 @@ rdk-os/
   simultâneos. QEMU prova OOM, ausência de bloco contíguo de 64 KiB e
   recuperação independente dos dois serviços em quatro boots. Ver
   [evidência multi serviço](docs/evidence/m006-memory-fragmentation/multi-service/).
+- [x] Repetir dez vezes no mesmo boot QEMU a exaustão real do guest,
+  fragmentação, adiamento de dois reinícios, recuperação independente e
+  devolução integral das páginas. O harness exige cada marcador ordenado.
+  Ver [evidência do ciclo repetido](docs/evidence/m006-memory-fragmentation/soak10.md).
 - [ ] Executar soak prolongado de pressão e fragmentação durante operação
   contínua de vários serviços, medindo CPU, páginas livres e recuperação.
 - [x] Exercitar 128 ciclos de pressão, fragmentação, exaustão e recuperação
