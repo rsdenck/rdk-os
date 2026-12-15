@@ -146,7 +146,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão prolongada simultânea entre serviços, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. Pendem pressão prolongada simultânea entre serviços, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga e recuperação de armazenamento. Pendem pressão prolongada simultânea entre serviços, W^X do kernel em operação, IRQs, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. Pendem pressão prolongada simultânea entre serviços, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -907,8 +907,9 @@ privada e seleção circular; um DMA ativo. PoC com dois processos, QueueFull,
 injetado seguido de reset e retomada passou localmente. Não há repetição
 automática de escrita incerta. Reset exige confirmação antes de reutilizar
 DMA; limite de três recuperações por boot. Ver docs/storage-ipc.md.
-Pendentes: IRQ, sessões dinâmicas, reset recusado/orçamento esgotado e
-revogação em voo sob injeção de falhas. Não declarar recuperação completa.
+Pendentes naquele ponto: IRQ, sessões dinâmicas, reset recusado/orçamento
+esgotado e revogação em voo sob injeção de falhas. As provas posteriores de
+IRQ estão registradas na seção abaixo. Não declarar recuperação completa.
 
 ### M006: matriz de recuperação com falhas injetadas
 
@@ -926,6 +927,29 @@ reinstanciar a fila. O pedido FLUSH é recusado localmente se a feature não foi
 negociada. QEMU 7.2.22 passou na suíte de recuperação e no boot normal; ainda
 falta um dispositivo de teste que omita FLUSH para provar a negação sem DMA.
 Ver `docs/evidence/storage-recovery-refresh.md`.
+
+### M006: interrupções PLIC de VirtIO em QEMU
+
+O kernel habilita interrupções M-mode do PLIC no perfil QEMU virt. VirtIO
+Block e Net removem a supressão de interrupções das filas, habilitam suas
+fontes e reconhecem o status MMIO no trap. O handler não processa DMA nem
+pilha de rede: sinaliza trabalho pendente. O idle M-mode executa storage e
+rede fora do trap; o timer mantém o polling como fallback. A correção também
+preserva `a0` e `t0` nos traps do kernel e mantém `mscratch` zerado ao restaurar
+contexto M-mode.
+
+QEMU 7.2.22 validou IRQ de Block em leitura, escrita/flush, reinício e matriz
+de recuperação. A prova de storage observou a IRQ com MPP=M e concluiu IPC
+após retorno do idle. VirtIO Net passou DHCP, UDP, quatro emissores concorrentes
+sem perda, quatro sessões TCP e IPv6 link-local com marcador de IRQ exigido.
+As evidências reproduzíveis e UARTs estão em
+[`docs/evidence/m006-virtio-irq.md`](docs/evidence/m006-virtio-irq.md).
+
+Limites ainda abertos: descoberta fixa ao perfil QEMU, sem FDT genérico;
+somente Block e Net usam o caminho. Não há prova de tempestade, IRQ espúria
+injetada, hotplug, coalescência, quotas, SMP ou hardware físico/PVE. O timer
+continua como fallback, e a rede ainda não bloqueia processos esperando por
+eventos. M006 e issues #13/#14 continuam em andamento.
 
 ### Homologação PVE: arquitetura verificada
 

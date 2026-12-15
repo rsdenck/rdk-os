@@ -15,6 +15,7 @@
 - M5 (syscalls): `endpoint_create/send/recv` (10/11/12), `service_restart` (13), `cap_delegate` (14) e `cap_revoke` (15); direitos de grant são atenuados e o restart respeita backoff monotônico.
 - M5 (supervisão): `kernel/src/service.rs` envia eventos IPC tipados ao init; backoff usa `rdtime`, tentativas e limites pertencem ao serviço. QEMU supervisiona dois serviços independentes, reconstrói processos/handles/endpoints, informa exaustões e mantém o init ativo.
 - M006 (timer/IPC): CLINT no QEMU virt gera interrupção de máquina a cada 100.000 ticks; o trap preempta processo U-mode sem alterar seu PC. `IPC_RECV` bloqueia processos e mensagens os acordam. Polling VirtIO limitado roda pelo timer, permitindo rede mesmo sem syscalls de processos prontos.
+- M006 (IRQ de dispositivos): PLIC M-mode em perfil fixo QEMU virt recebe IRQs de VirtIO Block e Net; o trap reconhece status e adia o serviço fora do handler. Storage IPC provou conclusão após IRQ em idle M-mode. Net passou regressão IPv4/IPv6. FDT, outros dispositivos, storm, SMP e hardware físico seguem pendentes. Ver `docs/evidence/m006-virtio-irq.md`.
 - M5 (fluxo usuário): UART prova transferir uma capability, usá-la e depois receber negação após revogação; também valida handles/PIDs inválidos, cliente não supervisor e ping/pong após restart.
 
 ## Comandos
@@ -35,10 +36,10 @@
 - `TrapFrame` mantém nomes `sepc/sstatus/stval/scause` por compat, mas carregam valores M-mode.
 
 ## Próximos passos (M006)
-1. Investigar a latência concorrente do issue #13 com contadores causais do TX e da fila da aplicação. O teste de oito polls egress não melhorou o p95. Executar soak, saturação e validar interrupções VirtIO.
+1. Investigar a latência concorrente do issue #13 com contadores causais do TX e da fila da aplicação. IRQs PLIC de VirtIO Net já foram provadas em QEMU; executar soak, saturação e implementar espera/wake de rede por evento.
 2. Validar pressão física, fragmentação prolongada e reinícios pendentes simultâneos em vários serviços (issue #10).
 3. Manter W^X do kernel durante operação normal sem conceder acesso U-mode aos segmentos do kernel.
-4. Completar IRQ, hotplug e carga prolongada do armazenamento (issue #14), depois homologar o ciclo completo em instância dedicada no PVE (issue #15).
+4. Generalizar IRQ por FDT, validar tempestade/espúria, hotplug, SMP e carga prolongada de armazenamento (issue #14), depois homologar o ciclo completo em instância dedicada no PVE (issue #15).
 5. Atualizar `ROADMAP.md`/`ISSUES.md` a cada validação; commitar e validar CI.
 
 ## Erros conhecidos / histórico

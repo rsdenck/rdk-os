@@ -53,16 +53,23 @@ trap_vector:
     # Troca a0 com mscratch para obter ponteiro do TrapFrame
     csrrw a0, mscratch, a0
     bnez a0, 1f
-    # Trap veio do kernel: usa frame kernel e restaura mscratch original
-    csrrw a0, mscratch, a0      # restaura a0, mscratch volta a 0
+    # Kernel trap: preserve its original t0 and a0 before selecting the frame.
     la a0, _kernel_trap_frame
+    sd t0,  32(a0)
+    csrr t0, mscratch
+    sd t0, 152(a0)
+    j 2f
 1:
-    # a0 = ponteiro para TrapFrame
+    # User trap: mscratch holds the original a0 and a0 is the process frame.
+    sd t0,  32(a0)
+    csrr t0, mscratch
+    sd t0, 152(a0)
+2:
+    # a0 = pointer to the selected TrapFrame
     sd ra,   0(a0)
     sd sp,   8(a0)
     sd gp,  16(a0)
     sd tp,  24(a0)
-    sd t0,  32(a0)
     sd t1,  40(a0)
     sd t2,  48(a0)
     sd s0,  56(a0)
@@ -77,9 +84,7 @@ trap_vector:
     sd s9, 128(a0)
     sd s10,136(a0)
     sd s11,144(a0)
-    # salva a0 original (está em mscratch) e a1-a7
-    csrr t0, mscratch
-    sd t0, 152(a0)   # a0 original
+    # Save a1-a7. t0 and a0 were preserved before selecting the frame.
     sd a1, 160(a0)
     sd a2, 168(a0)
     sd a3, 176(a0)
@@ -129,8 +134,17 @@ context_restore:
     mv s0, a0
 context_restore_from_s0:
     mv a0, s0
-    # configura mscratch = frame (para próximo trap vindo do usuário)
+    # M-mode kernel frames must keep mscratch zero. U-mode frames are used by
+    # the trap vector to save the next process interruption.
+    ld t0, 224(a0)
+    li t1, (3 << 11)
+    and t0, t0, t1
+    beq t0, t1, 1f
     csrw mscratch, a0
+    j 2f
+1:
+    csrw mscratch, zero
+2:
 
     # Restaura CSRs de M-mode
     ld t0, 216(a0)

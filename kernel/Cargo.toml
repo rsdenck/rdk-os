@@ -11,7 +11,10 @@ smoltcp = { version = "0.12.0", default-features = false, features = ["medium-et
 
 [features]
 block-selftest = []
+block-irq-selftest = ["block-selftest"]
 storage-selftest = []
+storage-irq-selftest = ["storage-selftest"]
+net-irq-selftest = []
 storage-recovery-selftest = []
 spin-stress = []
 oom-recovery-selftest = []

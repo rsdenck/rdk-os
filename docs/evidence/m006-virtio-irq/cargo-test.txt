@@ -1,0 +1,1144 @@
+warning: unused import: `core::panic::PanicInfo`
+ --> kernel/src/main.rs:7:5
+  |
+7 | use core::panic::PanicInfo;
+  |     ^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `mem::init as mem_init`
+  --> kernel/src/main.rs:28:5
+   |
+28 | use mem::init as mem_init;
+   |     ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `CSR_MCAUSE` is never used
+  --> kernel/src/main.rs:48:7
+   |
+48 | const CSR_MCAUSE: usize = 0x342;
+   |       ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `CSR_MEPC` is never used
+  --> kernel/src/main.rs:49:7
+   |
+49 | const CSR_MEPC: usize = 0x341;
+   |       ^^^^^^^^
+
+warning: constant `CSR_MTVAL` is never used
+  --> kernel/src/main.rs:50:7
+   |
+50 | const CSR_MTVAL: usize = 0x343;
+   |       ^^^^^^^^^
+
+warning: constant `CSR_MSTATUS` is never used
+  --> kernel/src/main.rs:51:7
+   |
+51 | const CSR_MSTATUS: usize = 0x300;
+   |       ^^^^^^^^^^^
+
+warning: constant `CAUSE_ECALL_U` is never used
+  --> kernel/src/main.rs:53:7
+   |
+53 | const CAUSE_ECALL_U: usize = 8;
+   |       ^^^^^^^^^^^^^
+
+warning: constant `CAUSE_MACHINE_TIMER` is never used
+  --> kernel/src/main.rs:54:7
+   |
+54 | const CAUSE_MACHINE_TIMER: usize = (1usize << (usize::BITS - 1)) | 7;
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `TIMER_QUANTUM_TICKS` is never used
+  --> kernel/src/main.rs:57:7
+   |
+57 | const TIMER_QUANTUM_TICKS: u64 = 100_000; // 10 ms on QEMU virt's 10 MHz CLINT clock.
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `CLINT_MTIME` is never used
+  --> kernel/src/main.rs:58:7
+   |
+58 | const CLINT_MTIME: usize = 0x0200_bff8;
+   |       ^^^^^^^^^^^
+
+warning: constant `CLINT_MTIMECMP` is never used
+  --> kernel/src/main.rs:59:7
+   |
+59 | const CLINT_MTIMECMP: usize = 0x0200_4000;
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_WRITE` is never used
+  --> kernel/src/main.rs:61:7
+   |
+61 | const SYSCALL_WRITE: usize = 1;
+   |       ^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_EXIT` is never used
+  --> kernel/src/main.rs:62:7
+   |
+62 | const SYSCALL_EXIT: usize = 2;
+   |       ^^^^^^^^^^^^
+
+warning: constant `SYSCALL_YIELD` is never used
+  --> kernel/src/main.rs:63:7
+   |
+63 | const SYSCALL_YIELD: usize = 3;
+   |       ^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_IPC_ENDPOINT_CREATE` is never used
+  --> kernel/src/main.rs:65:7
+   |
+65 | const SYSCALL_IPC_ENDPOINT_CREATE: usize = 10;
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_IPC_SEND` is never used
+  --> kernel/src/main.rs:66:7
+   |
+66 | const SYSCALL_IPC_SEND: usize = 11;
+   |       ^^^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_IPC_RECV` is never used
+  --> kernel/src/main.rs:67:7
+   |
+67 | const SYSCALL_IPC_RECV: usize = 12;
+   |       ^^^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_SERVICE_RESTART` is never used
+  --> kernel/src/main.rs:68:7
+   |
+68 | const SYSCALL_SERVICE_RESTART: usize = 13;
+   |       ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_CAP_DELEGATE` is never used
+  --> kernel/src/main.rs:69:7
+   |
+69 | const SYSCALL_CAP_DELEGATE: usize = 14;
+   |       ^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_CAP_REVOKE` is never used
+  --> kernel/src/main.rs:70:7
+   |
+70 | const SYSCALL_CAP_REVOKE: usize = 15;
+   |       ^^^^^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_HEAP_GROW` is never used
+  --> kernel/src/main.rs:71:7
+   |
+71 | const SYSCALL_HEAP_GROW: usize = 20;
+   |       ^^^^^^^^^^^^^^^^^
+
+warning: constant `SYSCALL_HEAP_SHRINK` is never used
+  --> kernel/src/main.rs:72:7
+   |
+72 | const SYSCALL_HEAP_SHRINK: usize = 21;
+   |       ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `USER_INIT_ADDR` is never used
+  --> kernel/src/main.rs:75:7
+   |
+75 | const USER_INIT_ADDR: usize = 0x8040_0000;
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `USER_PROBE_ADDR` is never used
+  --> kernel/src/main.rs:76:7
+   |
+76 | const USER_PROBE_ADDR: usize = 0x8070_0000;
+   |       ^^^^^^^^^^^^^^^
+
+warning: constant `USER_PROBE_COUNT` is never used
+  --> kernel/src/main.rs:77:7
+   |
+77 | const USER_PROBE_COUNT: usize = 5;
+   |       ^^^^^^^^^^^^^^^^
+
+warning: constant `USER_MEMORY_END` is never used
+  --> kernel/src/main.rs:78:7
+   |
+78 | const USER_MEMORY_END: usize = USER_PROBE_ADDR + 13 * user_mem::REGION_SIZE;
+   |       ^^^^^^^^^^^^^^^
+
+warning: static `TIMER_PROBE_PID` is never used
+  --> kernel/src/main.rs:80:12
+   |
+80 | static mut TIMER_PROBE_PID: u32 = u32::MAX;
+   |            ^^^^^^^^^^^^^^^
+
+warning: static `TIMER_PROOF_EMITTED` is never used
+  --> kernel/src/main.rs:81:12
+   |
+81 | static mut TIMER_PROOF_EMITTED: bool = false;
+   |            ^^^^^^^^^^^^^^^^^^^
+
+warning: function `csrr` is never used
+   --> kernel/src/main.rs:129:4
+    |
+129 | fn csrr(csr: usize) -> usize {
+    |    ^^^^
+
+warning: static `KERNEL_IDLE_TF` is never used
+   --> kernel/src/main.rs:143:12
+    |
+143 | static mut KERNEL_IDLE_TF: TrapFrame = TrapFrame::zeroed();
+    |            ^^^^^^^^^^^^^^
+
+warning: function `lifecycle_selftest` is never used
+   --> kernel/src/main.rs:205:4
+    |
+205 | fn lifecycle_selftest() {
+    |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `ipc_queue_selftest` is never used
+   --> kernel/src/main.rs:277:4
+    |
+277 | fn ipc_queue_selftest() {
+    |    ^^^^^^^^^^^^^^^^^^
+
+warning: function `load_user_image` is never used
+   --> kernel/src/main.rs:314:4
+    |
+314 | fn load_user_image(addr: usize, code: &[u8]) {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `user_region` is never used
+   --> kernel/src/main.rs:325:4
+    |
+325 | fn user_region() -> Option<user_mem::UserRegion> {
+    |    ^^^^^^^^^^^
+
+warning: function `user_range_ok` is never used
+   --> kernel/src/main.rs:329:4
+    |
+329 | fn user_range_ok(ptr: usize, len: usize) -> bool {
+    |    ^^^^^^^^^^^^^
+
+warning: function `user_buf_ok` is never used
+   --> kernel/src/main.rs:333:4
+    |
+333 | fn user_buf_ok(ptr: usize, len: usize, max: usize) -> bool {
+    |    ^^^^^^^^^^^
+
+warning: function `linked_image` is never used
+   --> kernel/src/main.rs:365:11
+    |
+365 | unsafe fn linked_image(start: *const u8, end: *const u8) -> &'static [u8] {
+    |           ^^^^^^^^^^^^
+
+warning: function `prepare_user` is never used
+   --> kernel/src/main.rs:370:4
+    |
+370 | fn prepare_user(pid: u32, base: usize, code: &[u8], a0: usize, a1: usize, a2: usize, a3: usize) {
+    |    ^^^^^^^^^^^^
+
+warning: function `prepare_dynamic` is never used
+   --> kernel/src/main.rs:380:4
+    |
+380 | fn prepare_dynamic(pid: u32, code: &[u8], args: [usize; 3]) -> Option<()> {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `dispatch_user` is never used
+   --> kernel/src/main.rs:391:4
+    |
+391 | fn dispatch_user(pid: u32) -> *mut TrapFrame {
+    |    ^^^^^^^^^^^^^
+
+warning: enum `RestartError` is never used
+   --> kernel/src/main.rs:400:6
+    |
+400 | enum RestartError {
+    |      ^^^^^^^^^^^^
+
+warning: function `restart_service` is never used
+   --> kernel/src/main.rs:405:4
+    |
+405 | fn restart_service(plan: service::RestartPlan, emit_log: bool) -> Result<u32, RestartError> {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `make_user_tf` is never used
+   --> kernel/src/main.rs:567:4
+    |
+567 | fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize, a3: usize) -> TrapFrame {
+    |    ^^^^^^^^^^^^
+
+warning: function `context_restore` is never used
+  --> kernel/src/main.rs:32:8
+   |
+32 |     fn context_restore(tf: *const TrapFrame) -> !;
+   |        ^^^^^^^^^^^^^^^
+
+warning: static `user_init_start` is never used
+  --> kernel/src/main.rs:33:12
+   |
+33 |     static user_init_start: u8;
+   |            ^^^^^^^^^^^^^^^
+
+warning: static `user_init_end` is never used
+  --> kernel/src/main.rs:34:12
+   |
+34 |     static user_init_end: u8;
+   |            ^^^^^^^^^^^^^
+
+warning: static `user_svc_start` is never used
+  --> kernel/src/main.rs:35:12
+   |
+35 |     static user_svc_start: u8;
+   |            ^^^^^^^^^^^^^^
+
+warning: static `user_svc_end` is never used
+  --> kernel/src/main.rs:36:12
+   |
+36 |     static user_svc_end: u8;
+   |            ^^^^^^^^^^^^
+
+warning: static `user_storage_peer_start` is never used
+  --> kernel/src/main.rs:37:12
+   |
+37 |     static user_storage_peer_start: u8;
+   |            ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `user_storage_peer_end` is never used
+  --> kernel/src/main.rs:38:12
+   |
+38 |     static user_storage_peer_end: u8;
+   |            ^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `user_cli_start` is never used
+  --> kernel/src/main.rs:39:12
+   |
+39 |     static user_cli_start: u8;
+   |            ^^^^^^^^^^^^^^
+
+warning: static `user_cli_end` is never used
+  --> kernel/src/main.rs:40:12
+   |
+40 |     static user_cli_end: u8;
+   |            ^^^^^^^^^^^^
+
+warning: static `user_spin_start` is never used
+  --> kernel/src/main.rs:41:12
+   |
+41 |     static user_spin_start: u8;
+   |            ^^^^^^^^^^^^^^^
+
+warning: static `user_spin_end` is never used
+  --> kernel/src/main.rs:42:12
+   |
+42 |     static user_spin_end: u8;
+   |            ^^^^^^^^^^^^^
+
+warning: static `isolation_probe_start` is never used
+  --> kernel/src/main.rs:43:12
+   |
+43 |     static isolation_probe_start: u8;
+   |            ^^^^^^^^^^^^^^^^^^^^^
+
+warning: static `isolation_probe_end` is never used
+  --> kernel/src/main.rs:44:12
+   |
+44 |     static isolation_probe_end: u8;
+   |            ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `UART_BASE` is never used
+  --> kernel/src/uart.rs:12:7
+   |
+12 | const UART_BASE: *mut u8 = 0x1000_0000 as *mut u8;
+   |       ^^^^^^^^^
+
+warning: constant `THR` is never used
+  --> kernel/src/uart.rs:15:7
+   |
+15 | const THR: usize = 0x00;
+   |       ^^^
+
+warning: constant `LSR` is never used
+  --> kernel/src/uart.rs:17:7
+   |
+17 | const LSR: usize = 0x05;
+   |       ^^^
+
+warning: constant `LSR_THRE` is never used
+  --> kernel/src/uart.rs:19:7
+   |
+19 | const LSR_THRE: u8 = 0x20;
+   |       ^^^^^^^^
+
+warning: function `uart_write_byte` is never used
+  --> kernel/src/uart.rs:22:8
+   |
+22 | pub fn uart_write_byte(byte: u8) {
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `uart_write_str` is never used
+  --> kernel/src/uart.rs:34:8
+   |
+34 | pub fn uart_write_str(s: &str) {
+   |        ^^^^^^^^^^^^^^
+
+warning: function `uart_write_line` is never used
+  --> kernel/src/uart.rs:41:8
+   |
+41 | pub fn uart_write_line(s: &str) {
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `uart_write_hex` is never used
+  --> kernel/src/uart.rs:48:8
+   |
+48 | pub fn uart_write_hex(val: usize) {
+   |        ^^^^^^^^^^^^^^
+
+warning: constant `DRAM_END` is never used
+ --> kernel/src/mem.rs:7:11
+  |
+7 | pub const DRAM_END: usize = DRAM_BASE + DRAM_SIZE;
+  |           ^^^^^^^^
+
+warning: constant `DTB_RESERVE` is never used
+  --> kernel/src/mem.rs:12:7
+   |
+12 | const DTB_RESERVE: usize = 2 * 1024 * 1024;
+   |       ^^^^^^^^^^^
+
+warning: static `CAPACITY` is never used
+  --> kernel/src/mem.rs:83:8
+   |
+83 | static CAPACITY: AtomicUsize = AtomicUsize::new(0);
+   |        ^^^^^^^^
+
+warning: function `init` is never used
+  --> kernel/src/mem.rs:87:8
+   |
+87 | pub fn init(user_start: usize, user_end: usize) {
+   |        ^^^^
+
+warning: function `allocated_pages_count` is never used
+   --> kernel/src/mem.rs:102:8
+    |
+102 | pub fn allocated_pages_count() -> usize {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: associated functions `allocate`, `process_slot`, and `page_table` are never used
+   --> kernel/src/mem.rs:119:8
+    |
+118 | impl Frames {
+    | ----------- associated functions in this implementation
+119 |     fn allocate(pages: usize) -> Option<Self> {
+    |        ^^^^^^^^
+...
+127 |     pub fn process_slot() -> Option<Self> {
+    |            ^^^^^^^^^^^^
+...
+131 |     pub fn page_table() -> Option<Self> {
+    |            ^^^^^^^^^^
+
+warning: constant `PTE_V` is never used
+ --> kernel/src/paging.rs:5:11
+  |
+5 | pub const PTE_V: usize = 1;
+  |           ^^^^^
+
+warning: constant `PTE_R` is never used
+ --> kernel/src/paging.rs:6:11
+  |
+6 | pub const PTE_R: usize = 2;
+  |           ^^^^^
+
+warning: constant `PTE_W` is never used
+ --> kernel/src/paging.rs:7:11
+  |
+7 | pub const PTE_W: usize = 4;
+  |           ^^^^^
+
+warning: constant `PTE_X` is never used
+ --> kernel/src/paging.rs:8:11
+  |
+8 | pub const PTE_X: usize = 8;
+  |           ^^^^^
+
+warning: constant `PTE_U` is never used
+ --> kernel/src/paging.rs:9:11
+  |
+9 | pub const PTE_U: usize = 16;
+  |           ^^^^^
+
+warning: constant `PTE_A` is never used
+  --> kernel/src/paging.rs:10:11
+   |
+10 | pub const PTE_A: usize = 64;
+   |           ^^^^^
+
+warning: constant `PTE_D` is never used
+  --> kernel/src/paging.rs:11:11
+   |
+11 | pub const PTE_D: usize = 128;
+   |           ^^^^^
+
+warning: constant `ACCESS` is never used
+  --> kernel/src/paging.rs:12:7
+   |
+12 | const ACCESS: usize = PTE_R | PTE_W | PTE_X;
+   |       ^^^^^^
+
+warning: constant `UART_MMIO_BASE` is never used
+  --> kernel/src/paging.rs:13:7
+   |
+13 | const UART_MMIO_BASE: usize = 0x1000_0000;
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `MAX_TABLES` is never used
+  --> kernel/src/paging.rs:14:7
+   |
+14 | const MAX_TABLES: usize = 16;
+   |       ^^^^^^^^^^
+
+warning: function `indices` is never used
+  --> kernel/src/paging.rs:16:4
+   |
+16 | fn indices(addr: usize) -> [usize; 3] {
+   |    ^^^^^^^
+
+warning: function `entry` is never used
+  --> kernel/src/paging.rs:20:4
+   |
+20 | fn entry(frame: &Frames, index: usize) -> *mut usize {
+   |    ^^^^^
+
+warning: enum `MapError` is never used
+  --> kernel/src/paging.rs:26:10
+   |
+26 | pub enum MapError {
+   |          ^^^^^^^^
+
+warning: struct `AddressSpace` is never constructed
+  --> kernel/src/paging.rs:33:12
+   |
+33 | pub struct AddressSpace {
+   |            ^^^^^^^^^^^^
+
+warning: associated items `user_space`, `kernel_space`, `pgd_paddr`, `child`, `map_page`, and `translate` are never used
+   --> kernel/src/paging.rs:41:12
+    |
+ 40 | impl AddressSpace {
+    | ----------------- associated items in this implementation
+ 41 |     pub fn user_space() -> Option<Self> {
+    |            ^^^^^^^^^^
+...
+ 50 |     pub fn kernel_space() -> Option<Self> {
+    |            ^^^^^^^^^^^^
+...
+ 64 |     pub fn pgd_paddr(&self) -> usize {
+    |            ^^^^^^^^^
+...
+ 68 |     fn child(&self, pte: usize) -> Option<&Frames> {
+    |        ^^^^^
+...
+ 78 |     pub fn map_page(&mut self, va: usize, pa: usize, flags: usize) -> Result<(), MapError> {
+    |            ^^^^^^^^
+...
+130 |     pub fn translate(&self, va: usize) -> Option<(usize, usize)> {
+    |            ^^^^^^^^^
+
+warning: enum `AccessResult` is never used
+   --> kernel/src/paging.rs:146:10
+    |
+146 | pub enum AccessResult {
+    |          ^^^^^^^^^^^^
+
+warning: function `check_access_space` is never used
+   --> kernel/src/paging.rs:153:8
+    |
+153 | pub fn check_access_space(
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: variant `Exited` is never constructed
+  --> kernel/src/proc.rs:14:5
+   |
+ 9 | pub enum ProcState {
+   |          --------- variant in this enum
+...
+14 |     Exited,
+   |     ^^^^^^
+   |
+   = note: `ProcState` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: fields `tf` and `pending` are never read
+  --> kernel/src/proc.rs:56:9
+   |
+53 | pub struct Process {
+   |            ------- fields in this struct
+...
+56 |     pub tf: TrapFrame,
+   |         ^^
+57 |     pub pending: u32,
+   |         ^^^^^^^
+
+warning: variants `Send`, `Receive`, `Delegate`, and `Revoke` are never constructed
+  --> kernel/src/proc.rs:86:5
+   |
+83 | pub enum HandleRight {
+   |          ----------- variants in this enum
+...
+86 |     Send = 4,
+   |     ^^^^
+87 |     Receive = 8,
+   |     ^^^^^^^
+88 |     Delegate = 16,
+   |     ^^^^^^^^
+89 |     Revoke = 32,
+   |     ^^^^^^
+   |
+   = note: `HandleRight` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: associated function `all` is never used
+  --> kernel/src/proc.rs:93:12
+   |
+92 | impl HandleRight {
+   | ---------------- associated function in this implementation
+93 |     pub fn all() -> u8 {
+   |            ^^^
+
+warning: function `has_right` is never used
+  --> kernel/src/proc.rs:98:8
+   |
+98 | pub fn has_right(rights: u8, right: HandleRight) -> bool {
+   |        ^^^^^^^^^
+
+warning: field `next_id` is never read
+   --> kernel/src/proc.rs:119:5
+    |
+116 | pub struct HandleTable {
+    |            ----------- field in this struct
+...
+119 |     next_id: u32,
+    |     ^^^^^^^
+    |
+    = note: `HandleTable` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `add`, `get`, `remove`, and `clear` are never used
+   --> kernel/src/proc.rs:137:12
+    |
+128 | impl HandleTable {
+    | ---------------- methods in this implementation
+...
+137 |     pub fn add(&mut self, handle: Handle) -> Option<u32> {
+    |            ^^^
+...
+151 |     pub fn get(&self, id: u32) -> Option<&Handle> {
+    |            ^^^
+...
+161 |     pub fn remove(&mut self, id: u32) -> Option<Handle> {
+    |            ^^^^^^
+...
+171 |     pub fn clear(&mut self) {
+    |            ^^^^^
+
+warning: static `CURRENT_PID` is never used
+   --> kernel/src/proc.rs:210:12
+    |
+210 | static mut CURRENT_PID: u32 = u32::MAX;
+    |            ^^^^^^^^^^^
+
+warning: function `current_pid` is never used
+   --> kernel/src/proc.rs:212:8
+    |
+212 | pub fn current_pid() -> u32 {
+    |        ^^^^^^^^^^^
+
+warning: function `set_current_pid` is never used
+   --> kernel/src/proc.rs:216:8
+    |
+216 | pub fn set_current_pid(pid: u32) {
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `init` is never used
+   --> kernel/src/proc.rs:223:8
+    |
+223 | pub fn init() {
+    |        ^^^^
+
+warning: function `proc_count` is never used
+   --> kernel/src/proc.rs:278:8
+    |
+278 | pub fn proc_count() -> usize {
+    |        ^^^^^^^^^^
+
+warning: function `proc_handle_rights` is never used
+   --> kernel/src/proc.rs:386:8
+    |
+386 | pub fn proc_handle_rights(pid: u32, handle_id: u32) -> Option<(u32, u8)> {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `delegate_handle` is never used
+   --> kernel/src/proc.rs:395:8
+    |
+395 | pub fn delegate_handle(caller_pid: u32, source_id: u32, target_pid: u32, rights: u8) -> Option<u32> {
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `revoke_delegated_handles` is never used
+   --> kernel/src/proc.rs:426:8
+    |
+426 | pub fn revoke_delegated_handles(caller_pid: u32, source_id: u32) -> Option<usize> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `create_init_process` is never used
+   --> kernel/src/proc.rs:464:8
+    |
+464 | pub fn create_init_process() -> Option<u32> {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: field `rights` is never read
+  --> kernel/src/user_mem.rs:13:5
+   |
+ 8 | pub struct UserRegion {
+   |            ---------- field in this struct
+...
+13 |     rights: [usize; 3],
+   |     ^^^^^^
+   |
+   = note: `UserRegion` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: associated items `load_elf`, `grow_heap`, `shrink_heap`, and `activate` are never used
+   --> kernel/src/user_mem.rs:29:19
+    |
+ 16 | impl UserRegion {
+    | --------------- associated items in this implementation
+...
+ 29 |     pub unsafe fn load_elf(base: usize, image: &[u8]) -> Option<Self> {
+    |                   ^^^^^^^^
+...
+ 70 |     pub unsafe fn grow_heap(&mut self, pages: usize) -> Option<usize> {
+    |                   ^^^^^^^^^
+...
+ 78 |     pub unsafe fn shrink_heap(&mut self, pages: usize) -> bool {
+    |                   ^^^^^^^^^^^
+...
+116 |     pub fn activate(self) {
+    |            ^^^^^^^^
+
+warning: constant `PAGE` is never used
+ --> kernel/src/elf.rs:2:11
+  |
+2 | pub const PAGE: usize = 4096;
+  |           ^^^^
+
+warning: struct `Segment` is never constructed
+ --> kernel/src/elf.rs:5:12
+  |
+5 | pub struct Segment<'a> {
+  |            ^^^^^^^
+
+warning: function `field` is never used
+  --> kernel/src/elf.rs:12:4
+   |
+12 | fn field<const N: usize>(bytes: &[u8], off: usize) -> Option<[u8; N]> {
+   |    ^^^^^
+
+warning: function `parse` is never used
+  --> kernel/src/elf.rs:16:8
+   |
+16 | pub fn parse(bytes: &[u8], base: usize, limit: usize) -> Option<[Segment<'_>; 3]> {
+   |        ^^^^^
+
+warning: function `has_right` is never used
+ --> kernel/src/ipc.rs:8:8
+  |
+8 | pub fn has_right(rights: u8, right: HandleRight) -> bool {
+  |        ^^^^^^^^^
+
+warning: fields `used`, `len`, `sender_pid`, and `data` are never read
+  --> kernel/src/ipc.rs:17:9
+   |
+16 | pub struct MessageSlot {
+   |            ----------- fields in this struct
+17 |     pub used: bool,
+   |         ^^^^
+18 |     pub len: usize,
+   |         ^^^
+19 |     pub sender_pid: u32,
+   |         ^^^^^^^^^^
+20 |     pub data: [u8; MAX_MSG_SIZE],
+   |         ^^^^
+   |
+   = note: `MessageSlot` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: fields `name`, `capacity`, `head`, `tail`, `count`, and `slots` are never read
+  --> kernel/src/ipc.rs:33:9
+   |
+31 | pub struct Endpoint {
+   |            -------- fields in this struct
+32 |     pub id: u32,
+33 |     pub name: [u8; 32],
+   |         ^^^^
+...
+36 |     pub capacity: usize,
+   |         ^^^^^^^^
+37 |     pub head: usize,
+   |         ^^^^
+38 |     pub tail: usize,
+   |         ^^^^
+39 |     pub count: usize,
+   |         ^^^^^
+40 |     pub slots: [MessageSlot; QUEUE_SLOTS],
+   |         ^^^^^
+   |
+   = note: `Endpoint` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: static `NEXT_ENDPOINT_ID` is never used
+  --> kernel/src/ipc.rs:62:12
+   |
+62 | static mut NEXT_ENDPOINT_ID: u32 = 1;
+   |            ^^^^^^^^^^^^^^^^
+
+warning: static `WAIT_WAKE_PROOF` is never used
+  --> kernel/src/ipc.rs:63:12
+   |
+63 | static mut WAIT_WAKE_PROOF: u8 = 0;
+   |            ^^^^^^^^^^^^^^^
+
+warning: function `note_blocked_receive` is never used
+  --> kernel/src/ipc.rs:66:8
+   |
+66 | pub fn note_blocked_receive() {
+   |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `name_eq` is never used
+  --> kernel/src/ipc.rs:75:4
+   |
+75 | fn name_eq(stored: &[u8; 32], name: &[u8]) -> bool {
+   |    ^^^^^^^
+
+warning: function `create_endpoint` is never used
+  --> kernel/src/ipc.rs:89:8
+   |
+89 | pub fn create_endpoint(name: &str, owner_pid: u32, max_queue_size: usize) -> Option<u32> {
+   |        ^^^^^^^^^^^^^^^
+
+warning: function `find_endpoint_by_name` is never used
+   --> kernel/src/ipc.rs:125:8
+    |
+125 | pub fn find_endpoint_by_name(name: &str) -> Option<u32> {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `get_endpoint` is never used
+   --> kernel/src/ipc.rs:139:8
+    |
+139 | pub fn get_endpoint(id: u32) -> Option<Endpoint> {
+    |        ^^^^^^^^^^^^
+
+warning: function `get_endpoint_mut` is never used
+   --> kernel/src/ipc.rs:154:8
+    |
+154 | pub fn get_endpoint_mut(id: u32) -> Option<&'static mut Endpoint> {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `endpoint_index` is never used
+   --> kernel/src/ipc.rs:161:4
+    |
+161 | fn endpoint_index(id: u32) -> Option<usize> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `create_endpoint_for_process` is never used
+   --> kernel/src/ipc.rs:174:8
+    |
+174 | pub fn create_endpoint_for_process(name: &str, owner_pid: u32, rights: u8) -> Option<(u32, u32)> {
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `create_endpoint_for_process_with_capacity` is never used
+   --> kernel/src/ipc.rs:178:8
+    |
+178 | pub fn create_endpoint_for_process_with_capacity(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `owner_restarted` is never used
+   --> kernel/src/ipc.rs:235:8
+    |
+235 | pub fn owner_restarted(endpoint_id: u32, new_owner_pid: u32) -> bool {
+    |        ^^^^^^^^^^^^^^^
+
+warning: function `send` is never used
+   --> kernel/src/ipc.rs:248:8
+    |
+248 | pub fn send(endpoint_id: u32, sender_pid: u32, buf: *const u8, len: usize) -> Result<(), IPCError> {
+    |        ^^^^
+
+warning: function `recv` is never used
+   --> kernel/src/ipc.rs:288:8
+    |
+288 | pub fn recv(endpoint_id: u32, buf: *mut u8, buf_len: usize) -> Result<usize, IPCError> {
+    |        ^^^^
+
+warning: enum `IPCError` is never used
+   --> kernel/src/ipc.rs:318:10
+    |
+318 | pub enum IPCError {
+    |          ^^^^^^^^
+
+warning: function `close_owned` is never used
+   --> kernel/src/ipc.rs:334:15
+    |
+334 | pub(crate) fn close_owned(endpoint_id: u32, owner: u32) -> bool {
+    |               ^^^^^^^^^^^
+
+warning: constant `MAX_RESTART_ATTEMPTS` is never used
+  --> kernel/src/service.rs:10:11
+   |
+10 | pub const MAX_RESTART_ATTEMPTS: u8 = 1;
+   |           ^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `EVENT_MESSAGE_SIZE` is never used
+  --> kernel/src/service.rs:11:11
+   |
+11 | pub const EVENT_MESSAGE_SIZE: usize = 8;
+   |           ^^^^^^^^^^^^^^^^^^
+
+warning: field `rights` is never read
+  --> kernel/src/service.rs:45:9
+   |
+43 | pub struct HandleGrant {
+   |            ----------- field in this struct
+44 |     pub endpoint_id: u32,
+45 |     pub rights: u8,
+   |         ^^^^^^
+   |
+   = note: `HandleGrant` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: fields `image`, `args`, `handles`, and `handle_count` are never read
+  --> kernel/src/service.rs:56:9
+   |
+53 | pub struct RestartPlan {
+   |            ----------- fields in this struct
+...
+56 |     pub image: &'static [u8],
+   |         ^^^^^
+57 |     pub args: [usize; 3],
+   |         ^^^^
+58 |     pub handles: [HandleGrant; MAX_SERVICE_HANDLES],
+   |         ^^^^^^^
+59 |     pub handle_count: usize,
+   |         ^^^^^^^^^^^^
+   |
+   = note: `RestartPlan` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: fields `supervisor_pid`, `event_endpoint_id`, `event_kind`, and `service_pid` are never read
+  --> kernel/src/service.rs:65:9
+   |
+64 | pub struct FaultNotice {
+   |            ----------- fields in this struct
+65 |     pub supervisor_pid: u32,
+   |         ^^^^^^^^^^^^^^
+66 |     pub event_endpoint_id: u32,
+   |         ^^^^^^^^^^^^^^^^^
+67 |     pub event_kind: u32,
+   |         ^^^^^^^^^^
+68 |     pub service_pid: u32,
+   |         ^^^^^^^^^^^
+   |
+   = note: `FaultNotice` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: function `clean_exit` is never used
+   --> kernel/src/service.rs:144:8
+    |
+144 | pub fn clean_exit(pid: u32) {
+    |        ^^^^^^^^^^
+
+warning: function `restarted` is never used
+   --> kernel/src/service.rs:277:8
+    |
+277 | pub fn restarted(slot: usize, old_pid: u32, pid: u32) -> bool {
+    |        ^^^^^^^^^
+
+warning: function `restart_failed` is never used
+   --> kernel/src/service.rs:304:8
+    |
+304 | pub fn restart_failed(slot: usize, old_pid: u32) {
+    |        ^^^^^^^^^^^^^^
+
+warning: constant `FW_CFG_ADDR` is never used
+ --> kernel/src/fb.rs:4:7
+  |
+4 | const FW_CFG_ADDR: usize = 0x1010_0000; // QEMU virt fw_cfg MMIO base
+  |       ^^^^^^^^^^^
+
+warning: constant `FW_CFG_DATA` is never used
+ --> kernel/src/fb.rs:5:7
+  |
+5 | const FW_CFG_DATA: *mut u8 = (FW_CFG_ADDR + 0x00) as *mut u8;
+  |       ^^^^^^^^^^^
+
+warning: constant `FW_CFG_SEL` is never used
+ --> kernel/src/fb.rs:6:7
+  |
+6 | const FW_CFG_SEL: *mut u16 = (FW_CFG_ADDR + 0x08) as *mut u16;
+  |       ^^^^^^^^^^
+
+warning: constant `FW_CFG_DMA` is never used
+ --> kernel/src/fb.rs:7:7
+  |
+7 | const FW_CFG_DMA: *mut u32 = (FW_CFG_ADDR + 0x10) as *mut u32;
+  |       ^^^^^^^^^^
+
+warning: constant `FW_CFG_FILE_DIR` is never used
+ --> kernel/src/fb.rs:9:7
+  |
+9 | const FW_CFG_FILE_DIR: u16 = 0x0019;
+  |       ^^^^^^^^^^^^^^^
+
+warning: struct `FwCfgFile` is never constructed
+  --> kernel/src/fb.rs:13:8
+   |
+13 | struct FwCfgFile { size: u32, select: u16, reserved: u16, name: [u8; 56] }
+   |        ^^^^^^^^^
+
+warning: struct `FwCfgDmaAccess` is never constructed
+  --> kernel/src/fb.rs:16:8
+   |
+16 | struct FwCfgDmaAccess { control: u32, length: u32, address: u64 }
+   |        ^^^^^^^^^^^^^^
+
+warning: constant `DMA_CTL_ERROR` is never used
+  --> kernel/src/fb.rs:18:7
+   |
+18 | const DMA_CTL_ERROR: u32 = 1;
+   |       ^^^^^^^^^^^^^
+
+warning: constant `DMA_CTL_READ` is never used
+  --> kernel/src/fb.rs:19:7
+   |
+19 | const DMA_CTL_READ: u32 = 2;
+   |       ^^^^^^^^^^^^
+
+warning: constant `DMA_CTL_SKIP` is never used
+  --> kernel/src/fb.rs:20:7
+   |
+20 | const DMA_CTL_SKIP: u32 = 4;
+   |       ^^^^^^^^^^^^
+
+warning: constant `DMA_CTL_SELECT` is never used
+  --> kernel/src/fb.rs:21:7
+   |
+21 | const DMA_CTL_SELECT: u32 = 8;
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `DMA_CTL_WRITE` is never used
+  --> kernel/src/fb.rs:22:7
+   |
+22 | const DMA_CTL_WRITE: u32 = 16;
+   |       ^^^^^^^^^^^^^
+
+warning: function `mmio_write_u16` is never used
+  --> kernel/src/fb.rs:24:11
+   |
+24 | unsafe fn mmio_write_u16(a: *mut u16, v: u16) { core::ptr::write_volatile(a, v.to_be()); }
+   |           ^^^^^^^^^^^^^^
+
+warning: function `mmio_read_u8` is never used
+  --> kernel/src/fb.rs:25:11
+   |
+25 | unsafe fn mmio_read_u8(a: *mut u8) -> u8 { core::ptr::read_volatile(a) }
+   |           ^^^^^^^^^^^^
+
+warning: function `mmio_write_u32` is never used
+  --> kernel/src/fb.rs:26:11
+   |
+26 | unsafe fn mmio_write_u32(a: *mut u32, v: u32) { core::ptr::write_volatile(a, v.to_be()); }
+   |           ^^^^^^^^^^^^^^
+
+warning: function `dma_read` is never used
+  --> kernel/src/fb.rs:28:11
+   |
+28 | unsafe fn dma_read(sel: u16, buf: *mut u8, len: u32) {
+   |           ^^^^^^^^
+
+warning: function `dma_write` is never used
+  --> kernel/src/fb.rs:37:11
+   |
+37 | unsafe fn dma_write(sel: u16, buf: *const u8, len: u32) {
+   |           ^^^^^^^^^
+
+warning: function `find_file` is never used
+  --> kernel/src/fb.rs:45:11
+   |
+45 | unsafe fn find_file(name: &[u8]) -> Option<FwCfgFile> {
+   |           ^^^^^^^^^
+
+warning: struct `RamfbCfg` is never constructed
+  --> kernel/src/fb.rs:67:8
+   |
+67 | struct RamfbCfg { addr: u64, fourcc: u32, flags: u32, width: u32, height: u32, stride: u32 }
+   |        ^^^^^^^^
+
+warning: constant `W` is never used
+  --> kernel/src/fb.rs:69:7
+   |
+69 | const W: usize = 640;
+   |       ^
+
+warning: constant `H` is never used
+  --> kernel/src/fb.rs:70:7
+   |
+70 | const H: usize = 360;
+   |       ^
+
+warning: static `FB_PIXELS` is never used
+  --> kernel/src/fb.rs:72:12
+   |
+72 | static mut FB_PIXELS: [u32; W * H] = [0; W * H];
+   |            ^^^^^^^^^
+
+warning: function `px` is never used
+  --> kernel/src/fb.rs:74:4
+   |
+74 | fn px(x: usize, y: usize, c: u32) {
+   |    ^^
+
+warning: function `fill_rect` is never used
+  --> kernel/src/fb.rs:81:4
+   |
+81 | fn fill_rect(x0: usize, y0: usize, w: usize, h: usize, c: u32) {
+   |    ^^^^^^^^^
+
+warning: function `draw_char` is never used
+  --> kernel/src/fb.rs:85:4
+   |
+85 | fn draw_char(x: usize, y: usize, ch: u8, fg: u32, bg: u32) {
+   |    ^^^^^^^^^
+
+warning: function `draw_text` is never used
+   --> kernel/src/fb.rs:121:4
+    |
+121 | fn draw_text(x: usize, y: usize, s: &[u8], fg: u32, bg: u32) { let mut cx=x; let mut i=0; while i<s.len(){ draw_char(cx,y,s[i],fg,b...
+    |    ^^^^^^^^^
+
+warning: function `init_aurora_panel` is never used
+   --> kernel/src/fb.rs:123:8
+    |
+123 | pub fn init_aurora_panel() {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: static variable `_kernel_end` should have an upper case name
+   --> kernel/src/main.rs:150:12
+    |
+150 | static mut _kernel_end: u8 = 0;
+    |            ^^^^^^^^^^^ help: convert the identifier to upper case: `_KERNEL_END`
+    |
+    = note: `#[warn(non_upper_case_globals)]` (part of `#[warn(nonstandard_style)]`) on by default
+
+warning: `rdk-kernel` (bin "rdk-kernel" test) generated 164 warnings (run `cargo fix --bin "rdk-kernel" -p rdk-kernel --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running unittests src/main.rs (target/debug/deps/rdk_kernel-cbbf8efed5cc1502)
+
+running 13 tests
+test block::tests::accepts_last_sector_and_exact_capacity ... ok
+test block::tests::rejects_invalid_buffers ... ok
+test mem::tests::fragmented_pool_does_not_partially_reserve_slots ... ok
+test block::tests::rejects_overrun_and_overflow ... ok
+test mem::tests::reserved_prefix_exhaustion_and_reuse ... ok
+test service::tests::restart_backoff_grows_exponentially_and_is_capped ... ok
+test service::tests::retryable_restart_failure_preserves_pending_state_and_budget ... ok
+test proc::wait_tests::endpoint_waiters_block_and_wake_without_losing_wait_state ... ok
+test storage_service::tests::malformed_messages_are_rejected ... ok
+test user_mem::heap_tests::heap_boundaries_preserve_guard_and_stack ... ok
+test storage_service::tests::rights_are_operation_specific_and_bounds_checked ... ok
+test user_mem::heap_tests::oom_overflow_and_zero_do_not_change_geometry ... ok
+test mem::tests::repeated_pressure_fragmentation_and_recovery_preserve_pool ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

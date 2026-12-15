@@ -65,6 +65,7 @@ struct Queue {
 // Shared ring fields are accessed with volatile operations and DMA fences.
 static mut RX_QUEUE: Queue = unsafe { core::mem::zeroed() };
 static mut TX_QUEUE: Queue = unsafe { core::mem::zeroed() };
+static mut IRQ_SOURCE: Option<u32> = None;
 
 #[inline]
 fn dma_fence() {
@@ -112,7 +113,7 @@ impl Ring {
             .rev()
             .find(|size| size.is_power_of_two() && *size <= device_max)?;
 
-        ptr::addr_of_mut!((*queue).available.flags).write_volatile(1);
+        ptr::addr_of_mut!((*queue).available.flags).write_volatile(0);
         regs.write(0x38, size as u32);
         regs.address(0x80, ptr::addr_of!((*queue).descriptors) as usize);
         regs.address(0x90, ptr::addr_of!((*queue).available) as usize);
@@ -217,7 +218,12 @@ impl Ethernet {
         }
         regs.write(STATUS, ACK_DRIVER | FEATURES_OK | DRIVER_OK);
         regs.notify(0);
+        unsafe { IRQ_SOURCE = crate::plic::enable_virtio_mmio(regs.0); }
         Some(Self { regs, rx, tx, mac })
+    }
+
+    pub fn irq_source() -> Option<u32> {
+        unsafe { IRQ_SOURCE }
     }
 
     fn tx_ready(&mut self) -> bool {

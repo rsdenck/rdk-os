@@ -153,7 +153,20 @@ mod runtime {
     static mut RECOVERIES: u8 = 0;
     static mut OFFLINE: bool = false;
     static mut FAULT_INJECTED: bool = false;
+    static mut INTERRUPT_PENDING: bool = false;
 
+    /// Defer storage work after acknowledging a device interrupt.
+    pub fn notify_interrupt() {
+        unsafe { INTERRUPT_PENDING = true; }
+    }
+
+    pub fn take_interrupt_pending() -> bool {
+        unsafe {
+            let pending = INTERRUPT_PENDING;
+            INTERRUPT_PENDING = false;
+            pending
+        }
+    }
     pub fn open(owner: u32, client: u32) -> u32 {
         unsafe {
             let sessions = &mut *(&raw mut SESSIONS);

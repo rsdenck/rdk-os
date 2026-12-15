@@ -108,6 +108,8 @@ jobs:
       - name: Medir CPU em repouso e repetir a rede sob carga de CPU
         run: |
           python3 scripts/test-idle.py --output-dir idle-proof
+          RDK_NET_IRQ_SELFTEST=1 ./build.sh
+          RDK_EXPECT_NET_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-network.py --serial-log idle-proof/net-irq.uart
           RDK_SPIN_STRESS=1 ./build.sh
           KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-network.py --serial-log idle-proof/stress.uart
           grep -Fq 'RDK:M006:SPIN:STRESS' idle-proof/stress.uart
@@ -136,6 +138,10 @@ jobs:
         run: |
           RDK_BLOCK_SELFTEST=1 ./build.sh
           KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-block-io.py --output-dir block-proof/io
+          RDK_BLOCK_IRQ_SELFTEST=1 ./build.sh
+          RDK_EXPECT_BLOCK_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-block-io.py --output-dir block-proof/irq
+          RDK_STORAGE_IRQ_SELFTEST=1 ./build.sh
+          RDK_EXPECT_STORAGE_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-ipc.py --output-dir block-proof/ipc-irq
           RDK_STORAGE_SELFTEST=1 ./build.sh
           KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-ipc.py --output-dir block-proof/ipc-rw
           RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh

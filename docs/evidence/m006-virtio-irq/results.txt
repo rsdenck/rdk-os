@@ -1,0 +1,31 @@
+QEMU: qemu-system-riscv64 version 7.2.22
+
+Rede normal, kernel sem features de selftest:
+python3 scripts/test-network.py --udp-duration 3 --tcp-sessions 4 --tcp-bytes 32768 --udp-packets-per-client 32 --udp-clients 4 --serial-log /tmp/m006-irq-network.uart
+RDK:NET:LOAD:UDP packets=297 bytes=208069 host_rtt_ms_p50=10.02 host_rtt_ms_p95=10.16
+RDK:NET:LOAD:UDP_CONCURRENT clients=4 sent=128 received=128 lost=0 bytes_sent=16384 host_rtt_ms_p95=1166.62
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI
+
+Rede com IRQ PLIC de VirtIO Net e marcador obrigatório:
+RDK_NET_IRQ_SELFTEST=1 ./build.sh
+RDK_EXPECT_NET_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-network.py --serial-log /tmp/m006-irq-network-proof.uart
+RDK:NET:LOAD:UDP packets=8374 bytes=5865061 host_rtt_ms_p50=0.23 host_rtt_ms_p95=0.40
+RDK:NET:LOAD:UDP_CONCURRENT clients=4 sent=128 received=128 lost=0 bytes_sent=16384 host_rtt_ms_p95=65.28
+RDK:NET:LOAD:TCP sessions=4 bytes=32768
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI
+UART com RDK:M006:IRQ:VIRTIO_NET:OK: network/net-irq.uart
+
+Armazenamento assíncrono com IRQ:
+RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK
+RDK:STORAGE:RECOVERED
+RDK:STORAGE:USER:RW:FLUSH:OK
+Saída do teste: RDK:BLOCK:IO:TEST:OK write-flush-read, RDK:BLOCK:IO:TEST:OK restart
+
+Suíte de recuperação com PLIC ativo:
+RDK:STORAGE:RECOVERY:TEST:OK recovery-suite
+
+Boot e repouso:
+./test-boot.sh 10 passou com boot, timer, IPC, PMP e supervisor.
+python3 scripts/test-idle.py --output-dir /tmp/m006-irq-final-idle: qemu_cpu_percent=0.8 em 5.0 segundos.
+cargo test --locked -p rdk-kernel: 13 passed, 0 failed.

@@ -164,7 +164,7 @@ impl Block {
         }
         let q = &raw mut DMA;
         ptr::write_bytes(q, 0, 1);
-        (*q).avail.flags = 1;
+        (*q).avail.flags = 0;
         write(base, 0x38, 8);
         address(base, 0x80, ptr::addr_of!((*q).desc) as usize);
         address(base, 0x90, ptr::addr_of!((*q).avail) as usize);
@@ -172,6 +172,9 @@ impl Block {
         fence();
         write(base, 0x44, 1);
         write(base, 0x70, 15);
+        {
+            IRQ_SOURCE = Some(crate::plic::enable_virtio_mmio(base).ok_or(Error::Unsupported)?);
+        }
         Ok(Self {
             base,
             capacity,
@@ -373,6 +376,12 @@ fn io_proof(base: usize, capacity: u64) {
 
 // Accessed exclusively on the boot hart, with interrupts disabled in syscall traps.
 static mut DEVICE: Option<Block> = None;
+static mut IRQ_SOURCE: Option<u32> = None;
+
+pub fn irq_source() -> Option<u32> {
+    unsafe { IRQ_SOURCE }
+}
+
 pub fn read_sector(sector: u64, bytes: &mut [u8; 512]) -> Result<(), ()> {
     unsafe {
         let device = (&mut *(&raw mut DEVICE)).as_mut().ok_or(())?;

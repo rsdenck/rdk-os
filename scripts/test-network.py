@@ -283,6 +283,8 @@ def main():
         # before asserting the complete UART trace instead of racing the guest.
         wait_for_marker(qemu, log, b"RDK:USER:CLI:PONG:OK")
         wait_for_marker(qemu, log, b"RDK:M006:NET:TIMER_POLL:OK")
+        if os.environ.get("RDK_EXPECT_NET_IRQ") == "1":
+            wait_for_marker(qemu, log, b"RDK:M006:IRQ:VIRTIO_NET:OK")
         check_scheduler_trace(log)
         if b"RDK:USB:XHCI:OK" in log.read_bytes():
             raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")

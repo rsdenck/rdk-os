@@ -12,6 +12,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output-dir', type=Path, required=True)
 args = parser.parse_args()
 args.output_dir.mkdir(parents=True, exist_ok=True)
+expect_irq = os.environ.get('RDK_EXPECT_BLOCK_IRQ') == '1'
+irq_marker = b'RDK:M006:IRQ:VIRTIO_BLOCK:OK'
 kernel = Path(os.environ.get('KERNEL_BIN', 'kernel.bin')).resolve()
 (args.output_dir / 'kernel.sha256').write_text(hashlib.sha256(kernel.read_bytes()).hexdigest()+'\n')
 (args.output_dir / 'qemu-version.txt').write_bytes(subprocess.check_output(['qemu-system-riscv64','--version']))
@@ -36,11 +38,12 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
                     data = log.read_bytes()
                     if b'RDK:BLOCK:IO:FAIL' in data or process.poll() is not None:
                         raise RuntimeError(f'{name} failed; see {log}')
-                    if marker in data and b'RDK:BOOT:OK' in data:
+                    if marker in data and b'RDK:BOOT:OK' in data and (not expect_irq or irq_marker in data):
                         break
                     time.sleep(.05)
                 else:
-                    raise TimeoutError(name)
+                    missing = ' and IRQ marker' if expect_irq and irq_marker not in data else ''
+                    raise TimeoutError(name + missing)
             finally:
                 process.kill()
                 process.wait()

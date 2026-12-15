@@ -1,0 +1,2 @@
+RDK_NET_IRQ_SELFTEST=1 ./build.sh
+RDK_EXPECT_NET_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-network.py --serial-log /tmp/m006-irq-network-proof.uart

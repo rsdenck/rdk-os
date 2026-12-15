@@ -12,6 +12,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output-dir', type=Path, required=True)
 args = parser.parse_args()
 args.output_dir.mkdir(parents=True, exist_ok=True)
+expect_kernel_irq = os.environ.get('RDK_EXPECT_STORAGE_IRQ') == '1'
 kernel = Path(os.environ.get('KERNEL_BIN', 'kernel.bin')).resolve()
 (args.output_dir / 'kernel.sha256').write_text(hashlib.sha256(kernel.read_bytes()).hexdigest()+'\n')
 (args.output_dir / 'qemu-version.txt').write_bytes(subprocess.check_output(['qemu-system-riscv64','--version']))
@@ -33,9 +34,13 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
                     data = log.read_bytes()
                     if b'RDK:STORAGE:USER:FAIL' in data or process.poll() is not None:
                         raise RuntimeError(f'{name} failed; see {log}')
-                    if all(proof in data for proof in (
-                            marker, b'RDK:BOOT:OK', b'RDK:STORAGE:PEER:CONCURRENT:OK',
-                            b'RDK:STORAGE:RECOVERED', b'RDK:M006:MEM:LIVE_PAGES=0x00000000')):
+                    proofs = [
+                        marker, b'RDK:BOOT:OK', b'RDK:STORAGE:PEER:CONCURRENT:OK',
+                        b'RDK:STORAGE:RECOVERED', b'RDK:M006:MEM:LIVE_PAGES=0x00000000',
+                    ]
+                    if expect_kernel_irq:
+                        proofs.append(b'RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK')
+                    if all(proof in data for proof in proofs):
                         break
                     time.sleep(.05)
                 else:

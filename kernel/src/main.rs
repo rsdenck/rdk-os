@@ -21,6 +21,8 @@ mod fb;
 mod drivers;
 #[cfg(not(test))]
 mod net;
+#[cfg(not(test))]
+mod plic;
 
 use uart::{uart_write_str, uart_write_line, uart_write_hex};
 use mem::init as mem_init;
@@ -50,6 +52,8 @@ const CSR_MSTATUS: usize = 0x300;
 
 const CAUSE_ECALL_U: usize = 8;
 const CAUSE_MACHINE_TIMER: usize = (1usize << (usize::BITS - 1)) | 7;
+#[cfg(not(test))]
+const CAUSE_MACHINE_EXTERNAL: usize = (1usize << (usize::BITS - 1)) | 11;
 const TIMER_QUANTUM_TICKS: u64 = 100_000; // 10 ms on QEMU virt's 10 MHz CLINT clock.
 const CLINT_MTIME: usize = 0x0200_bff8;
 const CLINT_MTIMECMP: usize = 0x0200_4000;
@@ -75,6 +79,10 @@ const USER_MEMORY_END: usize = USER_PROBE_ADDR + 13 * user_mem::REGION_SIZE;
 
 static mut TIMER_PROBE_PID: u32 = u32::MAX;
 static mut TIMER_PROOF_EMITTED: bool = false;
+#[cfg(any(feature = "block-irq-selftest", feature = "storage-irq-selftest"))]
+static mut BLOCK_IRQ_PROOF_EMITTED: bool = false;
+#[cfg(feature = "net-irq-selftest")]
+static mut NET_IRQ_PROOF_EMITTED: bool = false;
 
 // Only the boot hart updates this counter, with interrupts masked in the trap.
 #[cfg(not(test))]
@@ -106,7 +114,8 @@ fn timer_init() {
     let now = unsafe { core::ptr::read_volatile(CLINT_MTIME as *const u64) };
     unsafe {
         core::ptr::write_volatile(CLINT_MTIMECMP as *mut u64, now.wrapping_add(TIMER_QUANTUM_TICKS));
-        core::arch::asm!("csrs mie, {mask}", mask = in(reg) (1usize << 7), options(nomem, nostack));
+        let mask = (1usize << 7) | (1usize << 11);
+        core::arch::asm!("csrs mie, {mask}", mask = in(reg) mask, options(nomem, nostack));
     }
 }
 
@@ -327,14 +336,23 @@ fn user_buf_ok(ptr: usize, len: usize, max: usize) -> bool {
     len <= max && user_range_ok(ptr, len)
 }
 
+#[cfg(not(test))]
 extern "C" fn kernel_idle_loop() -> ! {
     loop {
         unsafe {
             core::arch::asm!("csrsi mstatus, 8", "wfi", "csrci mstatus, 8", options(nomem, nostack));
         }
+        if storage_service::take_interrupt_pending() {
+            storage_service::poll();
+        }
+        net::poll_from_interrupt();
+        if let Some(next) = proc::schedule_next(0) {
+            unsafe { context_restore(dispatch_user(next)); }
+        }
     }
 }
 
+#[cfg(not(test))]
 fn kernel_idle_context() -> *mut TrapFrame {
     let tf = unsafe { &mut *(&raw mut KERNEL_IDLE_TF) };
     if tf.sepc == 0 {
@@ -792,6 +810,7 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_line("+--------------------------------------+");
     uart_write_line("RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST");
 
+    plic::init();
     drivers::probe();
     #[cfg(feature="storage-recovery-selftest")]
     storage_service::recovery_selftest(cli_pid);
@@ -822,8 +841,38 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
 
     if cause == CAUSE_MACHINE_TIMER {
         timer_ack_and_rearm();
+        #[cfg(any(feature = "block-irq-selftest", feature = "storage-irq-selftest"))]
+        if !unsafe { BLOCK_IRQ_PROOF_EMITTED } {
+            let source = drivers::virtio_block::irq_source();
+            let seen = source.is_some_and(|source| {
+                if cfg!(feature = "storage-irq-selftest") {
+                    plic::kernel_count(source) > 0
+                } else {
+                    plic::count(source) > 0
+                }
+            });
+            if seen {
+                unsafe { BLOCK_IRQ_PROOF_EMITTED = true; }
+                if cfg!(feature = "storage-irq-selftest") {
+                    uart_write_line("RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK");
+                } else {
+                    uart_write_line("RDK:M006:IRQ:VIRTIO_BLOCK:OK");
+                }
+            }
+        }
+        #[cfg(feature = "net-irq-selftest")]
+        if !unsafe { NET_IRQ_PROOF_EMITTED } {
+            if let Some(source) = drivers::virtio_net::Ethernet::irq_source() {
+                if plic::count(source) > 0 {
+                    unsafe { NET_IRQ_PROOF_EMITTED = true; }
+                    uart_write_line("RDK:M006:IRQ:VIRTIO_NET:OK");
+                }
+            }
+        }
         net::poll_from_timer();
+        let _ = net::take_interrupt_pending();
         storage_service::poll();
+        let _ = storage_service::take_interrupt_pending();
         let pid = proc::current_pid();
         if pid != 0 {
             proc::proc_set_state(pid, ProcState::Ready);
@@ -851,6 +900,27 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
         }
         proc::set_current_pid(0);
         return kernel_idle_context();
+    }
+
+    #[cfg(not(test))]
+    if cause == CAUSE_MACHINE_EXTERNAL {
+        let source = plic::claim();
+        if source != 0 {
+            if plic::acknowledge_virtio(source) {
+                let from_kernel = mstatus & (3 << 11) == 3 << 11;
+                plic::record(source, from_kernel);
+                if drivers::virtio_block::irq_source() == Some(source) {
+                    storage_service::notify_interrupt();
+                }
+                if let Some(net_source) = drivers::virtio_net::Ethernet::irq_source() {
+                    if net_source == source {
+                        net::notify_interrupt();
+                    }
+                }
+            }
+            plic::complete(source);
+        }
+        return tf;
     }
 
     if cause == CAUSE_ECALL_U {

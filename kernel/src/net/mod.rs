@@ -24,6 +24,7 @@ static mut APP_BUFFERS: apps::Buffers = apps::Buffers::new();
 static mut SOCKET_STORAGE: [SocketStorage<'static>; apps::SOCKET_COUNT] =
     [SocketStorage::EMPTY; apps::SOCKET_COUNT];
 static mut RUNTIME: Option<Runtime> = None;
+static mut INTERRUPT_PENDING: bool = false;
 
 struct Runtime {
     device: virtio::Ethernet,
@@ -97,10 +98,14 @@ pub fn init() {
 
 pub fn poll_from_user() {
     // SAFETY: only the single active hart calls this from a non-reentrant trap.
-    if let Some(runtime) = unsafe { &mut *(&raw mut RUNTIME) } {
-        runtime.poll();
-        if !runtime.serviced_user_ecall {
+    if poll_once() {
+        let first = unsafe {
+            let runtime = (&mut *(&raw mut RUNTIME)).as_mut().unwrap();
+            let first = !runtime.serviced_user_ecall;
             runtime.serviced_user_ecall = true;
+            first
+        };
+        if first {
             uart_write_line("RDK:NET:USER_POLL:OK");
         }
     }
@@ -110,12 +115,44 @@ pub fn poll_from_user() {
 /// depend on a userspace process issuing syscalls or yielding.
 pub fn poll_from_timer() {
     // SAFETY: the single hart enters the trap handler with MIE cleared.
-    if let Some(runtime) = unsafe { &mut *(&raw mut RUNTIME) } {
-        runtime.poll();
-        if !runtime.serviced_timer_tick {
+    if poll_once() {
+        let first = unsafe {
+            let runtime = (&mut *(&raw mut RUNTIME)).as_mut().unwrap();
+            let first = !runtime.serviced_timer_tick;
             runtime.serviced_timer_tick = true;
+            first
+        };
+        if first {
             uart_write_line("RDK:M006:NET:TIMER_POLL:OK");
         }
+    }
+}
+
+fn poll_once() -> bool {
+    if let Some(runtime) = unsafe { &mut *(&raw mut RUNTIME) } {
+        runtime.poll();
+        true
+    } else {
+        false
+    }
+}
+
+/// Mark network work for deferred processing after the external trap returns.
+pub fn notify_interrupt() {
+    unsafe { INTERRUPT_PENDING = true; }
+}
+
+pub fn take_interrupt_pending() -> bool {
+    unsafe {
+        let pending = INTERRUPT_PENDING;
+        INTERRUPT_PENDING = false;
+        pending
+    }
+}
+
+pub fn poll_from_interrupt() {
+    if take_interrupt_pending() {
+        let _ = poll_once();
     }
 }
 
