@@ -1,6 +1,6 @@
 {
-  "kernel_sha256": "117ec206457daae02528f65359d88197f43335e835b3301695d5a69da480d7b0",
+  "kernel_sha256": "77b12ca0675051d7cf534fbc0ce122273a9c7a058a10e47c21c1e912ca32210b",
   "wall_seconds": 5.0,
-  "qemu_cpu_percent": 0.8,
+  "qemu_cpu_percent": 1.0,
   "baseline": false
 }

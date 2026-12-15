@@ -29,7 +29,7 @@ O caminho de IRQ permanece coberto pela prova independente de armazenamento.
 
 Boot e repouso:
 ./test-boot.sh 10 passou com boot, timer, IPC, PMP e supervisor.
-python3 scripts/test-idle.py --output-dir /tmp/m006-irq-final-idle: qemu_cpu_percent=0.8 em 5.0 segundos.
+python3 scripts/test-idle.py --output-dir /tmp/normal-7678443-idle: qemu_cpu_percent=1.0 em 5.0 segundos.
 cargo test --locked -p rdk-kernel: 13 passed, 0 failed.
 
 Falhas de integração CI documentadas:
@@ -37,4 +37,5 @@ Falhas de integração CI documentadas:
 49438680307: erro de dispositivo no fluxo síncrono write-flush-read com IRQ habilitada.
 49521554101: timeout na suíte de recuperação após ativação do perfil IRQ.
 49526068522: status 2 de requisição malformada na primeira negação após revogação, também com notificações suprimidas.
-QEMU CI 8.2.2; três execuções locais em QEMU 7.2.22 passaram. Causa ainda em investigação. O kernel registra o cabeçalho da próxima falha.
+49527253324: suíte completa passou em QEMU CI 8.2.2, com o mesmo perfil funcional.
+Três execuções locais em QEMU 7.2.22 passaram. A falha é intermitente, causa raiz ainda em investigação. UART CI verde em recovery-ci-49527253324/.

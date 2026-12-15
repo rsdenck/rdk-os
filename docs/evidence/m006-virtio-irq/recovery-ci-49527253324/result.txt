@@ -1,0 +1,13 @@
+Workflow: RDK OS - CI/CD
+Run: 49527253324
+Commit: 7678443
+Resultado: passou
+Job: boot-test
+Passo relevante: Validar I/O em disco descartável
+QEMU: 8.2.2
+Reprodução: RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh e scripts/test-storage-recovery.py
+Artifact: block-proof
+
+Esta execução passou após uma execução CI anterior retornar status 2 na primeira
+negação por capability. Nenhuma mudança funcional ocorreu entre os runs.
+Manter a falha como intermitente até uma série repetida de CI identificar causa.

@@ -2,9 +2,9 @@
 
 - Marco / tarefa: M006, roteamento PLIC e conclusão de armazenamento por IRQ
 - Estado: Prova funcional integrada, restrita ao perfil QEMU virt RV64
-- Data: 2026-12-14
+- Data: 2026-12-15
 - Ambiente: guest rdk-kernel em QEMU 7.2.22
-- Kernel normal após restaurar o build: SHA-256 `117ec206457daae02528f65359d88197f43335e835b3301695d5a69da480d7b0`
+- Kernel normal após restaurar o build: SHA-256 `77b12ca0675051d7cf534fbc0ce122273a9c7a058a10e47c21c1e912ca32210b`
 - DTB e DTS do QEMU: [artefatos](m006-virtio-irq/)
 - UARTs, comandos, versões e hashes de cada build: diretórios `block/`, `storage/`, `recovery/`, `network/` e `idle/`
 
@@ -62,9 +62,9 @@ descartáveis.
 | Autoteste síncrono de Block | Leitura, escrita/flush, somente leitura, dispositivo sem FLUSH e persistência passaram com fila em polling | `block/*.uart` | Sim |
 | IRQ recebida enquanto o kernel estava no idle M-mode | `RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK`, seguido de recuperação e resposta IPC | `storage-irq-current/` | Sim |
 | IRQ de VirtIO Net reconhecida | `RDK:M006:IRQ:VIRTIO_NET:OK`; DHCP, IPv4, IPv6, 8.290 respostas UDP, concorrência UDP sem perdas e quatro sessões TCP | `network/net-irq-current.uart` | Sim |
-| Recuperação de armazenamento e regras de não repetição | Três execuções completas passaram com polling manual e sem notificação de fila | `recovery-repeat/` e `results.txt` | Sim local, CI pendente |
+| Recuperação de armazenamento e regras de não repetição | Três execuções locais e uma execução CI completa passaram; outra CI exibiu status de requisição malformada | `recovery-repeat/`, `recovery-ci-49527253324/` e `results.txt` | Passou, intermitência em investigação |
 | Boot normal e isolamento | `test-boot.sh 10` passou | `normal-current/boot-normal.uart` | Sim |
-| Repouso | CPU guest medida em 0,8% | `normal-current/cpu.json` e `normal-current/idle.uart` | Sim |
+| Repouso | CPU guest medida em 1,0% | `normal-current/cpu.json` e `normal-current/idle.uart` | Sim |
 | Regressão de rede | UDP 128/128 sem perda, quatro TCP com 131072 bytes, IPv4, IPv6 link-local e xHCI | `network/m006-irq-network.uart` e `results.txt` | Sim |
 | Testes unitários do kernel | 13 testes passaram | `cargo-test.txt` e `results.txt` | Sim |
 
@@ -79,10 +79,10 @@ serviço IPC assíncrono, com operação pendente e conclusão em idle M-mode. A
 As CI `49521554101` e `49526068522` falharam na suíte de recuperação. A segunda
 falhou na primeira resposta após revogação com status de requisição malformada,
 mesmo após o harness passar a suprimir notificações da fila e a IRQ de Block.
-Três execuções locais consecutivas passaram em QEMU 7.2.22, enquanto a CI usa
-QEMU 8.2.2. A causa ainda não está determinada. O perfil isolado permanece
-útil para o harness manual, mas não elimina a falha CI. O kernel agora registra
-os bytes do cabeçalho rejeitado para orientar a correção seguinte.
+Três execuções locais consecutivas passaram em QEMU 7.2.22. A CI `49527253324`
+passou todas as etapas em QEMU 8.2.2, sem mudança funcional entre as duas
+execuções CI. A falha é intermitente e a causa raiz continua desconhecida.
+O kernel registra os bytes do cabeçalho rejeitado caso a falha se repita.
 
 O handler completa fontes desconhecidas sem acessar MMIO fora dos oito slots
 VirtIO. Fonte 0 não gera complete. Um status MMIO vazio é tratado como evento
