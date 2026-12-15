@@ -8,8 +8,8 @@ use smoltcp::{
 
 pub const ECHO_PORT: u16 = 47030;
 const DATAGRAM_SIZE: usize = 1472;
-const UDP_QUEUE_PACKETS: usize = 64;
-const UDP_PACKETS_PER_POLL: usize = 32;
+const UDP_QUEUE_PACKETS: usize = 128;
+const UDP_PACKETS_PER_POLL: usize = 128;
 const TCP_BUFFER_SIZE: usize = 2048;
 const TCP_SESSIONS: usize = 4;
 pub const SOCKET_COUNT: usize = TCP_SESSIONS + 2;

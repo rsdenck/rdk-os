@@ -15,7 +15,7 @@ use crate::uart::uart_write_line;
 
 // Drain bursts from the VirtIO RX ring in one scheduler tick while keeping
 // per-tick network work finite and predictable.
-const RX_BUDGET: usize = 32;
+const RX_BUDGET: usize = 128;
 const TICKS_PER_MILLISECOND: u64 = 10_000;
 
 // Boot and traps use the same hart, with interrupts disabled in kernel code.

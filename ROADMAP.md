@@ -146,7 +146,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. A prova de memória agora inclui dois restarts simultâneos sob OOM e fragmentação. Pendem soak prolongado, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. A prova de memória inclui dois restarts simultâneos sob OOM e fragmentação. RX de rede passou a 128 descritores. Build normal passou 1.024/1.024 datagramas; spin stress ainda perde pacotes. Pendem contadores causais e saturação prolongada, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. A prova de memória agora inclui dois restarts simultâneos sob OOM e fragmentação. Pendem soak prolongado, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. A prova de memória inclui dois restarts simultâneos sob OOM e fragmentação. RX de rede passou a 128 descritores. Build normal passou 1.024/1.024 datagramas; spin stress ainda perde pacotes. Pendem contadores causais e saturação prolongada, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -323,8 +323,13 @@ rdk-os/
   aumentada para 64 pacotes, com quatro emissores recebendo 128/128 respostas,
   inclusive sob a tarefa spin-stress. Ver
   [evidência](docs/evidence/network-queue64.md) e issue #13.
-- [ ] Reduzir RTT p95 da carga concorrente, observado em 1167 ms, e medir
-  saturação/soak e interrupções VirtIO antes de concluir a validação de rede.
+- [ ] Reduzir RTT p95 da carga concorrente, observado em 1167 ms no build
+  anterior. O RX agora usa 128 descritores e orçamento de 128 quadros por
+  tick. A carga normal de 8 emissores x 128 pacotes passou 1.024/1.024, mas
+  spin stress recebeu somente 282/1.024 após 30 s. Instrumentar perdas em
+  cada estágio antes de atribuir causa. Evidência em
+  [network-saturation.md](docs/evidence/network-saturation.md).
+  Medir também soak prolongado e interrupções VirtIO antes de concluir rede.
   A comparação 1x32, 2x32 e 4x32 está em
   [network-latency.md](docs/evidence/network-latency.md). Repetir egress oito
   vezes por poll não reduziu o p95 em 4x32; investigar a ocupação TX e a fila

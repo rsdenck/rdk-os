@@ -4,7 +4,7 @@ use core::{arch::asm, ptr};
 use smoltcp::phy::{Device, DeviceCapabilities, Medium, RxToken, TxToken};
 use smoltcp::time::Instant;
 
-const MAX_QUEUE_SIZE: usize = 32;
+const MAX_QUEUE_SIZE: usize = 128;
 const MIN_QUEUE_SIZE: usize = 8;
 const MTU: usize = 1514;
 const HEADER: usize = 12;
@@ -100,6 +100,7 @@ struct Ring {
     size: usize,
     submitted: u16,
     completed: u16,
+    tx_in_flight: [bool; MAX_QUEUE_SIZE],
 }
 
 impl Ring {
@@ -125,6 +126,7 @@ impl Ring {
             size,
             submitted: 0,
             completed: 0,
+            tx_in_flight: [false; MAX_QUEUE_SIZE],
         })
     }
 
@@ -226,12 +228,23 @@ impl Ethernet {
         unsafe { IRQ_SOURCE }
     }
 
-    fn tx_ready(&mut self) -> bool {
-        // One outstanding frame on TX keeps ownership independent of completion ordering.
-        if self.tx.submitted != self.tx.completed {
-            self.tx.complete();
+    fn reserve_tx_slot(&mut self) -> Option<usize> {
+        while let Some(completion) = self.tx.complete() {
+            let slot = completion.id as usize;
+            if slot >= self.tx.size || !self.tx.tx_in_flight[slot] {
+                return None;
+            }
+            self.tx.tx_in_flight[slot] = false;
         }
-        self.tx.submitted == self.tx.completed
+        let slot = (0..self.tx.size).find(|&slot| !self.tx.tx_in_flight[slot])?;
+        self.tx.tx_in_flight[slot] = true;
+        Some(slot)
+    }
+
+    fn cancel_tx_reservation(&mut self, slot: usize) {
+        if slot < self.tx.size {
+            self.tx.tx_in_flight[slot] = false;
+        }
     }
 }
 
@@ -264,23 +277,34 @@ impl Drop for Receive<'_> {
 pub struct Transmit<'a> {
     ring: &'a mut Ring,
     regs: Registers,
+    slot: usize,
+    submitted: bool,
 }
 
 impl TxToken for Transmit<'_> {
-    fn consume<R, F>(self, len: usize, write: F) -> R
+    fn consume<R, F>(mut self, len: usize, write: F) -> R
     where
         F: FnOnce(&mut [u8]) -> R,
     {
         assert!(len <= MTU, "VirtIO frame exceeds Ethernet MTU");
-        let packet = self.ring.packet(0);
+        let packet = self.ring.packet(self.slot);
         let data = unsafe {
             ptr::write_bytes(packet, 0, HEADER);
             core::slice::from_raw_parts_mut(packet.add(HEADER), len)
         };
         let result = write(data);
-        self.ring.submit(0, HEADER + len, 0);
+        self.ring.submit(self.slot, HEADER + len, 0);
+        self.submitted = true;
         self.regs.notify(1);
         result
+    }
+}
+
+impl Drop for Transmit<'_> {
+    fn drop(&mut self) {
+        if !self.submitted {
+            self.ring.tx_in_flight[self.slot] = false;
+        }
     }
 }
 
@@ -289,18 +313,21 @@ impl Device for Ethernet {
     type TxToken<'a> = Transmit<'a>;
 
     fn receive(&mut self, _: Instant) -> Option<(Self::RxToken<'_>, Self::TxToken<'_>)> {
-        if !self.tx_ready() {
+        let tx_slot = self.reserve_tx_slot()?;
+        let Some(used) = self.rx.complete() else {
+            self.cancel_tx_reservation(tx_slot);
             return None;
-        }
-        let used = self.rx.complete()?;
+        };
         let slot = used.id as usize;
         if slot >= self.rx.size {
+            self.cancel_tx_reservation(tx_slot);
             return None;
         }
         let len = used.len as usize;
         if !(HEADER + 14..=PACKET_SIZE).contains(&len) {
             self.rx.submit(slot, PACKET_SIZE, DEVICE_WRITE);
             self.regs.notify(0);
+            self.cancel_tx_reservation(tx_slot);
             return None;
         }
         Some((
@@ -313,14 +340,19 @@ impl Device for Ethernet {
             Transmit {
                 ring: &mut self.tx,
                 regs: self.regs,
+                slot: tx_slot,
+                submitted: false,
             },
         ))
     }
 
     fn transmit(&mut self, _: Instant) -> Option<Self::TxToken<'_>> {
-        self.tx_ready().then_some(Transmit {
+        let slot = self.reserve_tx_slot()?;
+        Some(Transmit {
             ring: &mut self.tx,
             regs: self.regs,
+            slot,
+            submitted: false,
         })
     }
 
@@ -328,7 +360,7 @@ impl Device for Ethernet {
         let mut caps = DeviceCapabilities::default();
         caps.medium = Medium::Ethernet;
         caps.max_transmission_unit = MTU;
-        caps.max_burst_size = Some(1);
+        caps.max_burst_size = Some(self.tx.size);
         caps
     }
 }

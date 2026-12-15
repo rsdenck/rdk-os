@@ -110,7 +110,7 @@ def check_parallel(endpoint, sessions=4, size=8192):
     print(f"RDK:NET:LOAD:TCP sessions={len(payloads)} bytes={sum(map(len, payloads))}")
 
 
-def check_concurrent_udp(endpoint, clients=4, packets_per_client=32):
+def check_concurrent_udp(endpoint, clients=4, packets_per_client=32, response_timeout=2):
     def exercise(client_id):
         sent_bytes = 0
         latencies = []
@@ -125,7 +125,7 @@ def check_concurrent_udp(endpoint, clients=4, packets_per_client=32):
                 client.send(payload)
                 sent_bytes += len(payload)
                 time.sleep(0.002)
-            deadline = time.monotonic() + 2
+            deadline = time.monotonic() + response_timeout
             while pending and time.monotonic() < deadline:
                 readable, _, _ = select.select([client], [], [], max(0, deadline - time.monotonic()))
                 if not readable:
@@ -263,41 +263,48 @@ def main():
     parser.add_argument("--udp-clients", type=int, default=4, help="emissores UDP concorrentes (1..8)")
     parser.add_argument("--udp-packets-per-client", type=int, default=32,
                         help="datagramas verificados por emissor concorrente (1..1000)")
+    parser.add_argument("--udp-concurrent-timeout", type=int, default=2,
+                        help="janela de coleta para respostas concorrentes em segundos (1..60)")
     args = parser.parse_args()
     for name, value, lower, upper in (("udp-duration", args.udp_duration, 3, 300),
                                       ("tcp-sessions", args.tcp_sessions, 1, 4),
                                       ("tcp-bytes", args.tcp_bytes, 1, 65536),
                                       ("udp-clients", args.udp_clients, 1, 8),
-                                      ("udp-packets-per-client", args.udp_packets_per_client, 1, 1000)):
+                                      ("udp-packets-per-client", args.udp_packets_per_client, 1, 1000),
+                                      ("udp-concurrent-timeout", args.udp_concurrent_timeout, 1, 60)):
         if not lower <= value <= upper:
             parser.error(f"--{name} deve estar entre {lower} e {upper}")
     configured_port = os.environ.get("RDK_ECHO_HOST_PORT")
     port = int(configured_port) if configured_port else select_port()
     endpoint = ("127.0.0.1", port)
     with guest(["--network"], {**os.environ, "RDK_ECHO_HOST_PORT": str(port)}) as (qemu, log):
-        # The init supervisor remains scheduled after recovering the service.
-        wait_for_marker(qemu, log, b"RDK:INIT:SUPERVISOR:READY")
-        wait_for_marker(qemu, log, b"RDK:NET:DHCP:BOUND")
-        # A timer-preempted user scheduler can reach the same stable ordering
-        # after a different number of quanta. Wait for the final IPC proof
-        # before asserting the complete UART trace instead of racing the guest.
-        wait_for_marker(qemu, log, b"RDK:USER:CLI:PONG:OK")
-        wait_for_marker(qemu, log, b"RDK:M006:NET:TIMER_POLL:OK")
-        if os.environ.get("RDK_EXPECT_NET_IRQ") == "1":
-            wait_for_marker(qemu, log, b"RDK:M006:IRQ:VIRTIO_NET:OK")
-        check_scheduler_trace(log)
-        if b"RDK:USB:XHCI:OK" in log.read_bytes():
-            raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")
-        for label, check in (("UDP", lambda endpoint: check_udp(endpoint, args.udp_duration)),
-                             ("UDP concorrente", lambda endpoint: check_concurrent_udp(
-                                 endpoint, args.udp_clients, args.udp_packets_per_client)),
-                             ("TCP", lambda endpoint: check_parallel(endpoint, args.tcp_sessions, args.tcp_bytes))):
-            try:
-                check(endpoint)
-            except (OSError, RuntimeError) as error:
-                raise RuntimeError(f"{label}: {error}") from error
-        if args.serial_log:
-            args.serial_log.write_bytes(log.read_bytes())
+        try:
+            # The init supervisor remains scheduled after recovering the service.
+            wait_for_marker(qemu, log, b"RDK:INIT:SUPERVISOR:READY")
+            wait_for_marker(qemu, log, b"RDK:NET:DHCP:BOUND")
+            # A timer-preempted user scheduler can reach the same stable ordering
+            # after a different number of quanta. Wait for the final IPC proof
+            # before asserting the complete UART trace instead of racing the guest.
+            wait_for_marker(qemu, log, b"RDK:USER:CLI:PONG:OK")
+            wait_for_marker(qemu, log, b"RDK:M006:NET:TIMER_POLL:OK")
+            if os.environ.get("RDK_EXPECT_NET_IRQ") == "1":
+                wait_for_marker(qemu, log, b"RDK:M006:IRQ:VIRTIO_NET:OK")
+            check_scheduler_trace(log)
+            if b"RDK:USB:XHCI:OK" in log.read_bytes():
+                raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")
+            for label, check in (("UDP", lambda endpoint: check_udp(endpoint, args.udp_duration)),
+                                 ("UDP concorrente", lambda endpoint: check_concurrent_udp(
+                                     endpoint, args.udp_clients, args.udp_packets_per_client,
+                                     args.udp_concurrent_timeout)),
+                                 ("TCP", lambda endpoint: check_parallel(endpoint, args.tcp_sessions, args.tcp_bytes))):
+                try:
+                    check(endpoint)
+                except (OSError, RuntimeError) as error:
+                    raise RuntimeError(f"{label}: {error}") from error
+        finally:
+            if args.serial_log:
+                args.serial_log.parent.mkdir(parents=True, exist_ok=True)
+                args.serial_log.write_bytes(log.read_bytes())
 
     check_ipv6()
     print("RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI")

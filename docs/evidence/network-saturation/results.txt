@@ -1,0 +1,22 @@
+QEMU emulator version 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)
+
+Spin stress command:
+RDK_SPIN_STRESS=1 ./build.sh
+python3 scripts/test-network.py --udp-duration 3 --udp-clients 8 --udp-packets-per-client 128 --udp-concurrent-timeout 30 --tcp-sessions 4 --tcp-bytes 32768 --serial-log /tmp/m006-network-rx128-stress-failure.uart
+
+Observed: UDP_CONCURRENT clients=8 sent=1024 received=281 lost=743 bytes_sent=131072 host_rtt_ms_p95=2565.04
+Repeat: UDP_CONCURRENT clients=8 sent=1024 received=282 lost=742 bytes_sent=131072 host_rtt_ms_p95=2566.07
+The stress run fails the all replies assertion. Its UART is preserved in spin-stress-8x128.uart.
+
+Normal build command:
+./build.sh
+python3 scripts/test-network.py --udp-duration 3 --udp-clients 8 --udp-packets-per-client 128 --udp-concurrent-timeout 30 --tcp-sessions 4 --tcp-bytes 32768 --serial-log /tmp/m006-network-rx128-normal-burst.uart
+
+Observed: UDP_CONCURRENT clients=8 sent=1024 received=1024 lost=0 bytes_sent=131072 host_rtt_ms_p95=258.01
+The normal run passes DHCP, IPv4, IPv6 link local, UDP, TCP and VirtIO checks.
+
+Smaller normal regression:
+python3 scripts/test-network.py --udp-duration 3 --udp-clients 4 --udp-packets-per-client 32 --tcp-sessions 4 --tcp-bytes 32768 --serial-log /tmp/m006-network-rx128-normal.uart
+
+Observed: UDP_CONCURRENT clients=4 sent=128 received=128 lost=0 host_rtt_ms_p95=66.37
+Normal serialized UDP processed 8727 replies in 3 seconds with host RTT p95 0.40 ms.
