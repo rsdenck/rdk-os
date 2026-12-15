@@ -62,7 +62,7 @@ descartáveis.
 | Autoteste síncrono de Block | Leitura, escrita/flush, somente leitura, dispositivo sem FLUSH e persistência passaram com fila em polling | `block/*.uart` | Sim |
 | IRQ recebida enquanto o kernel estava no idle M-mode | `RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK`, seguido de recuperação e resposta IPC | `storage-irq-rootfix/` | Sim |
 | IRQ de VirtIO Net reconhecida | `RDK:M006:IRQ:VIRTIO_NET:OK`; DHCP, IPv4, IPv6, 8.290 respostas UDP, concorrência UDP sem perdas e quatro sessões TCP | `network/net-irq-current.uart` | Sim |
-| Recuperação e revogação | Oito execuções locais passaram, incluindo payload malformado após revogação, negado antes do parser e sem DMA | `recovery-rootfix-local/` | Sim local, CI pendente |
+| Recuperação e revogação | Oito execuções locais e oito na CI passaram, incluindo payload malformado após revogação, negado antes do parser e sem DMA | `recovery-rootfix-local/` e `recovery-rootfix-ci-49535032938/` | Sim |
 | Boot normal e isolamento | `test-boot.sh 10` passou | `normal-current/boot-normal.uart` | Sim |
 | Repouso | CPU guest medida em 0,8% | `normal-current/cpu.json` e `normal-current/idle.uart` | Sim |
 | Regressão de rede | UDP 128/128 sem perda, quatro TCP com 131072 bytes, IPv4, IPv6 link-local e xHCI | `network/m006-irq-network.uart` e `results.txt` | Sim |
@@ -82,8 +82,9 @@ ordem de validação no serviço: o parser rodava antes da revalidação da
 capability. Agora uma sessão revogada recebe negação antes de qualquer leitura
 do payload. O selftest envia um cabeçalho deliberadamente malformado nesse
 cenário, verifica status de negação e confirma que o contador de DMA não muda.
-Oito execuções em discos separados passaram localmente. A CI `49527253324`
-passou antes da correção; a nova versão ainda precisa ser validada no runner.
+Oito execuções em discos separados passaram localmente. A CI `49535032938`
+passou mais oito execuções em QEMU 8.2.2. Os oito UARTs contêm os marcadores de
+negação e conclusão, sem erro de formato nem panic.
 
 O handler completa fontes desconhecidas sem acessar MMIO fora dos oito slots
 VirtIO. Fonte 0 não gera complete. Um status MMIO vazio é tratado como evento

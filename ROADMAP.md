@@ -951,8 +951,10 @@ validação: `poll()` interpretava o payload antes de revalidar a capability da
 sessão. Agora a capability é conferida primeiro e payloads de sessões
 revogadas recebem negação sem passar pelo parser. O selftest inclui um
 cabeçalho deliberadamente malformado após revogação e confirma ausência de
-DMA. Oito execuções locais passaram. A CI `49527253324` foi verde antes desta
-correção; a nova versão ainda precisa passar na CI.
+DMA. Oito execuções locais passaram. A CI `49535032938` passou mais oito
+execuções em QEMU 8.2.2, incluindo revogação com payload malformado e negação
+sem DMA. Logs e hash estão em
+`docs/evidence/m006-virtio-irq/recovery-rootfix-ci-49535032938/`.
 
 Limites ainda abertos: descoberta fixa ao perfil QEMU, sem FDT genérico;
 somente Block e Net usam o caminho. Não há prova de tempestade, IRQ espúria

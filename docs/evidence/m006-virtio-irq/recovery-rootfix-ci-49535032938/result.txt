@@ -1,0 +1,12 @@
+Workflow: RDK OS - CI/CD
+Run: 49535032938
+Commit: 18b0f33
+Resultado geral: passou
+QEMU no runner: 8.2.2
+Passo relevante: Validar I/O em disco descartável
+Repetições: oito discos descartáveis independentes, 8/8 suites completas
+
+Os oito UARTs contêm os marcadores REVOKED_MALFORMED e SUITE. Nenhum contém
+BAD_HEADER, BAD_SHAPE ou PANIC. Os pares de bytes ACCEPTED e DISPATCHED
+coincidem em cada execução. O cabeçalho deliberadamente malformado após
+revogação recebe negação antes do parser e não inicia DMA.

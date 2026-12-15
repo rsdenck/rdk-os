@@ -42,6 +42,6 @@ Falhas de integração CI documentadas:
 49521554101: timeout na suíte de recuperação após ativação do perfil IRQ.
 49526068522: parser respondeu status 2 antes da negação por capability revogada.
 Correção: validar a capability da sessão antes de interpretar o payload.
-Oito execuções locais em discos separados passaram, incluindo cabeçalho
-deliberadamente malformado após revogação, negado sem DMA. CI anterior
-49527253324 passou antes da correção. CI da correção pendente.
+Oito execuções locais e oito execuções na CI 49535032938 em QEMU 8.2.2
+passaram em discos separados. Todos os logs mostram o payload malformado
+negado após revogação e sem DMA. Logs CI em recovery-rootfix-ci-49535032938/.
