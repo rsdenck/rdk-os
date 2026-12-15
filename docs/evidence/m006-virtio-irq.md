@@ -76,13 +76,13 @@ leitura e a segunda encontrou erro de dispositivo durante escrita/flush quando
 IRQ estava ativa nesse caminho de polling. A validação foi separada: o
 autoteste síncrono mantém supressão de IRQ; a prova real de Block exige IRQ no
 serviço IPC assíncrono, com operação pendente e conclusão em idle M-mode. A
-Na CI `49521554101`, a suíte de recuperação não alcançou seu marcador final.
-Uma execução local anterior também terminou durante a primeira negação de
-capability, com status de mensagem malformada. O harness fazia polling manual
-ao mesmo tempo que deixava notificações VirtIO e a fonte PLIC habilitadas.
-Agora o perfil `storage-recovery-selftest` suprime notificações da fila e não
-registra a IRQ de Block. Três execuções locais consecutivas passaram; a nova
-execução CI ainda está pendente.
+As CI `49521554101` e `49526068522` falharam na suíte de recuperação. A segunda
+falhou na primeira resposta após revogação com status de requisição malformada,
+mesmo após o harness passar a suprimir notificações da fila e a IRQ de Block.
+Três execuções locais consecutivas passaram em QEMU 7.2.22, enquanto a CI usa
+QEMU 8.2.2. A causa ainda não está determinada. O perfil isolado permanece
+útil para o harness manual, mas não elimina a falha CI. O kernel agora registra
+os bytes do cabeçalho rejeitado para orientar a correção seguinte.
 
 O handler completa fontes desconhecidas sem acessar MMIO fora dos oito slots
 VirtIO. Fonte 0 não gera complete. Um status MMIO vazio é tratado como evento

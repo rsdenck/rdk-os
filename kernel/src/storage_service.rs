@@ -350,6 +350,16 @@ mod runtime {
                     || chunk > 7
                     || (!stage && op != OP_READ && chunk != 0)
                 {
+                    #[cfg(feature = "storage-recovery-selftest")]
+                    {
+                        crate::uart::uart_write_str("RDK:STORAGE:RECOVERY:BAD_SHAPE:LEN=");
+                        crate::uart::uart_write_hex(s.len);
+                        crate::uart::uart_write_str(" OP=");
+                        crate::uart::uart_write_hex(op as usize);
+                        crate::uart::uart_write_str(" CHUNK=");
+                        crate::uart::uart_write_hex(chunk as usize);
+                        crate::uart::uart_write_line("");
+                    }
                     reply(s, 2, &header, None);
                     return;
                 }
@@ -360,6 +370,15 @@ mod runtime {
                     normalized[0] = OP_WRITE;
                 }
                 let Ok(request) = RequestMessage::decode(&normalized) else {
+                    #[cfg(feature = "storage-recovery-selftest")]
+                    {
+                        crate::uart::uart_write_str("RDK:STORAGE:RECOVERY:BAD_HEADER:");
+                        for byte in normalized {
+                            crate::uart::uart_write_hex(byte as usize);
+                            crate::uart::uart_write_str(",");
+                        }
+                        crate::uart::uart_write_line("");
+                    }
                     reply(s, 2, &header, None);
                     return;
                 };

@@ -36,4 +36,5 @@ Falhas de integração CI documentadas:
 49435435217: marcador de IRQ ausente no perfil readonly do teste síncrono.
 49438680307: erro de dispositivo no fluxo síncrono write-flush-read com IRQ habilitada.
 49521554101: timeout na suíte de recuperação após ativação do perfil IRQ.
-Correção local: o harness de recuperação usa polling sem notificação da fila, pois ele mesmo chama o poll; o serviço assíncrono com IRQ é validado separadamente. Três execuções locais passaram. Nova CI pendente.
+49526068522: status 2 de requisição malformada na primeira negação após revogação, também com notificações suprimidas.
+QEMU CI 8.2.2; três execuções locais em QEMU 7.2.22 passaram. Causa ainda em investigação. O kernel registra o cabeçalho da próxima falha.

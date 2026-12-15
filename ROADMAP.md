@@ -946,10 +946,11 @@ As evidências reproduzíveis e UARTs estão em
 [`docs/evidence/m006-virtio-irq.md`](docs/evidence/m006-virtio-irq.md).
 
 A CI `49521554101` expirou aguardando o marcador final da suíte de recuperação.
-O harness de recuperação usava polling manual com notificações da fila ativas.
-O perfil de recuperação agora suprime notificações e registra separadamente a
-prova de IRQ pelo serviço assíncrono. Três execuções locais consecutivas
-passaram; a validação CI desta correção permanece pendente.
+A alteração `7bdb640` isolou o harness em polling manual, mas a CI `49526068522`
+falhou novamente com status de requisição malformada na primeira resposta após
+revogação. Três execuções locais passaram em QEMU 7.2.22, enquanto a CI usa
+QEMU 8.2.2. A causa da diferença ainda não está determinada. O kernel agora
+registra a forma e os bytes do cabeçalho malformado para a próxima reprodução.
 
 Limites ainda abertos: descoberta fixa ao perfil QEMU, sem FDT genérico;
 somente Block e Net usam o caminho. Não há prova de tempestade, IRQ espúria
