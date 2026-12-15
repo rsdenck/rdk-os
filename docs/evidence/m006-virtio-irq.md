@@ -18,7 +18,8 @@ registradores claim/complete.
 
 O serviço de armazenamento assíncrono e o driver VirtIO Net habilitam
 notificações de fila e o roteador habilita `mie.MEIE`. O autoteste síncrono
-de Block usa polling e mantém notificações mascaradas. O trap externo faz
+de Block usa polling, mantém notificações mascaradas e não inicializa o PLIC.
+O trap externo faz
 claim, lê e reconhece o status MMIO, registra a origem e faz complete no PLIC.
 Ele não inspeciona o ring DMA, não
 processa armazenamento nem executa a pilha de rede. Ao sair do idle M-mode, o

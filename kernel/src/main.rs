@@ -810,6 +810,7 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_line("+--------------------------------------+");
     uart_write_line("RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST");
 
+    #[cfg(not(feature = "block-selftest"))]
     plic::init();
     drivers::probe();
     #[cfg(feature="storage-recovery-selftest")]
