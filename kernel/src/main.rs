@@ -454,13 +454,22 @@ fn restart_after_guest_oom(supervisor_pid: u32, event_endpoint: u32, image: &'st
         [const { None }; MAX_HELD_SLOTS];
 
     let before = mem::allocated_pages_count();
-    let service_pid = proc_create().expect("OOM selftest process slot");
-    prepare_dynamic(service_pid, image, [0; 3]).expect("OOM selftest process frames");
-    assert!(service::register(
-        service_pid, image, [0; 3], &[], 1, supervisor_pid, event_endpoint
-    ), "register OOM selftest service");
-    assert!(service::faulted(service_pid).is_some(), "registered service fault");
-    proc::proc_exit(service_pid);
+    // Two distinct service records fail before pressure begins. Both restart
+    // requests must remain pending while the allocator is exhausted.
+    let mut failed = [0u32; 2];
+    for (index, pid) in failed.iter_mut().enumerate() {
+        *pid = proc_create().expect("OOM selftest process slot");
+        prepare_dynamic(*pid, image, [0; 3]).expect("OOM selftest process frames");
+        assert!(service::register(
+            *pid, image, [0; 3], &[], 1, supervisor_pid, event_endpoint
+        ), "register OOM selftest service");
+        assert!(service::faulted(*pid).is_some(), "registered service fault");
+        proc::proc_exit(*pid);
+        if index == 0 {
+            uart_write_line("RDK:M006:MEM:OOM:SERVICE1:FAULTED");
+        }
+    }
+    uart_write_line("RDK:M006:MEM:OOM:SERVICES2:FAULTED");
 
     let mut held = 0;
     loop {
@@ -491,10 +500,14 @@ fn restart_after_guest_oom(supervisor_pid: u32, event_endpoint: u32, image: &'st
         }
     };
 
-    let plan = wait_for_plan(service_pid);
-    assert!(matches!(restart_service(plan, false), Err(RestartError::NoMemory)));
-    assert!(service::restart_deferred(plan.slot, plan.old_pid));
-    uart_write_line("RDK:M006:MEM:OOM:RESTART_DEFERRED");
+    let mut plans = [None; 2];
+    for (index, old_pid) in failed.iter().copied().enumerate() {
+        let plan = wait_for_plan(old_pid);
+        assert!(matches!(restart_service(plan, false), Err(RestartError::NoMemory)));
+        assert!(service::restart_deferred(plan.slot, plan.old_pid));
+        plans[index] = Some(plan);
+    }
+    uart_write_line("RDK:M006:MEM:OOM:RESTARTS2:DEFERRED");
 
     // Keep one page in a returned slot so free pages exist without a slot-sized run.
     let free_at_oom = mem::free_pages_count();
@@ -511,21 +524,35 @@ fn restart_after_guest_oom(supervisor_pid: u32, event_endpoint: u32, image: &'st
     );
     assert!(mem::Frames::process_slot().is_none());
 
-    let fragmented = wait_for_plan(service_pid);
-    assert!(matches!(
-        restart_service(fragmented, false),
-        Err(RestartError::NoMemory)
-    ));
-    assert!(service::restart_deferred(fragmented.slot, fragmented.old_pid));
+    for old_pid in failed {
+        let fragmented = wait_for_plan(old_pid);
+        assert!(matches!(restart_service(fragmented, false), Err(RestartError::NoMemory)));
+        assert!(service::restart_deferred(fragmented.slot, fragmented.old_pid));
+    }
     uart_write_line("RDK:M006:MEM:OOM:FRAGMENTED");
 
     drop(fragment_page);
-    let retry = wait_for_plan(service_pid);
-    let replacement = restart_service(retry, false).expect("service restart after memory release");
-    uart_write_line("RDK:M006:MEM:OOM:RESTART_RECOVERED");
-
-    service::clean_exit(replacement);
-    proc::proc_exit(replacement);
+    // One recovered slot is sufficient for the first service. Return another
+    // held slot before retrying the second service.
+    for index in 0..2 {
+        let plan = plans[index].expect("deferred restart plan");
+        let retry = wait_for_plan(plan.old_pid);
+        let replacement = restart_service(retry, false).expect("service restart after memory release");
+        service::clean_exit(replacement);
+        proc::proc_exit(replacement);
+        if index == 0 {
+            let held_index = (0..held).find(|&slot| unsafe { HELD[slot].is_some() })
+                .expect("held slot for second restart");
+            unsafe {
+                let slot = core::ptr::addr_of_mut!(HELD[held_index]);
+                let frame = slot.read();
+                slot.write(None);
+                drop(frame);
+            }
+            uart_write_line("RDK:M006:MEM:OOM:SERVICE1:RECOVERED");
+        }
+    }
+    uart_write_line("RDK:M006:MEM:OOM:SERVICE2:RECOVERED");
 
     for index in 0..held - 1 {
         unsafe {

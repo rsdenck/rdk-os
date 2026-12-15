@@ -20,8 +20,13 @@ command = ['qemu-system-riscv64', '-machine', 'virt', '-m', '256M', '-smp', '1',
            '-cpu', 'rv64', '-bios', 'none', '-kernel', str(kernel), '-nographic',
            '-monitor', 'none', '-nic', 'none']
 (args.output_dir / 'command.txt').write_text(repr(command)+'\n')
-markers = [b'RDK:M006:MEM:OOM:EXHAUSTED', b'RDK:M006:MEM:OOM:RESTART_DEFERRED',
-           b'RDK:M006:MEM:OOM:FRAGMENTED', b'RDK:M006:MEM:OOM:RESTART_RECOVERED',
+markers = [b'RDK:M006:MEM:OOM:SERVICE1:FAULTED',
+           b'RDK:M006:MEM:OOM:SERVICES2:FAULTED',
+           b'RDK:M006:MEM:OOM:EXHAUSTED',
+           b'RDK:M006:MEM:OOM:RESTARTS2:DEFERRED',
+           b'RDK:M006:MEM:OOM:FRAGMENTED',
+           b'RDK:M006:MEM:OOM:SERVICE1:RECOVERED',
+           b'RDK:M006:MEM:OOM:SERVICE2:RECOVERED',
            b'RDK:M006:MEM:OOM:RECLAIMED']
 with log.open('wb') as output:
     vm = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)

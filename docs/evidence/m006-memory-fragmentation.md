@@ -23,6 +23,37 @@ reunido, o serviço reinicia e a contagem de páginas volta ao valor inicial.
 
 ## Limitações
 
-A prova cobre um serviço e uma recuperação controlada em QEMU. Não mede
-fragmentação prolongada, reinícios simultâneos de serviços, custo de CPU sob
+A prova original cobria um serviço. A nova prova multi serviço cobre dois
+restarts simultâneos durante OOM e fragmentação, com recuperação observada
+separadamente para cada serviço. Não mede soak prolongado, custo de CPU sob
 pressão, nem valida hardware físico ou SMP. O issue #10 permanece aberto.
+
+## Dois serviços sob OOM e fragmentação
+
+Ambiente: QEMU RV64 `virt`, 256 MiB, um hart, QEMU 7.2.22. O teste cria e
+registra dois serviços, confirma a falha de ambos, esgota os blocos de 64 KiB,
+e adia os dois restarts. Depois mantém somente uma página livre em um bloco,
+confirma que ambos continuam sem poder reiniciar, recompõe a primeira região
+contígua e recupera os serviços um a um. Por fim, libera todas as alocações e
+exige a contagem física anterior ao teste.
+
+Comandos usados:
+
+```text
+RDK_OOM_RECOVERY_SELFTEST=1 ./build.sh
+python3 scripts/test-memory-oom.py --output-dir /tmp/m006-multi-oom
+```
+
+Resultado: quatro boots independentes passaram, incluindo três repetições.
+Cada UART contém `SERVICES2:FAULTED`, `RESTARTS2:DEFERRED`,
+`FRAGMENTED`, `SERVICE1:RECOVERED`, `SERVICE2:RECOVERED` e `RECLAIMED`, nessa
+ordem. O script valida a ordem dos marcadores e falha em panic ou marcador de
+autoteste falho.
+
+O hash do kernel foi `dbaf99cec8657d7415e168bda80a9fa68ab34093397370229a9fdb8cde369136`.
+Artefatos de comando, versão do QEMU, hash e quatro logs seriais estão em
+[`multi-service/`](m006-memory-fragmentation/multi-service/).
+
+Limitação restante: esta é uma prova de OOM e fragmentação com duas entradas
+de serviço, não um soak prolongado. Ela não mede a CPU enquanto serviços reais
+executam trabalho concorrente. Essa validação continua aberta no issue #10.

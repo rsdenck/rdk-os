@@ -37,7 +37,7 @@
 
 ## Próximos passos (M006)
 1. Investigar a latência concorrente do issue #13 com contadores causais do TX e da fila da aplicação. IRQs PLIC de VirtIO Net já foram provadas em QEMU; executar soak, saturação e implementar espera/wake de rede por evento.
-2. Validar pressão física, fragmentação prolongada e reinícios pendentes simultâneos em vários serviços (issue #10).
+2. Executar soak prolongado de pressão física e fragmentação em vários serviços, medindo CPU e recuperação (issue #10). A prova de dois restarts simultâneos já passou quatro boots QEMU.
 3. Manter W^X do kernel durante operação normal sem conceder acesso U-mode aos segmentos do kernel.
 4. Generalizar IRQ por FDT, validar tempestade/espúria, hotplug, SMP e carga prolongada de armazenamento (issue #14), depois homologar o ciclo completo em instância dedicada no PVE (issue #15).
 5. Atualizar `ROADMAP.md`/`ISSUES.md` a cada validação; commitar e validar CI.
