@@ -301,6 +301,14 @@ impl Block {
             self.index = self.index.wrapping_add(1);
             let status = ptr::addr_of!((*q).status).read_volatile();
             if status != 0 {
+                #[cfg(feature = "block-selftest")]
+                {
+                    uart_write_str("RDK:BLOCK:DEVICE_STATUS kind=");
+                    uart_write_hex(kind as usize);
+                    uart_write_str(" value=");
+                    uart_write_hex(status as usize);
+                    uart_write_line("");
+                }
                 return Some(Err(Error::Device));
             }
             if kind == 0 {
