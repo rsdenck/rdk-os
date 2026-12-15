@@ -771,7 +771,14 @@ pub extern "C" fn rust_main() -> ! {
         .expect("boot process frames");
     #[cfg(feature = "oom-recovery-selftest")]
     {
-        restart_after_guest_oom(init_pid, service_events_endpoint, svc_code);
+        const SOAK_ROUNDS: usize = 10;
+        for round in 0..SOAK_ROUNDS {
+            restart_after_guest_oom(init_pid, service_events_endpoint, svc_code);
+            uart_write_str("RDK:M006:MEM:OOM:SOAK:ROUND=");
+            uart_write_hex(round + 1);
+            uart_write_line(":OK");
+        }
+        uart_write_line("RDK:M006:MEM:OOM:SOAK:10:OK");
     }
     proc_get_mut(cli_pid).unwrap().tf.a3 = svc_pid as usize;
     prepare_dynamic(spin_pid, spin_code, [0, 0, 0]).expect("boot process frames");

@@ -28,6 +28,11 @@ markers = [b'RDK:M006:MEM:OOM:SERVICE1:FAULTED',
            b'RDK:M006:MEM:OOM:SERVICE1:RECOVERED',
            b'RDK:M006:MEM:OOM:SERVICE2:RECOVERED',
            b'RDK:M006:MEM:OOM:RECLAIMED']
+markers.extend(
+    f'RDK:M006:MEM:OOM:SOAK:ROUND=0x{round_number:08x}:OK'.encode()
+    for round_number in range(1, 11)
+)
+markers.append(b'RDK:M006:MEM:OOM:SOAK:10:OK')
 with log.open('wb') as output:
     vm = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
     try:
