@@ -118,10 +118,6 @@ pub fn work_pending() -> bool {
     unsafe { INTERRUPT_PENDING || WORK_PENDING }
 }
 
-pub fn interrupt_pending() -> bool {
-    unsafe { INTERRUPT_PENDING }
-}
-
 struct Runtime {
     device: virtio::Ethernet,
     interface: Interface,

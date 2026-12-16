@@ -18,6 +18,7 @@ mod ipc;
 mod service;
 mod fb;
 mod fdt;
+mod poll_policy;
 #[cfg(not(test))]
 mod drivers;
 #[cfg(not(test))]
@@ -56,7 +57,6 @@ const CAUSE_MACHINE_TIMER: usize = (1usize << (usize::BITS - 1)) | 7;
 #[cfg(not(test))]
 const CAUSE_MACHINE_EXTERNAL: usize = (1usize << (usize::BITS - 1)) | 11;
 const TIMER_QUANTUM_TICKS: u64 = 100_000; // 10 ms on QEMU virt's 10 MHz CLINT clock.
-const FAST_POLL_BURST_LIMIT: u32 = 2048;
 const CLINT_MTIME: usize = 0x0200_bff8;
 const CLINT_MTIMECMP: usize = 0x0200_4000;
 
@@ -81,7 +81,7 @@ const USER_MEMORY_END: usize = USER_PROBE_ADDR + 13 * user_mem::REGION_SIZE;
 
 static mut TIMER_PROBE_PID: u32 = u32::MAX;
 static mut TIMER_PROOF_EMITTED: bool = false;
-static mut FAST_POLL_STREAK: u32 = 0;
+static mut NETWORK_POLL_BUDGET: poll_policy::Budget = poll_policy::Budget::new();
 #[cfg(feature = "storage-irq-selftest")]
 static mut BLOCK_IRQ_PROOF_EMITTED: bool = false;
 #[cfg(feature = "net-irq-selftest")]
@@ -125,22 +125,7 @@ fn timer_init() {
 #[cfg(not(test))]
 fn timer_ack_and_rearm() {
     let now = unsafe { core::ptr::read_volatile(CLINT_MTIME as *const u64) };
-    let pending = net::work_pending();
-    let interrupted = net::interrupt_pending();
-    let fast = unsafe {
-        if interrupted {
-            FAST_POLL_STREAK = 0;
-        }
-        if pending && FAST_POLL_STREAK < FAST_POLL_BURST_LIMIT {
-            FAST_POLL_STREAK += 1;
-            true
-        } else {
-            if !pending {
-                FAST_POLL_STREAK = 0;
-            }
-            false
-        }
-    };
+    let fast = unsafe { NETWORK_POLL_BUDGET.next(net::work_pending()) };
     let quantum = if fast {
         TIMER_QUANTUM_TICKS.min(net::FAST_POLL_TICKS)
     } else {

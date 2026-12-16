@@ -1,5 +1,9 @@
 # M006, polling adaptativo de rede sob backlog
 
+Esta evidência registra a primeira política adaptativa. O orçamento resistente
+a IRQs contínuas foi validado depois em
+[`m006-network-poll-budget.md`](m006-network-poll-budget.md).
+
 - Marco / tarefa: M006, redução de latência UDP sob spin stress
 - Estado: Validado localmente em QEMU e no CI
 - Escopo e dependências: escalonador CLINT, fila UDP, VirtIO Net e smoltcp
@@ -71,8 +75,10 @@ tem orçamento finito e retorna ao quantum normal se o backlog não progredir.
 
 - O RTT p95 concorrente de 268,66 ms ainda é elevado para uma pilha madura.
 - O resultado é de QEMU user networking, não de placa VirtIO física ou NIC.
-- Uma sequência contínua de IRQs reconhecidas pode renovar a janela rápida.
-  Tempestade de IRQ, FDT genérico, SMP e hotplug seguem sem prova.
+- Nesta revisão inicial, IRQs reconhecidas podiam renovar a janela rápida.
+  Essa política foi substituída pela janela com resfriamento descrita acima.
+- Injeção real de tempestade, outros controladores FDT, SMP e hotplug seguem
+  sem prova.
 - O soak prolongado de rede e o wait/wake de rede por evento seguem pendentes
   no issue #13.
 - CI: workflow `49784534668` passou no commit `4e7cd59`, com jobs RV64,

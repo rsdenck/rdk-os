@@ -1,0 +1,6 @@
+{
+  "kernel_sha256": "ab4f87568d1974b634e4b11fdc9b611bb04be99cfb0c881c34bf4d79e8f14d10",
+  "wall_seconds": 5.0,
+  "qemu_cpu_percent": 1.0,
+  "baseline": false
+}
