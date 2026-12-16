@@ -1,7 +1,7 @@
 # M006, repetição de recuperação após OOM
 
 - Marco / tarefa: M006, recuperação de dois serviços sob OOM e fragmentação
-- Estado: Validado localmente, CI pendente
+- Estado: Validado localmente e no CI
 - Escopo e dependências: alocador físico e supervisor de serviços no guest
 - Commit completo testado: `9198ccf`
 - Data da execução: 2026-12-15
@@ -55,5 +55,6 @@ sem alteração do comportamento do kernel.
   serviços reais e sem medição de CPU ou retenção de heap ao longo do tempo.
 - Hardware físico, SMP e homologação no PVE não foram cobertos.
 - O issue #10 permanece em andamento até executar o soak prolongado pedido.
-- CI e artefatos de CI: pendentes para o commit desta evidência.
+- CI: workflow `49679133764` passou no commit `c9b64d7`, cobrindo os commits
+  de código e os artefatos desta prova.
 - Decisão: subentrega validada em QEMU, marco M006 permanece aberto.
