@@ -1,7 +1,7 @@
 # M006, polling adaptativo de rede sob backlog
 
 - Marco / tarefa: M006, redução de latência UDP sob spin stress
-- Estado: Validado localmente em QEMU, CI pendente
+- Estado: Validado localmente em QEMU e no CI
 - Escopo e dependências: escalonador CLINT, fila UDP, VirtIO Net e smoltcp
 - Commit completo testado: `8900453`
 - Data da execução: 2026-12-15
@@ -75,6 +75,8 @@ tem orçamento finito e retorna ao quantum normal se o backlog não progredir.
   Tempestade de IRQ, FDT genérico, SMP e hotplug seguem sem prova.
 - O soak prolongado de rede e o wait/wake de rede por evento seguem pendentes
   no issue #13.
-- CI e artefatos de CI: pendentes para os commits desta entrega.
+- CI: workflow `49784534668` passou no commit `4e7cd59`, com jobs RV64,
+  AArch64, Rust e Aurora host. Artefatos de distribuição e UART foram
+  preservados pelo workflow.
 - Decisão: subentrega validada em QEMU, issue #13 e marco M006 permanecem
   abertos.
