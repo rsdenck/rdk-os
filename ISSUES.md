@@ -34,6 +34,11 @@ processos ELF via PMP. Permanece pendente manter W^X na imagem do próprio
 kernel durante o boot normal sem expor seus segmentos a U-mode. O critério
 é repetir as quatro negações em M-mode com init ativo, confirmar a negação
 de leitura do kernel em U-mode e manter o fluxo IPC após trocas de contexto.
+A análise confirmou que o PMP base não fornece regras distintas para M-mode
+e U-mode na região do kernel. Smepmp/MML é a dependência padronizada. QEMU
+7.2.22 não aceita `smepmp=true` no modelo `rv64` usado pelo projeto, e o
+modelo `max` não existe nessa versão. Não escrever MML sem suporte e plano
+de configuração verificados. Ver [viabilidade e critério de fechamento](docs/evidence/m006-smepmp-feasibility.md).
 
 ## CPU e memória do M006
 
