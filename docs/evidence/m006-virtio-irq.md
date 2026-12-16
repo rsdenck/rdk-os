@@ -10,11 +10,19 @@
 
 ## Perfil IRQ validado
 
+Desde a revisão de 2026-12-16, a base PLIC e os pares de endereço/IRQ de
+VirtIO são descobertos pelo DTB entregue em `a1` no boot RISC-V. O parser
+verifica o cabeçalho, limites dos blocos, profundidade, células de endereço,
+phandle do PLIC, contexto M-mode zero e quantidade de fontes. O perfil QEMU
+encontrou oito dispositivos VirtIO. A implementação continua limitada ao
+contexto M-mode do hart 0 e ao formato PLIC compatível com QEMU virt, sem
+descoberta genérica de outros controladores ou topologias.
+
 O DTB local gerado pelo QEMU informa PLIC em `0x0c000000`, 96 fontes e
 interrupção externa M-mode do hart 0. O primeiro VirtIO-MMIO está em
-`0x10001000` com fonte 1. O driver associa os oito slots MMIO aos IDs 1 até 8.
-O PLIC usa contexto M-mode do hart 0, prioridade, enable, threshold e os
-registradores claim/complete.
+`0x10001000` com fonte 1. O kernel associa os oito nós VirtIO encontrados aos
+IDs anunciados pelo DTB, sem inferir o ID a partir do endereço. O PLIC usa
+contexto M-mode do hart 0, prioridade, enable, threshold e claim/complete.
 
 O serviço de armazenamento assíncrono e o driver VirtIO Net habilitam
 notificações de fila e o roteador habilita `mie.MEIE`. O autoteste síncrono
@@ -100,8 +108,9 @@ teste. O loop idle foi restrito ao build bare metal. Depois da correção, os
 
 ## Limitações e decisão
 
-- O mapa PLIC e a associação dos IDs vêm do perfil fixo QEMU virt. O kernel
-  ainda não descobre PLIC e IRQs por FDT para placas físicas.
+- O mapa PLIC e a associação dos IDs vêm do FDT, com contexto M-mode do hart
+  0 validado para o perfil QEMU virt. Não há suporte genérico a outros
+  controladores, contexts, topologias de hart ou placas físicas.
 - A prova cobre VirtIO Block e Net em RV64 single-hart. xHCI, PCIe, SMP,
   interrupções em hardware físico, storm, hotplug e IRQ espúria injetada
   continuam pendentes.

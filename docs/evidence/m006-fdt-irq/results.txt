@@ -1,0 +1,7 @@
+cargo test --locked -p rdk-kernel: 17 passed, 0 failed
+./test-boot.sh 10: passed
+Guest profile: RDK:M006:FDT:IRQ_PROFILE:OK
+Discovered virtio nodes: 8
+VirtIO Net: IRQ proof passed, UDP 8253 sequential, UDP concurrent 128/128, lost 0, four TCP sessions, IPv4 and IPv6 link-local
+VirtIO Block: write, flush, read and restart passed, kernel M-mode IRQ proof observed
+Host tools: QEMU 7.2.22, Rust toolchain recorded separately

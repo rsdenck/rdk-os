@@ -1,4 +1,4 @@
-# start.S — Entrada do kernel e troca de contexto (RISC-V M-mode, bare metal).
+# start.S: entrada do kernel e troca de contexto (RISC-V M-mode, bare metal).
 # QEMU virt (-bios none -kernel raw) entra em M-mode em 0x80000000.
 
 .section .text.init
@@ -30,6 +30,8 @@ _start:
     # mscratch = 0 indica trap vindo do kernel (não usado por enquanto)
     csrw mscratch, zero
 
+    # O boot protocol RISC-V entrega o endereço do FDT em a1.
+    mv a0, a1
     call rust_main
 
 3:
@@ -37,7 +39,7 @@ _start:
     j 3b
 
 # ---------------------------------------------------------------------------
-# trap_vector — entrada de trap em M-mode.
+# trap_vector: entrada de trap em M-mode.
 # Salva registradores no TrapFrame apontado por mscratch (se não-zero),
 # senão salva em _kernel_trap_frame. Depois chama trap_handler(tf_ptr).
 #
@@ -125,7 +127,7 @@ trap_vector:
     j context_restore_from_s0
 
 # ---------------------------------------------------------------------------
-# context_restore — Restaura TrapFrame apontado por a0 e retorna com mret.
+# context_restore: restaura TrapFrame apontado por a0 e retorna com mret.
 # Usado para entrar em um processo pela primeira vez.
 # ---------------------------------------------------------------------------
 .global context_restore
@@ -187,7 +189,7 @@ context_restore_from_s0:
     mret
 
 # ---------------------------------------------------------------------------
-# context_save — salva contexto mínimo (não usado pelo fluxo de trap atual,
+# context_save: salva contexto mínimo (não usado pelo fluxo de trap atual,
 # mantido por compatibilidade). a0 = ponteiro para TrapFrame.
 # ---------------------------------------------------------------------------
 .global context_save

@@ -1,18 +1,17 @@
-//! Minimal M-mode PLIC routing for the QEMU virt IRQ proof.
-//!
-//! The QEMU virt DTB places its PLIC at 0x0c000000. Context zero is hart 0
-//! M-mode. VirtIO-MMIO slots use source IDs 1 through 8. Production discovery
-//! must replace this fixed profile with the generated device tree.
+//! Bounded M-mode PLIC routing for the discovered single-hart QEMU profile.
 
 use core::ptr;
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
-const BASE: usize = 0x0c00_0000;
-const ENABLE_CONTEXT_0: usize = BASE + 0x2000;
-const CONTEXT_0: usize = BASE + 0x20_0000;
-const THRESHOLD: usize = CONTEXT_0;
-const CLAIM_COMPLETE: usize = CONTEXT_0 + 4;
-const MAX_SOURCE: u32 = 96;
+const MAX_SOURCE: u32 = 97;
+const MAX_VIRTIO: usize = 8;
+const ENABLE_OFFSET: usize = 0x2000;
+const CONTEXT_0_OFFSET: usize = 0x20_0000;
+
+static PLIC_BASE: AtomicUsize = AtomicUsize::new(0);
+static PLIC_SOURCE_LIMIT: AtomicU32 = AtomicU32::new(0);
+static VIRTIO_BASES: [AtomicUsize; MAX_VIRTIO] = [const { AtomicUsize::new(0) }; MAX_VIRTIO];
+static VIRTIO_SOURCES: [AtomicU32; MAX_VIRTIO] = [const { AtomicU32::new(0) }; MAX_VIRTIO];
 
 static CLAIM_COUNTS: [AtomicU32; MAX_SOURCE as usize] =
     [const { AtomicU32::new(0) }; MAX_SOURCE as usize];
@@ -27,47 +26,96 @@ fn write32(address: usize, value: u32) {
     unsafe { ptr::write_volatile(address as *mut u32, value) }
 }
 
-pub fn init() {
-    write32(THRESHOLD, 0);
-    write32(ENABLE_CONTEXT_0, 0);
-    unsafe { core::arch::asm!("fence iorw, iorw", options(nostack)) };
-}
-
-pub fn enable_virtio_mmio(base: usize) -> Option<u32> {
-    let first = 0x1000_1000usize;
-    let last = first + 7 * 0x1000;
-    if !(first..=last).contains(&base) || (base - first) % 0x1000 != 0 {
-        return None;
+pub fn init(profile: crate::fdt::IrqProfile) {
+    if profile.plic_size < CONTEXT_0_OFFSET + 8
+        || profile
+            .plic_base
+            .checked_add(CONTEXT_0_OFFSET + 4)
+            .is_none()
+        || profile.virtio_count > MAX_VIRTIO
+        || profile.max_source == 0
+        || profile.max_source > MAX_SOURCE
+        || profile.virtio[..profile.virtio_count]
+            .iter()
+            .flatten()
+            .any(|device| device.source >= profile.max_source)
+        || profile.virtio[..profile.virtio_count]
+            .iter()
+            .any(Option::is_none)
+    {
+        return;
     }
-    let source = ((base - first) / 0x1000 + 1) as u32;
-    if source == 0 || source >= MAX_SOURCE {
-        return None;
+    for index in 0..MAX_VIRTIO {
+        VIRTIO_BASES[index].store(0, Ordering::Relaxed);
+        VIRTIO_SOURCES[index].store(0, Ordering::Relaxed);
     }
-
-    write32(BASE + source as usize * 4, 1);
-    let mask = 1u32 << (source % 32);
-    let word = ENABLE_CONTEXT_0 + (source as usize / 32) * 4;
-    write32(word, read32(word) | mask);
+    for (index, device) in profile.virtio[..profile.virtio_count]
+        .iter()
+        .flatten()
+        .enumerate()
+    {
+        VIRTIO_BASES[index].store(device.base, Ordering::Relaxed);
+        VIRTIO_SOURCES[index].store(device.source, Ordering::Relaxed);
+    }
+    PLIC_BASE.store(profile.plic_base, Ordering::Release);
+    PLIC_SOURCE_LIMIT.store(profile.max_source, Ordering::Release);
+    let base = profile.plic_base;
+    let context = base + CONTEXT_0_OFFSET;
+    write32(context, 0);
+    for word in 0..3 {
+        write32(base + ENABLE_OFFSET + word * 4, 0);
+    }
+    for device in profile.virtio[..profile.virtio_count].iter().flatten() {
+        write32(base + device.source as usize * 4, 1);
+        let mask = 1u32 << (device.source % 32);
+        let word = base + ENABLE_OFFSET + (device.source as usize / 32) * 4;
+        write32(word, read32(word) | mask);
+    }
     unsafe { core::arch::asm!("fence iorw, iorw", options(nostack)) };
-    Some(source)
 }
 
 pub fn claim() -> u32 {
-    read32(CLAIM_COMPLETE)
+    let base = PLIC_BASE.load(Ordering::Acquire);
+    if base == 0 {
+        return 0;
+    }
+    read32(base + CONTEXT_0_OFFSET + 4)
+}
+
+pub fn enable_virtio_mmio(base: usize) -> Option<u32> {
+    VIRTIO_BASES
+        .iter()
+        .zip(VIRTIO_SOURCES.iter())
+        .find_map(|(known_base, source)| {
+            (known_base.load(Ordering::Acquire) == base && base != 0)
+                .then(|| source.load(Ordering::Relaxed))
+                .filter(|source| *source != 0)
+        })
 }
 
 pub fn complete(source: u32) {
-    write32(CLAIM_COMPLETE, source);
+    let base = PLIC_BASE.load(Ordering::Acquire);
+    let source_limit = PLIC_SOURCE_LIMIT.load(Ordering::Acquire);
+    if base == 0 || source == 0 || source >= source_limit {
+        return;
+    }
+    write32(base + CONTEXT_0_OFFSET + 4, source);
     unsafe { core::arch::asm!("fence iorw, iorw", options(nostack)) };
 }
 
 /// Clear the VirtIO-MMIO interrupt status for a source known to be a virtio slot.
 /// DMA used-ring validation remains in the driver's deferred completion path.
 pub fn acknowledge_virtio(source: u32) -> bool {
-    if !(1..=8).contains(&source) {
+    let base = VIRTIO_BASES
+        .iter()
+        .zip(VIRTIO_SOURCES.iter())
+        .find_map(|(base, known_source)| {
+            (known_source.load(Ordering::Acquire) == source && source != 0)
+                .then(|| base.load(Ordering::Relaxed))
+        });
+    let Some(base) = base else {
         return false;
-    }
-    let base = 0x1000_1000 + (source as usize - 1) * 0x1000;
+    };
     let status = read32(base + 0x60);
     if status == 0 {
         return false;

@@ -17,6 +17,7 @@ mod elf;
 mod ipc;
 mod service;
 mod fb;
+mod fdt;
 #[cfg(not(test))]
 mod drivers;
 #[cfg(not(test))]
@@ -631,7 +632,20 @@ fn make_user_tf(entry: usize, user_sp: usize, a0: usize, a1: usize, a2: usize, a
 
 #[cfg(not(test))]
 #[no_mangle]
-pub extern "C" fn rust_main() -> ! {
+pub extern "C" fn rust_main(dtb_address: usize) -> ! {
+    let irq_profile = unsafe { fdt::profile_from_address(dtb_address) };
+    match irq_profile {
+        Some(profile) => {
+            uart_write_line("RDK:M006:FDT:IRQ_PROFILE:OK");
+            uart_write_str("RDK:M006:FDT:VIRTIO_COUNT=");
+            uart_write_hex(profile.virtio_count);
+            uart_write_str("\r\n");
+            if profile.virtio_count == 0 {
+                uart_write_line("RDK:M006:FDT:VIRTIO:EMPTY");
+            }
+        }
+        None => uart_write_line("RDK:M006:FDT:IRQ_PROFILE:UNAVAILABLE"),
+    }
     mem_init(USER_INIT_ADDR, USER_MEMORY_END);
     proc::init();
     paging::reclamation_selftest();
@@ -868,7 +882,9 @@ pub extern "C" fn rust_main() -> ! {
     uart_write_line("RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST");
 
     #[cfg(not(feature = "block-selftest"))]
-    plic::init();
+    if let Some(profile) = irq_profile {
+        plic::init(profile);
+    }
     drivers::probe();
     #[cfg(feature="storage-recovery-selftest")]
     storage_service::recovery_selftest(cli_pid);

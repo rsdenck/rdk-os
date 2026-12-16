@@ -146,7 +146,7 @@ físico. A prova do xHCI e da rede usa `python3 scripts/test-network.py`.
 | M003 | Memória e Isolamento | ✅ Concluído | Bump allocator de páginas físicas, estruturas Sv39 (PGD/PMD/PTE), espaço de endereçamento |
 | M004 | Processos e Troca de Contexto | ✅ Concluído | PCB, alocação de PID, trap vector M-mode, init em modo U, syscall `write/exit` funcionando |
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | IPC com fila, isolamento PMP, delegação/revogação atenuada, backoff monotônico exponencial e init supervisionando dois serviços com restart independente validados em QEMU RV64. Espera/wake de IPC e interrupções avançadas seguem em M006. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. Dez ciclos de recuperação após OOM passaram em um boot. Sob spin stress, o polling adaptativo passou 1.024/1.024 respostas e reduziu o p95 de 9.538 ms para 270 ms. Pendem latência menor, soak prolongado, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. Dez ciclos de recuperação após OOM passaram em um boot. Sob spin stress, o polling adaptativo passou 1.024/1.024 respostas e reduziu o p95 de 9.538 ms para 270 ms. A descoberta FDT encontrou o PLIC e oito nós VirtIO no QEMU virt, com IRQ real de Block e Net. Pendem latência menor, soak prolongado, W^X do kernel em operação, storm/hotplug/SMP, suporte a outros controladores, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 
 ### Arquivos Criados / Estado Atual (M1-M5 parcial)
@@ -194,7 +194,7 @@ rdk-os/
 | Marco | Nome | Status | Descrição Estimada |
 |-------|------|--------|-------------------|
 | M005 | Serviços Isolados e Falhas | ✅ Concluído | Init userspace permanece ativo, autoriza restarts com backoff monotônico e supervisiona dois serviços com orçamentos independentes. Capabilities atenuadas, uso e revogação provados em U-mode. |
-| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. A prova de memória inclui dez ciclos de recuperação após OOM. RX de rede usa 128 descritores; polling adaptativo passou 1.024/1.024 respostas sob spin stress, com p95 de 269 ms. Ainda pendem reduzir latência, soak prolongado, W^X do kernel em operação, IRQ genérica por FDT, storm/hotplug/SMP, I/O prolongado e homologação PVE. |
+| M006 | Regressão e Conclusão | 🔄 Em andamento | QEMU RV64 valida ELF em firmware isolado e U-mode, IPC, CLINT, [repouso e reciclagem de memória](docs/evidence/cpu-memory.md), rede sob carga, IRQ PLIC de VirtIO Block/Net e recuperação de armazenamento. A prova de memória inclui dez ciclos de recuperação após OOM. RX de rede usa 128 descritores; polling adaptativo passou 1.024/1.024 respostas sob spin stress, com p95 de 269 ms. A descoberta FDT e o roteamento de IRQs funcionam no perfil QEMU virt. Ainda pendem reduzir latência, soak prolongado, W^X do kernel em operação, tempestade/hotplug/SMP, outros controladores, I/O prolongado e homologação PVE. |
 | M007 | AI Core e AI Gateway | 🔄 Em andamento | Implementando adaptadores REST OpenAI/Anthropic/Gemini/Ollama com key management, model registry, routing e streaming. Crates rdk-ai-core 0.2.0, rdk-ai-gateway 0.2.0 e rdk-ai-ollama 0.1.0 compilam com schema unificado. |
 | M008 | OpenAI e Anthropic Providers | ⏳ Pendente | Adaptadores reais com credenciais em .env |
 | M009 | AI Security, Policy and Tool Broker | ⏳ Pendente | Capacidades, políticas, autorização de ferramentas |
@@ -942,7 +942,9 @@ Ver `docs/evidence/storage-recovery-refresh.md`.
 
 ### M006: interrupções PLIC de VirtIO em QEMU
 
-O kernel habilita interrupções M-mode do PLIC no perfil QEMU virt. VirtIO
+O kernel descobre pelo FDT o PLIC e os endereços/IRQs de VirtIO no perfil
+QEMU virt. O parser limitado aceita o contexto M-mode zero do hart 0, confere
+phandle, número de células, fonte máxima e duplicatas. VirtIO
 Block e Net removem a supressão de interrupções das filas, habilitam suas
 fontes e reconhecem o status MMIO no trap. O handler não processa DMA nem
 pilha de rede: sinaliza trabalho pendente. O idle M-mode executa storage e
@@ -956,6 +958,9 @@ após retorno do idle. VirtIO Net passou DHCP, UDP, quatro emissores concorrente
 sem perda, quatro sessões TCP e IPv6 link-local com marcador de IRQ exigido.
 As evidências reproduzíveis e UARTs estão em
 [`docs/evidence/m006-virtio-irq.md`](docs/evidence/m006-virtio-irq.md).
+O teste guest encontrou oito nós VirtIO, passou com IRQ de Block e Net e tem
+testes unitários de FDT válido, truncado e com limites inconsistentes em
+[`docs/evidence/m006-fdt-irq.md`](docs/evidence/m006-fdt-irq.md).
 
 A CI `49521554101` expirou durante recuperação; `49526068522` retornou status
 de payload malformado após revogação. A causa no contrato era a ordem de
@@ -968,9 +973,9 @@ execuções em QEMU 8.2.2, incluindo revogação com payload malformado e negaç
 sem DMA. Logs e hash estão em
 `docs/evidence/m006-virtio-irq/recovery-rootfix-ci-49535032938/`.
 
-Limites ainda abertos: descoberta fixa ao perfil QEMU, sem FDT genérico;
+Limites ainda abertos: parser e contexto limitados ao perfil QEMU virt;
 somente Block e Net usam o caminho. Não há prova de tempestade, IRQ espúria
-injetada, hotplug, coalescência, quotas, SMP ou hardware físico/PVE. O timer
+injetada, hotplug, coalescência, quotas, SMP, outros controladores ou hardware físico/PVE. O timer
 continua como fallback, e a rede ainda não bloqueia processos esperando por
 eventos. M006 e issues #13/#14 continuam em andamento.
 
