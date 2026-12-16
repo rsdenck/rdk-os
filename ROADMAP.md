@@ -300,6 +300,9 @@ rdk-os/
   fragmentação, adiamento de dois reinícios, recuperação independente e
   devolução integral das páginas. O harness exige cada marcador ordenado.
   Ver [evidência do ciclo repetido](docs/evidence/m006-memory-fragmentation/soak10.md).
+- [x] Repetir cem vezes no mesmo boot QEMU a mesma sequência de recuperação.
+  O build normal e o boot de regressão também passaram. Ver
+  [evidência de cem ciclos](docs/evidence/m006-memory-fragmentation/soak100.md).
 - [ ] Executar soak prolongado de pressão e fragmentação durante operação
   contínua de vários serviços, medindo CPU, páginas livres e recuperação.
 - [x] Exercitar 128 ciclos de pressão, fragmentação, exaustão e recuperação

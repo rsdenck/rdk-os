@@ -30,9 +30,10 @@ markers = [b'RDK:M006:MEM:OOM:SERVICE1:FAULTED',
            b'RDK:M006:MEM:OOM:RECLAIMED']
 markers.extend(
     f'RDK:M006:MEM:OOM:SOAK:ROUND=0x{round_number:08x}:OK'.encode()
-    for round_number in range(1, 11)
+    for round_number in range(1, 101)
 )
-markers.append(b'RDK:M006:MEM:OOM:SOAK:10:OK')
+markers.append(b'RDK:M006:MEM:OOM:SOAK:100:OK')
+markers.append(b'RDK:M006:MEM:OOM:SELFTEST:HALTED')
 with log.open('wb') as output:
     vm = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
     try:
@@ -41,9 +42,17 @@ with log.open('wb') as output:
             data = log.read_bytes()
             if vm.poll() is not None:
                 raise RuntimeError(f'QEMU exited before proof, see {log}')
-            if b'RDK:BOOT:PANIC' in data or b'RDK:BOOT:SELFTEST_FAIL' in data or b'RDK:M006:MEM:OOM:FAIL' in data:
+            if (b'RDK:BOOT:PANIC' in data or b'RDK:BOOT:SELFTEST_FAIL' in data
+                    or b'RDK:M006:MEM:OOM:FAIL' in data
+                    or b'RDK:TRAP:unexpected' in data):
                 raise RuntimeError(f'guest reported failure, see {log}')
             if all(marker in data for marker in markers):
+                time.sleep(.25)
+                data = log.read_bytes()
+                if (b'RDK:BOOT:PANIC' in data or b'RDK:BOOT:SELFTEST_FAIL' in data
+                        or b'RDK:M006:MEM:OOM:FAIL' in data
+                        or b'RDK:TRAP:unexpected' in data):
+                    raise RuntimeError(f'guest reported failure after proof, see {log}')
                 break
             time.sleep(.02)
         else:

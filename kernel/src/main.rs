@@ -576,6 +576,12 @@ fn restart_after_guest_oom(supervisor_pid: u32, event_endpoint: u32, image: &'st
     uart_write_line("RDK:M006:MEM:OOM:RECLAIMED");
 }
 
+#[cfg(feature = "oom-recovery-selftest")]
+fn halt_after_oom_selftest() {
+    unsafe { core::arch::asm!("csrci mstatus, 8", options(nomem, nostack)); }
+    loop { unsafe { core::arch::asm!("wfi", options(nomem, nostack)); } }
+}
+
 #[cfg(not(test))]
 fn finish_user(pid: u32, faulted: bool) -> *mut TrapFrame {
     storage_service::client_exit(pid);
@@ -793,14 +799,16 @@ pub extern "C" fn rust_main(dtb_address: usize) -> ! {
         .expect("boot process frames");
     #[cfg(feature = "oom-recovery-selftest")]
     {
-        const SOAK_ROUNDS: usize = 10;
+        const SOAK_ROUNDS: usize = 100;
         for round in 0..SOAK_ROUNDS {
             restart_after_guest_oom(init_pid, service_events_endpoint, svc_code);
             uart_write_str("RDK:M006:MEM:OOM:SOAK:ROUND=");
             uart_write_hex(round + 1);
             uart_write_line(":OK");
         }
-        uart_write_line("RDK:M006:MEM:OOM:SOAK:10:OK");
+        uart_write_line("RDK:M006:MEM:OOM:SOAK:100:OK");
+        uart_write_line("RDK:M006:MEM:OOM:SELFTEST:HALTED");
+        halt_after_oom_selftest();
     }
     proc_get_mut(cli_pid).unwrap().tf.a3 = svc_pid as usize;
     prepare_dynamic(spin_pid, spin_code, [0, 0, 0]).expect("boot process frames");
