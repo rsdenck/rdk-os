@@ -3,7 +3,7 @@
 - Marco / tarefa: M006, repetição da recuperação de dois serviços sob OOM e fragmentação
 - Estado: Validado localmente em QEMU
 - Escopo e dependências: alocador físico, supervisor e harness de boot
-- Commit completo testado: alteração local ainda não commitada
+- Commits completos testados: `ff63e50` amplia a prova e `663ea3b` ajusta o timeout do harness
 - Data da execução: 2026-12-16
 - Ambiente: guest `rdk-kernel` em QEMU RV64 `virt`
 - Plataforma, versões, configuração e artefatos: QEMU 7.2.22, 256 MiB, um hart, sem NIC; SHA-256 do kernel autoteste `58fc24a0ef6d460d223f3c0bf3dda9e6b8a809ad11ccff1ac2457bc539408cda`; SHA-256 da UART `fdc9ef04ef13bac22691562b3881037a7b1802bda70a34ddd75fc00f22041811`
@@ -54,5 +54,5 @@ foi restaurado e o boot de regressão passou.
   abertos.
 - Hardware físico, SMP e homologação no PVE não foram cobertos.
 - CI inicial `49875418894` falhou somente pelo timeout anterior de 20 segundos.
-  A repetição com timeout de 90 segundos está vinculada ao commit corretivo.
+  A repetição passou em [49876602053](https://github.com/rsdenck/rdk-os/actions/runs/49876602053), incluindo o timeout de 90 segundos.
 - Decisão: subentrega validada em QEMU, M006 permanece aberto.
