@@ -156,4 +156,8 @@ impl Echo {
             }
         }
     }
+
+    pub fn has_pending(&self, sockets: &SocketSet<'_>) -> bool {
+        self.pending_len > 0 || sockets.get::<udp::Socket>(self.udp).send_queue() > 0
+    }
 }

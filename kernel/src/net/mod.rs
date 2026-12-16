@@ -16,8 +16,7 @@ use smoltcp::{
 use crate::uart::uart_write_line;
 
 #[cfg(feature = "net-diagnostics")]
-static DIAG: [AtomicU32; 13] = [const { AtomicU32::new(0) }; 13];
-
+static DIAG: [AtomicU32; 14] = [const { AtomicU32::new(0) }; 14];
 #[inline]
 pub(crate) fn note_driver_rx() {
     #[cfg(feature = "net-diagnostics")]
@@ -89,7 +88,7 @@ fn emit_diagnostics() {
     if tick % 100 != 0 {
         return;
     }
-    let labels = ["rx", "bad", "txsub", "txdone", "txfull", "udprx", "udptx", "udpfail", "rxbudget", "polls", "ingress", "udptxblocked", "udprxhighbytes"];
+    let labels = ["rx", "bad", "txsub", "txdone", "txfull", "udprx", "udptx", "udpfail", "rxbudget", "polls", "ingress", "udptxblocked", "udprxhighbytes", "egresspoll"];
     uart_write_line("RDK:NET:DIAG");
     for (index, label) in labels.iter().enumerate() {
         crate::uart::uart_write_str(label);
@@ -104,6 +103,7 @@ fn emit_diagnostics() {
 // per-tick network work finite and predictable.
 const RX_BUDGET: usize = 128;
 const TICKS_PER_MILLISECOND: u64 = 10_000;
+pub const FAST_POLL_TICKS: u64 = TICKS_PER_MILLISECOND / 2;
 
 // Boot and traps use the same hart, with interrupts disabled in kernel code.
 // The runtime is initialized once before the first transition to U-mode.
@@ -112,6 +112,15 @@ static mut SOCKET_STORAGE: [SocketStorage<'static>; apps::SOCKET_COUNT] =
     [SocketStorage::EMPTY; apps::SOCKET_COUNT];
 static mut RUNTIME: Option<Runtime> = None;
 static mut INTERRUPT_PENDING: bool = false;
+static mut WORK_PENDING: bool = false;
+
+pub fn work_pending() -> bool {
+    unsafe { INTERRUPT_PENDING || WORK_PENDING }
+}
+
+pub fn interrupt_pending() -> bool {
+    unsafe { INTERRUPT_PENDING }
+}
 
 struct Runtime {
     device: virtio::Ethernet,
@@ -263,7 +272,8 @@ impl Runtime {
             #[cfg(feature = "net-diagnostics")]
             DIAG[10].fetch_add(1, Ordering::Relaxed);
         }
-        if processed == RX_BUDGET {
+        let receive_budget_exhausted = processed == RX_BUDGET;
+        if receive_budget_exhausted {
             note_rx_budget();
         }
         match self.sockets.get_mut::<dhcpv4::Socket>(self.dhcp).poll() {
@@ -290,7 +300,12 @@ impl Runtime {
             None => {}
         }
         self.echo.poll(&mut self.sockets);
+        unsafe {
+            WORK_PENDING = receive_budget_exhausted || self.echo.has_pending(&self.sockets);
+        }
         self.interface
             .poll_egress(now, &mut self.device, &mut self.sockets);
+        #[cfg(feature = "net-diagnostics")]
+        DIAG[13].fetch_add(1, Ordering::Relaxed);
     }
 }
