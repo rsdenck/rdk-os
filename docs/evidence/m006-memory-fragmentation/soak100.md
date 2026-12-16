@@ -6,7 +6,7 @@
 - Commit completo testado: alteração local ainda não commitada
 - Data da execução: 2026-12-16
 - Ambiente: guest `rdk-kernel` em QEMU RV64 `virt`
-- Plataforma, versões, configuração e artefatos: QEMU 7.2.22, 256 MiB, um hart, sem NIC; SHA-256 do kernel autoteste `58fc24a0ef6d460d223f3c0bf3dda9e6b8a809ad11ccff1ac2457bc539408cda`; SHA-256 da UART `06d4cdf36c7988720cf9d9a4fb055173aad35845fa1d0c6767f9dd88047ca02a`
+- Plataforma, versões, configuração e artefatos: QEMU 7.2.22, 256 MiB, um hart, sem NIC; SHA-256 do kernel autoteste `58fc24a0ef6d460d223f3c0bf3dda9e6b8a809ad11ccff1ac2457bc539408cda`; SHA-256 da UART `fdc9ef04ef13bac22691562b3881037a7b1802bda70a34ddd75fc00f22041811`
 - Serviços reais utilizados e mocks existentes: duas entradas de serviço controladas pelo autoteste do kernel, sem serviços de produto ou dispositivos
 
 ## Prova de conceito funcional
@@ -27,7 +27,7 @@ Comandos:
 
 ```text
 RDK_OOM_RECOVERY_SELFTEST=1 ./build.sh
-python3 scripts/test-memory-oom.py --output-dir /tmp/m006-oom-soak-100 --timeout 60
+python3 scripts/test-memory-oom.py --output-dir /tmp/m006-oom-soak-100-timeout
 ./build.sh
 ./test-boot.sh 10
 ```
@@ -40,8 +40,10 @@ O harness falha com panic, trap inesperado, marcador explícito de erro,
 marcador ausente ou ordem incorreta. Uma execução inicial encontrou um trap de
 stack depois dos marcadores porque o guest continuava o boot normal; o perfil
 de autoteste agora para após a prova e o harness aguarda uma janela de
-estabilidade antes de aceitar. O build normal foi restaurado e o boot de
-regressão passou.
+estabilidade antes de aceitar. A primeira CI expirou no limite anterior de 20
+segundos antes de observar todos os marcadores. O timeout padrão foi elevado a
+90 segundos, pois a sequência tem cem recuperações completas. O build normal
+foi restaurado e o boot de regressão passou.
 
 ## Limitações e decisão
 
@@ -51,4 +53,6 @@ regressão passou.
   contínuo. O issue #10 e o critério de soak prolongado do M006 continuam
   abertos.
 - Hardware físico, SMP e homologação no PVE não foram cobertos.
+- CI inicial `49875418894` falhou somente pelo timeout anterior de 20 segundos.
+  A repetição com timeout de 90 segundos está vinculada ao commit corretivo.
 - Decisão: subentrega validada em QEMU, M006 permanece aberto.

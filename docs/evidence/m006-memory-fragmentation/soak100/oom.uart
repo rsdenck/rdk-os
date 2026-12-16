@@ -911,4 +911,4 @@ RDK:M006:MEM:OOM:RECLAIMED
 RDK:M006:MEM:OOM:SOAK:ROUND=0x00000064:OK
 RDK:M006:MEM:OOM:SOAK:100:OK
 RDK:M006:MEM:OOM:SELFTEST:HALTED
-qemu-system-riscv64: terminating on signal 15 from pid 73 (python3)
+qemu-system-riscv64: terminating on signal 15 from pid 46 (python3)

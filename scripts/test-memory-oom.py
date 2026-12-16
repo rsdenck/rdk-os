@@ -9,7 +9,7 @@ import time
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--kernel', type=Path, default=Path('kernel.bin'))
 parser.add_argument('--output-dir', type=Path, required=True)
-parser.add_argument('--timeout', type=int, default=20)
+parser.add_argument('--timeout', type=int, default=90)
 args = parser.parse_args()
 args.output_dir.mkdir(parents=True, exist_ok=True)
 kernel = args.kernel.resolve()
