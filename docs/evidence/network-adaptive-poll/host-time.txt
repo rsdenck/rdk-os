@@ -1,0 +1,3 @@
+Command: /usr/bin/time -f 'host_elapsed_s=%e host_user_s=%U host_system_s=%S host_cpu=%P' python3 scripts/test-network.py --udp-duration 3 --udp-clients 8 --udp-packets-per-client 128 --udp-concurrent-timeout 30 --tcp-sessions 4 --tcp-bytes 32768 --serial-log /tmp/m006-adaptive-500us-capped.uart
+Result: host_elapsed_s=3.98 host_user_s=4.60 host_system_s=0.44 host_cpu=126%
+Scope: aggregate QEMU and test harness process usage, not guest CPU telemetry

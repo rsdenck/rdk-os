@@ -1,0 +1,231 @@
+[run-qemu] Iniciando QEMU virt (máquina: virt, CPU: rv64, SMP: 1, RAM: 256M)
+[run-qemu] Kernel: kernel.bin
+[run-qemu] Pressione Ctrl+A, X para sair do QEMU.
+------------------------------------------------------------
+RDK:M006:MEM:SV39:RECLAIM:OK
+RDK:M006:MEM:SLOT_REUSE:OK
+RDK:M5:LIFECYCLE:OK
+RDK:M006:HEAP:EXIT:OK
+RDK:M5:IPC:QUEUE:OK
+RDK:M5:ep=0x00000047 handle=0x00000001
+RDK:M5:CAP:OK
+RDK:M5:IPC:OK
+RDK:M5:CAP:DENY:OK
+RDK:M006:MEM:BOOT_PAGES=0x00000050
+RDK:PROC:init pid=0x00000045 entry=0x80400000
+RDK:PROC:svc pid=0x00000050 ep_ping=0x0000004c h_recv=0x00000001 h_send=0x00000002
+RDK:PROC:cli pid=0x00000052 h_send=0x00000001 h_nosend=0x00000002 h_recv_pong=0x00000003
+M014:POLICY:init_setup_OK
+RDK:FB:AURORA:OK
++--------------------------------------+
+| RDK AURORA (QEMU RV64 GUEST NATIVE)  |
+| [launcher] files settings ai         |
+| AUTONOMOUS: Repouso                  |
+| SERVICE.STATUS: PENDENTE (aguardando)|
+| PQC: ENFORCED                        |
++--------------------------------------+
+RDK:AURORA:STATE=1 service.status=PENDENTE
++--------------------------------------+
+| RDK AURORA (QEMU RV64 GUEST NATIVE)  |
+| AUTONOMOUS: Executando               |
+| SERVICE.STATUS: OK (observado IPC)   |
+| PQC: ENFORCED                        |
++--------------------------------------+
+RDK:AURORA:STATE=2 service.status=OK origem=IPC_SELFTEST
+RDK:BLOCK:ABSENT
+RDK:NET:VIRTIO:OK
+RDK:BOOT:OK
+RDK:NET:DHCP:DECONFIGURED
+RDK:NET:USER_POLL:OK
+RDK:INIT:modo usuario OK
+RDK:NET:DHCP:BOUND
+RDK:INIT:CAP:INVALID:DENY:OK
+RDK:M006:IPC:WAIT:OK
+RDK:USER:PMP:SYSCALL_DENY:OK
+RDK:PROC:fault pid=0x00000046 cause=0x00000005 addr=0x80400000
+RDK:PROC:fault pid=0x00000047 cause=0x00000007 addr=0x80710000
+RDK:PROC:fault pid=0x00000048 cause=0x00000001 addr=0x8072fffc
+RDK:PROC:fault pid=0x00000049 cause=0x00000005 addr=0x80732000
+RDK:PROC:fault pid=0x0000004a cause=0x00000001 addr=0x80742000
+RDK:PROC:fault pid=0x00000050 cause=0x00000005 addr=0x00000000
+RDK:PROC:fault pid=0x00000051 cause=0x00000005 addr=0x00000000
+RDK:M006:NET:TIMER_POLL:OK
+RDK:M006:IPC:WAKE:OK
+RDK:M006:TIMER:PREEMPT:OK
+RDK:M006:SPIN:STRESS
+RDK:M006:ELF:USER:OK
+RDK:PROC:fault pid=0x0000004b cause=0x00000007 addr=0x80780000
+RDK:M006:ELF:USER:OK
+RDK:PROC:fault pid=0x0000004c cause=0x00000007 addr=0x80791000
+RDK:M006:ELF:USER:OK
+RDK:PROC:fault pid=0x0000004d cause=0x00000001 addr=0x807a1000
+RDK:M006:ELF:USER:OK
+RDK:PROC:fault pid=0x0000004e cause=0x00000001 addr=0x807b2000
+RDK:M006:ELF:USER:OK
+RDK:PROC:fault pid=0x0000004f cause=0x00000005 addr=0x80000000
+RDK:STORAGE:USER:DENY:OK
+RDK:M006:HEAP:U:OK
+RDK:USER:CLI:CAP:USE:OK
+RDK:PROC:exit pid=0x00000054
+RDK:INIT:CAP:DELEGATE:OK
+RDK:INIT:CAP:REVOKE:OK
+RDK:INIT:CAP:DENY:OK
+RDK:M5:SERVICE:RESTART:OK old=0x00000050 new=0x00000055 attempt=0x00000001
+RDK:INIT:SUPERVISED_RESTART:OK
+RDK:INIT:SUPERVISOR:READY
+RDK:M5:SERVICE:RESTART:OK old=0x00000051 new=0x00000056 attempt=0x00000001
+RDK:INIT:SUPERVISED_RESTART:OK
+RDK:INIT:SUPERVISOR:READY
+RDK:PROC:fault pid=0x00000056 cause=0x00000005 addr=0x00000000
+RDK:USER:CLI:CAP:REVOKED:OK
+RDK:USER:CLI:SUPERVISOR:DENY:OK
+RDK:USER:CLI:SEND:OK
+RDK:USER:CLI:DENY:OK
+RDK:INIT:SERVICE:BACKOFF:WAIT
+RDK:USER:SVC:RECV:OK
+RDK:USER:SVC:SEND:OK
+RDK:PROC:fault pid=0x00000055 cause=0x00000005 addr=0x00000000
+RDK:USER:CLI:PONG:OK
+RDK:PROC:exit pid=0x00000052
+RDK:M5:SERVICE:RESTART:OK old=0x00000056 new=0x00000057 attempt=0x00000002
+RDK:INIT:SUPERVISED_RESTART:OK
+RDK:INIT:SUPERVISOR:READY
+RDK:PROC:fault pid=0x00000057 cause=0x00000005 addr=0x00000000
+RDK:INIT:SERVICE:RESTARTS_EXHAUSTED
+RDK:INIT:SUPERVISOR:READY
+RDK:INIT:SERVICE:RESTARTS_EXHAUSTED
+RDK:INIT:SUPERVISOR:READY
+RDK:NET:DIAG
+rx=0x0000005c bad=0x00000000 txsub=0x0000005c txdone=0x0000005b txfull=0x00000000 udprx=0x00000059 udptx=0x00000059 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000000dd ingress=0x0000005c udptxblocked=0x00000000 udprxhighbytes=0x0000056c egresspoll=0x000000dd 
+RDK:NET:DIAG
+rx=0x000000b5 bad=0x00000000 txsub=0x000000b5 txdone=0x000000b4 txfull=0x00000000 udprx=0x000000b2 udptx=0x000000b2 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000141 ingress=0x000000b5 udptxblocked=0x00000000 udprxhighbytes=0x00000570 egresspoll=0x00000141 
+RDK:NET:DIAG
+rx=0x00000110 bad=0x00000000 txsub=0x00000110 txdone=0x0000010f txfull=0x00000000 udprx=0x0000010d udptx=0x0000010d udpfail=0x00000000 rxbudget=0x00000000 polls=0x000001a5 ingress=0x00000110 udptxblocked=0x00000000 udprxhighbytes=0x00000574 egresspoll=0x000001a5 
+RDK:NET:DIAG
+rx=0x00000170 bad=0x00000000 txsub=0x00000170 txdone=0x0000016f txfull=0x00000000 udprx=0x0000016d udptx=0x0000016d udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000209 ingress=0x00000170 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000209 
+RDK:NET:DIAG
+rx=0x000001ce bad=0x00000000 txsub=0x000001ce txdone=0x000001cd txfull=0x00000000 udprx=0x000001cb udptx=0x000001cb udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000026d ingress=0x000001ce udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x0000026d 
+RDK:NET:DIAG
+rx=0x00000221 bad=0x00000000 txsub=0x00000221 txdone=0x00000220 txfull=0x00000000 udprx=0x0000021e udptx=0x0000021e udpfail=0x00000000 rxbudget=0x00000000 polls=0x000002d1 ingress=0x00000221 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000002d1 
+RDK:NET:DIAG
+rx=0x00000282 bad=0x00000000 txsub=0x00000282 txdone=0x00000281 txfull=0x00000000 udprx=0x0000027f udptx=0x0000027f udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000335 ingress=0x00000282 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000335 
+RDK:NET:DIAG
+rx=0x000002e0 bad=0x00000000 txsub=0x000002e0 txdone=0x000002e0 txfull=0x00000000 udprx=0x000002dd udptx=0x000002dd udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000399 ingress=0x000002e0 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000399 
+RDK:NET:DIAG
+rx=0x00000335 bad=0x00000000 txsub=0x00000335 txdone=0x00000334 txfull=0x00000000 udprx=0x00000332 udptx=0x00000332 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000003fd ingress=0x00000335 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000003fd 
+RDK:NET:DIAG
+rx=0x00000396 bad=0x00000000 txsub=0x00000396 txdone=0x00000395 txfull=0x00000000 udprx=0x00000393 udptx=0x00000393 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000461 ingress=0x00000396 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000461 
+RDK:NET:DIAG
+rx=0x000003f6 bad=0x00000000 txsub=0x000003f6 txdone=0x000003f5 txfull=0x00000000 udprx=0x000003f3 udptx=0x000003f3 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000004c5 ingress=0x000003f6 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000004c5 
+RDK:NET:DIAG
+rx=0x00000458 bad=0x00000000 txsub=0x00000458 txdone=0x00000457 txfull=0x00000000 udprx=0x00000455 udptx=0x00000455 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000529 ingress=0x00000458 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000529 
+RDK:NET:DIAG
+rx=0x000004b8 bad=0x00000000 txsub=0x000004b8 txdone=0x000004b7 txfull=0x00000000 udprx=0x000004b5 udptx=0x000004b5 udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000058d ingress=0x000004b8 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x0000058d 
+RDK:NET:DIAG
+rx=0x00000519 bad=0x00000000 txsub=0x00000519 txdone=0x00000518 txfull=0x00000000 udprx=0x00000516 udptx=0x00000516 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000005f1 ingress=0x00000519 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000005f1 
+RDK:NET:DIAG
+rx=0x0000057a bad=0x00000000 txsub=0x0000057a txdone=0x00000579 txfull=0x00000000 udprx=0x00000577 udptx=0x00000577 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000655 ingress=0x0000057a udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000655 
+RDK:NET:DIAG
+rx=0x000005cf bad=0x00000000 txsub=0x000005cf txdone=0x000005ce txfull=0x00000000 udprx=0x000005cc udptx=0x000005cc udpfail=0x00000000 rxbudget=0x00000000 polls=0x000006b9 ingress=0x000005cf udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000006b9 
+RDK:NET:DIAG
+rx=0x0000062a bad=0x00000000 txsub=0x0000062a txdone=0x00000629 txfull=0x00000000 udprx=0x00000627 udptx=0x00000627 udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000071d ingress=0x0000062a udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x0000071d 
+RDK:NET:DIAG
+rx=0x00000689 bad=0x00000000 txsub=0x00000689 txdone=0x00000688 txfull=0x00000000 udprx=0x00000686 udptx=0x00000686 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000781 ingress=0x00000689 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000781 
+RDK:NET:DIAG
+rx=0x000006e7 bad=0x00000000 txsub=0x000006e7 txdone=0x000006e6 txfull=0x00000000 udprx=0x000006e4 udptx=0x000006e4 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000007e5 ingress=0x000006e7 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000007e5 
+RDK:NET:DIAG
+rx=0x00000747 bad=0x00000000 txsub=0x00000747 txdone=0x00000746 txfull=0x00000000 udprx=0x00000744 udptx=0x00000744 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000849 ingress=0x00000747 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000849 
+RDK:NET:DIAG
+rx=0x000007a2 bad=0x00000000 txsub=0x000007a2 txdone=0x000007a1 txfull=0x00000000 udprx=0x0000079f udptx=0x0000079f udpfail=0x00000000 rxbudget=0x00000000 polls=0x000008ad ingress=0x000007a2 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000008ad 
+RDK:NET:DIAG
+rx=0x00000803 bad=0x00000000 txsub=0x00000803 txdone=0x00000802 txfull=0x00000000 udprx=0x00000800 udptx=0x00000800 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000911 ingress=0x00000803 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000911 
+RDK:NET:DIAG
+rx=0x0000085a bad=0x00000000 txsub=0x0000085a txdone=0x00000859 txfull=0x00000000 udprx=0x00000857 udptx=0x00000857 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000975 ingress=0x0000085a udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000975 
+RDK:NET:DIAG
+rx=0x000008b5 bad=0x00000000 txsub=0x000008b5 txdone=0x000008b4 txfull=0x00000000 udprx=0x000008b2 udptx=0x000008b2 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000009d9 ingress=0x000008b5 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000009d9 
+RDK:NET:DIAG
+rx=0x00000915 bad=0x00000000 txsub=0x00000915 txdone=0x00000914 txfull=0x00000000 udprx=0x00000912 udptx=0x00000912 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000a3d ingress=0x00000915 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000a3d 
+RDK:NET:DIAG
+rx=0x0000096d bad=0x00000000 txsub=0x0000096d txdone=0x0000096d txfull=0x00000000 udprx=0x0000096a udptx=0x0000096a udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000aa1 ingress=0x0000096d udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000aa1 
+RDK:NET:DIAG
+rx=0x000009d0 bad=0x00000000 txsub=0x000009d0 txdone=0x000009cf txfull=0x00000000 udprx=0x000009cd udptx=0x000009cd udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000b05 ingress=0x000009d0 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000b05 
+RDK:NET:DIAG
+rx=0x00000a31 bad=0x00000000 txsub=0x00000a31 txdone=0x00000a30 txfull=0x00000000 udprx=0x00000a2e udptx=0x00000a2e udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000b69 ingress=0x00000a31 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000b69 
+RDK:NET:DIAG
+rx=0x00000a83 bad=0x00000000 txsub=0x00000a83 txdone=0x00000a82 txfull=0x00000000 udprx=0x00000a80 udptx=0x00000a80 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000bcd ingress=0x00000a83 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000bcd 
+RDK:NET:DIAG
+rx=0x00000ae5 bad=0x00000000 txsub=0x00000ae5 txdone=0x00000ae4 txfull=0x00000000 udprx=0x00000ae2 udptx=0x00000ae2 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000c31 ingress=0x00000ae5 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000c31 
+RDK:NET:DIAG
+rx=0x00000b49 bad=0x00000000 txsub=0x00000b49 txdone=0x00000b48 txfull=0x00000000 udprx=0x00000b46 udptx=0x00000b46 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000c95 ingress=0x00000b49 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000c95 
+RDK:NET:DIAG
+rx=0x00000b99 bad=0x00000000 txsub=0x00000b99 txdone=0x00000b98 txfull=0x00000000 udprx=0x00000b96 udptx=0x00000b96 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000cf9 ingress=0x00000b99 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000cf9 
+RDK:NET:DIAG
+rx=0x00000bea bad=0x00000000 txsub=0x00000bea txdone=0x00000be9 txfull=0x00000000 udprx=0x00000be7 udptx=0x00000be7 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000d5d ingress=0x00000bea udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000d5d 
+RDK:NET:DIAG
+rx=0x00000c3c bad=0x00000000 txsub=0x00000c3c txdone=0x00000c3b txfull=0x00000000 udprx=0x00000c39 udptx=0x00000c39 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000dc1 ingress=0x00000c3c udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000dc1 
+RDK:NET:DIAG
+rx=0x00000c8c bad=0x00000000 txsub=0x00000c8c txdone=0x00000c8b txfull=0x00000000 udprx=0x00000c89 udptx=0x00000c89 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000e25 ingress=0x00000c8c udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000e25 
+RDK:NET:DIAG
+rx=0x00000ce3 bad=0x00000000 txsub=0x00000ce3 txdone=0x00000ce2 txfull=0x00000000 udprx=0x00000ce0 udptx=0x00000ce0 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000e89 ingress=0x00000ce3 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000e89 
+RDK:NET:DIAG
+rx=0x00000d34 bad=0x00000000 txsub=0x00000d34 txdone=0x00000d33 txfull=0x00000000 udprx=0x00000d31 udptx=0x00000d31 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000eed ingress=0x00000d34 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000eed 
+RDK:NET:DIAG
+rx=0x00000d89 bad=0x00000000 txsub=0x00000d89 txdone=0x00000d88 txfull=0x00000000 udprx=0x00000d86 udptx=0x00000d86 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000f51 ingress=0x00000d89 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000f51 
+RDK:NET:DIAG
+rx=0x00000de5 bad=0x00000000 txsub=0x00000de5 txdone=0x00000de4 txfull=0x00000000 udprx=0x00000de2 udptx=0x00000de2 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00000fb5 ingress=0x00000de5 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00000fb5 
+RDK:NET:DIAG
+rx=0x00000e40 bad=0x00000000 txsub=0x00000e40 txdone=0x00000e3f txfull=0x00000000 udprx=0x00000e3d udptx=0x00000e3d udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001019 ingress=0x00000e40 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001019 
+RDK:NET:DIAG
+rx=0x00000e95 bad=0x00000000 txsub=0x00000e95 txdone=0x00000e94 txfull=0x00000000 udprx=0x00000e92 udptx=0x00000e92 udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000107d ingress=0x00000e95 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x0000107d 
+RDK:NET:DIAG
+rx=0x00000eed bad=0x00000000 txsub=0x00000eed txdone=0x00000eec txfull=0x00000000 udprx=0x00000eea udptx=0x00000eea udpfail=0x00000000 rxbudget=0x00000000 polls=0x000010e1 ingress=0x00000eed udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000010e1 
+RDK:NET:DIAG
+rx=0x00000f46 bad=0x00000000 txsub=0x00000f46 txdone=0x00000f45 txfull=0x00000000 udprx=0x00000f43 udptx=0x00000f43 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001145 ingress=0x00000f46 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001145 
+RDK:NET:DIAG
+rx=0x00000f9f bad=0x00000000 txsub=0x00000f9f txdone=0x00000f9e txfull=0x00000000 udprx=0x00000f9c udptx=0x00000f9c udpfail=0x00000000 rxbudget=0x00000000 polls=0x000011a9 ingress=0x00000f9f udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000011a9 
+RDK:NET:DIAG
+rx=0x00000ffa bad=0x00000000 txsub=0x00000ffa txdone=0x00000ff9 txfull=0x00000000 udprx=0x00000ff7 udptx=0x00000ff7 udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000120d ingress=0x00000ffa udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x0000120d 
+RDK:NET:DIAG
+rx=0x00001057 bad=0x00000000 txsub=0x00001057 txdone=0x00001056 txfull=0x00000000 udprx=0x00001054 udptx=0x00001054 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001271 ingress=0x00001057 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001271 
+RDK:NET:DIAG
+rx=0x000010b6 bad=0x00000000 txsub=0x000010b6 txdone=0x000010b5 txfull=0x00000000 udprx=0x000010b3 udptx=0x000010b3 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000012d5 ingress=0x000010b6 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000012d5 
+RDK:NET:DIAG
+rx=0x0000110c bad=0x00000000 txsub=0x0000110c txdone=0x0000110b txfull=0x00000000 udprx=0x00001109 udptx=0x00001109 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001339 ingress=0x0000110c udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001339 
+RDK:NET:DIAG
+rx=0x00001168 bad=0x00000000 txsub=0x00001168 txdone=0x00001168 txfull=0x00000000 udprx=0x00001165 udptx=0x00001165 udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000139d ingress=0x00001168 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x0000139d 
+RDK:NET:DIAG
+rx=0x000011c2 bad=0x00000000 txsub=0x000011c2 txdone=0x000011c1 txfull=0x00000000 udprx=0x000011bf udptx=0x000011bf udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001401 ingress=0x000011c2 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001401 
+RDK:NET:DIAG
+rx=0x0000121c bad=0x00000000 txsub=0x0000121c txdone=0x0000121b txfull=0x00000000 udprx=0x00001219 udptx=0x00001219 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001465 ingress=0x0000121c udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001465 
+RDK:NET:DIAG
+rx=0x0000126e bad=0x00000000 txsub=0x0000126e txdone=0x0000126d txfull=0x00000000 udprx=0x0000126b udptx=0x0000126b udpfail=0x00000000 rxbudget=0x00000000 polls=0x000014c9 ingress=0x0000126e udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000014c9 
+RDK:NET:DIAG
+rx=0x000012cd bad=0x00000000 txsub=0x000012cd txdone=0x000012cc txfull=0x00000000 udprx=0x000012ca udptx=0x000012ca udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000152d ingress=0x000012cd udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x0000152d 
+RDK:NET:DIAG
+rx=0x0000132a bad=0x00000000 txsub=0x0000132a txdone=0x00001329 txfull=0x00000000 udprx=0x00001327 udptx=0x00001327 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001591 ingress=0x0000132a udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001591 
+RDK:NET:DIAG
+rx=0x00001387 bad=0x00000000 txsub=0x00001387 txdone=0x00001386 txfull=0x00000000 udprx=0x00001384 udptx=0x00001384 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000015f5 ingress=0x00001387 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x000015f5 
+RDK:NET:DIAG
+rx=0x000013e3 bad=0x00000000 txsub=0x000013e3 txdone=0x000013e2 txfull=0x00000000 udprx=0x000013e0 udptx=0x000013e0 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001659 ingress=0x000013e3 udptxblocked=0x00000000 udprxhighbytes=0x00000578 egresspoll=0x00001659 
+RDK:NET:DIAG
+rx=0x0000149a bad=0x00000000 txsub=0x00001442 txdone=0x00001441 txfull=0x00000000 udprx=0x00001497 udptx=0x00001497 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000016bd ingress=0x0000149a udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x000016bd 
+RDK:NET:DIAG
+rx=0x00001562 bad=0x00000000 txsub=0x000014a6 txdone=0x000014a5 txfull=0x00000000 udprx=0x0000155f udptx=0x00001522 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001721 ingress=0x00001562 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x00001721 
+RDK:NET:DIAG
+rx=0x00001628 bad=0x00000000 txsub=0x0000150a txdone=0x00001509 txfull=0x00000000 udprx=0x00001625 udptx=0x00001586 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001785 ingress=0x00001628 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x00001785 
+RDK:NET:DIAG
+rx=0x000016ee bad=0x00000000 txsub=0x0000156e txdone=0x0000156d txfull=0x00000000 udprx=0x000016eb udptx=0x000015ea udpfail=0x00000000 rxbudget=0x00000000 polls=0x000017e9 ingress=0x000016ee udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x000017e9 
+RDK:NET:DIAG
+rx=0x000017b6 bad=0x00000000 txsub=0x000015d2 txdone=0x000015d1 txfull=0x00000000 udprx=0x000017b3 udptx=0x0000164e udpfail=0x00000000 rxbudget=0x00000000 polls=0x0000184d ingress=0x000017b6 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x0000184d 
+RDK:NET:DIAG
+rx=0x00001810 bad=0x00000000 txsub=0x00001636 txdone=0x00001635 txfull=0x00000000 udprx=0x0000180d udptx=0x000016b2 udpfail=0x00000000 rxbudget=0x00000000 polls=0x000018b1 ingress=0x00001810 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x000018b1 
+RDK:NET:DIAG
+rx=0x00001810 bad=0x00000000 txsub=0x0000169a txdone=0x00001699 txfull=0x00000000 udprx=0x0000180d udptx=0x00001716 udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001915 ingress=0x00001810 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x00001915 
+RDK:NET:DIAG
+rx=0x00001810 bad=0x00000000 txsub=0x000016fe txdone=0x000016fd txfull=0x00000000 udprx=0x0000180d udptx=0x0000177a udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001979 ingress=0x00001810 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x00001979 
+RDK:NET:DIAG
+rx=0x00001810 bad=0x00000000 txsub=0x00001762 txdone=0x00001761 txfull=0x00000000 udprx=0x0000180d udptx=0x000017de udpfail=0x00000000 rxbudget=0x00000000 polls=0x000019dd ingress=0x00001810 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x000019dd 
+RDK:NET:DIAG
+rx=0x00001810 bad=0x00000000 txsub=0x000017c6 txdone=0x000017c5 txfull=0x00000000 udprx=0x0000180d udptx=0x0000180d udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001a41 ingress=0x00001810 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x00001a41 
+RDK:NET:DIAG
+rx=0x00001870 bad=0x00000000 txsub=0x0000186c txdone=0x0000186a txfull=0x00000000 udprx=0x0000180d udptx=0x0000180d udpfail=0x00000000 rxbudget=0x00000000 polls=0x00001aa5 ingress=0x00001870 udptxblocked=0x00000000 udprxhighbytes=0x00001480 egresspoll=0x00001aa5 
