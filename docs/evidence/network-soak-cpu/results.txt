@@ -1,0 +1,5 @@
+RDK:NET:LOAD:UDP packets=176144 bytes=123388896 host_rtt_ms_p50=0.22 host_rtt_ms_p95=0.39
+RDK:NET:SOAK:CPU duration_s=60.04 qemu_host_cpu_pct=74.37
+RDK:NET:LOAD:UDP_CONCURRENT clients=8 sent=1024 received=1024 lost=0 bytes_sent=131072 host_rtt_ms_p95=258.04
+RDK:NET:LOAD:TCP sessions=4 bytes=131072
+RDK:NET:TEST:OK: rede no escalonador, DHCPv4, TCP e UDP em IPv4, NDP e UDP em IPv6 link-local, PCIe/xHCI

@@ -81,6 +81,26 @@ def check_udp(endpoint, duration=3):
     print(f"RDK:NET:LOAD:UDP packets={packets} bytes={total_bytes} host_rtt_ms_p50={p50:.2f} host_rtt_ms_p95={p95:.2f}")
 
 
+def process_cpu_ticks(pid):
+    stat = Path(f"/proc/{pid}/stat").read_text()
+    fields = stat[stat.rfind(")") + 2:].split()
+    return int(fields[11]) + int(fields[12])
+
+
+def check_udp_cpu(endpoint, qemu, duration):
+    clock_ticks = os.sysconf("SC_CLK_TCK")
+    cpu_before = process_cpu_ticks(qemu.pid)
+    started = time.monotonic()
+    check_udp(endpoint, duration)
+    elapsed = time.monotonic() - started
+    cpu_after = process_cpu_ticks(qemu.pid)
+    cpu_percent = 100 * (cpu_after - cpu_before) / clock_ticks / elapsed
+    print(
+        f"RDK:NET:SOAK:CPU duration_s={elapsed:.2f} "
+        f"qemu_host_cpu_pct={cpu_percent:.2f}"
+    )
+
+
 def check_parallel(endpoint, sessions=4, size=8192):
     clients = []
     payloads = [bytes((index + offset) & 0xFF for offset in range(size)) for index in range(sessions)]
@@ -292,7 +312,8 @@ def main():
             check_scheduler_trace(log)
             if b"RDK:USB:XHCI:OK" in log.read_bytes():
                 raise RuntimeError("xHCI detectado em uma máquina sem controlador USB")
-            for label, check in (("UDP", lambda endpoint: check_udp(endpoint, args.udp_duration)),
+            for label, check in (("UDP", lambda endpoint: check_udp_cpu(
+                                     endpoint, qemu, args.udp_duration)),
                                  ("UDP concorrente", lambda endpoint: check_concurrent_udp(
                                      endpoint, args.udp_clients, args.udp_packets_per_client,
                                      args.udp_concurrent_timeout)),

@@ -114,6 +114,9 @@ jobs:
           KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-network.py --serial-log idle-proof/stress.uart
           grep -Fq 'RDK:M006:SPIN:STRESS' idle-proof/stress.uart
           ./build.sh
+          python3 scripts/test-network.py --udp-duration 60 --udp-clients 8 --udp-packets-per-client 128 --udp-concurrent-timeout 30 --tcp-sessions 4 --tcp-bytes 32768 --serial-log idle-proof/network-soak.uart > idle-proof/network-soak.results
+          grep -Fq 'RDK:NET:SOAK:CPU duration_s=' idle-proof/network-soak.results
+          grep -Fq 'received=1024 lost=0' idle-proof/network-soak.results
       - name: Preservar a medição de CPU
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -1,0 +1,1 @@
+python3 scripts/test-network.py --udp-duration 60 --udp-clients 8 --udp-packets-per-client 128 --udp-concurrent-timeout 30 --tcp-sessions 4 --tcp-bytes 32768 --serial-log /tmp/m006-network-soak-60s.uart
