@@ -1,9 +1,9 @@
 # M006, soak de armazenamento IPC com 1.024 leituras
 
 - Marco / tarefa: M006, concorrência e carga prolongada do serviço de armazenamento
-- Estado: prova local aprovada em dois boots guest QEMU RV64
+- Estado: prova local e CI completa aprovadas em dois boots guest QEMU RV64
 - Escopo e dependências: sessões IPC de armazenamento, contrapressão, VirtIO Block, DMA, flush e leitura após reinício
-- Commit completo testado: alteração local baseada em `6e95ef7`, ainda aguardando commit e CI
+- Commit completo testado: `12f196f`; CI aprovada no run `50087593153`, [resultado](https://github.com/rsdenck/rdk-os/actions/runs/50087593153)
 - Data da execução: 2026-12-17
 - Ambiente: guest `rdk-kernel` em QEMU RV64 `virt`, 256 MiB, um hart, host Linux no PVE
 - Plataforma, versões, configuração e artefatos: QEMU 7.2.22; kernel SHA-256 `eac2e66473e042d57ef3f86fed07eb03b66a6f81b063e16345be78dffc8ee72e`; UARTs normalizadas para LF com SHA-256 `e37175707eca6ad31d0f074df48812f60ef044f7a5a110332d5cad873d608dcc`; comandos e versões em `m006-storage-ipc-soak/`
