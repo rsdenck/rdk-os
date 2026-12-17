@@ -84,6 +84,8 @@ static mut TIMER_PROOF_EMITTED: bool = false;
 static mut NETWORK_POLL_BUDGET: poll_policy::Budget = poll_policy::Budget::new();
 #[cfg(feature = "storage-irq-selftest")]
 static mut BLOCK_IRQ_PROOF_EMITTED: bool = false;
+#[cfg(feature = "storage-recovery-irq-selftest")]
+static mut STORAGE_IRQ_DEFERRED_PROOF_EMITTED: bool = false;
 #[cfg(feature = "net-irq-selftest")]
 static mut NET_IRQ_PROOF_EMITTED: bool = false;
 
@@ -134,6 +136,15 @@ fn timer_ack_and_rearm() {
     unsafe {
         core::ptr::write_volatile(CLINT_MTIMECMP as *mut u64, now.wrapping_add(quantum));
     }
+}
+
+#[cfg(feature = "storage-recovery-irq-selftest")]
+fn note_storage_irq_deferred_poll() {
+    if unsafe { STORAGE_IRQ_DEFERRED_PROOF_EMITTED } {
+        return;
+    }
+    unsafe { STORAGE_IRQ_DEFERRED_PROOF_EMITTED = true; }
+    uart_write_line("RDK:M006:STORAGE:IRQ:DEFERRED_POLL:OK");
 }
 
 #[inline(always)]
@@ -402,7 +413,13 @@ extern "C" fn kernel_idle_loop() -> ! {
             core::arch::asm!("csrsi mstatus, 8", "wfi", "csrci mstatus, 8", options(nomem, nostack));
         }
         if storage_service::take_interrupt_pending() {
+            #[cfg(feature = "storage-recovery-irq-selftest")]
+            let irq_completed_active = storage_service::take_active_irq_completion();
             storage_service::poll();
+            #[cfg(feature = "storage-recovery-irq-selftest")]
+            if irq_completed_active {
+                note_storage_irq_deferred_poll();
+            }
         }
         net::poll_from_interrupt();
         if let Some(next) = proc::schedule_next(0) {
@@ -980,8 +997,20 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
         }
         net::poll_from_timer();
         let _ = net::take_interrupt_pending();
-        storage_service::poll();
-        let _ = storage_service::take_interrupt_pending();
+        #[cfg(feature = "storage-recovery-irq-selftest")]
+        {
+            let storage_irq_pending = storage_service::take_interrupt_pending();
+            let irq_completed_active = storage_service::take_active_irq_completion();
+            storage_service::poll();
+            if storage_irq_pending && irq_completed_active {
+                note_storage_irq_deferred_poll();
+            }
+        }
+        #[cfg(not(feature = "storage-recovery-irq-selftest"))]
+        {
+            storage_service::poll();
+            let _ = storage_service::take_interrupt_pending();
+        }
         let pid = proc::current_pid();
         if pid != 0 {
             proc::proc_set_state(pid, ProcState::Ready);

@@ -42,12 +42,19 @@ def boot(name, disk, marker):
         process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
         try:
             deadline = time.monotonic() + 30
+            runtime_markers = []
+            if os.environ.get('RDK_EXPECT_STORAGE_IRQ') == '1':
+                runtime_markers = [
+                    b'RDK:M006:STORAGE:IRQ:DEFERRED_POLL:OK',
+                    b'RDK:STORAGE:PEER:CONCURRENT:OK',
+                ]
             while time.monotonic() < deadline:
                 data = log.read_bytes()
                 if (b'RDK:STORAGE:USER:FAIL' in data or b'RDK:BOOT:PANIC' in data
                         or b'panicked' in data or process.poll() is not None):
                     raise RuntimeError(f'{name} failed; see {log}')
-                if marker in data and b'RDK:BOOT:OK' in data:
+                if (marker in data and b'RDK:BOOT:OK' in data
+                        and all(required in data for required in runtime_markers)):
                     break
                 time.sleep(.05)
             else:
@@ -65,6 +72,10 @@ def boot(name, disk, marker):
     for expected in expected_markers:
         if f'RDK:STORAGE:RECOVERY:{expected}:OK'.encode() not in data:
             raise RuntimeError(f'missing recovery marker {expected} in {log}')
+    if os.environ.get('RDK_EXPECT_STORAGE_IRQ') == '1':
+        marker = b'RDK:M006:STORAGE:IRQ:DEFERRED_POLL:OK'
+        if marker not in data:
+            raise RuntimeError(f'missing storage IRQ deferred poll marker in {log}')
     print('RDK:STORAGE:RECOVERY:TEST:OK', name)
 
 

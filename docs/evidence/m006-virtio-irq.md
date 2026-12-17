@@ -26,10 +26,13 @@ contexto M-mode do hart 0, prioridade, enable, threshold e claim/complete.
 
 O serviço de armazenamento assíncrono e o driver VirtIO Net habilitam
 notificações de fila e o roteador habilita `mie.MEIE`. O autoteste síncrono
-de Block e o harness destrutivo de recuperação usam polling, mantêm
-notificações mascaradas e não registram a fonte IRQ do Block. O harness de
-recuperação chama o poll de forma explícita. O serviço assíncrono em perfil
-normal mantém IRQ ativa e é validado separadamente.
+de Block mantém notificações mascaradas. A matriz destrutiva de recuperação
+também usa polling explícito enquanto exercita falhas injetadas antes de
+habilitar interrupções globais. O perfil `storage-recovery-irq-selftest`
+habilita depois o PLIC e notificações da fila; o harness exige IRQ recebida
+com DMA ativo, poll adiado e sucesso do cliente runtime. Oito boots locais
+passaram. Cada falha injetada ainda não é exercitada via IRQ. O serviço
+assíncrono normal mantém IRQ ativa.
 O trap externo faz
 claim, lê e reconhece o status MMIO, registra a origem e faz complete no PLIC.
 Ele não inspeciona o ring DMA, não

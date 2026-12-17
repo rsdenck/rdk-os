@@ -414,6 +414,23 @@ pub fn irq_source() -> Option<u32> {
     unsafe { IRQ_SOURCE }
 }
 
+#[cfg(feature = "storage-recovery-irq-selftest")]
+pub fn enable_runtime_irq() -> bool {
+    unsafe {
+        let Some(device) = (&mut *(&raw mut DEVICE)).as_mut() else {
+            return false;
+        };
+        let q = &raw mut DMA;
+        ptr::addr_of_mut!((*q).avail.flags).write_volatile(0);
+        fence();
+        let Some(source) = crate::plic::enable_virtio_mmio(device.base) else {
+            return false;
+        };
+        IRQ_SOURCE = Some(source);
+        true
+    }
+}
+
 pub fn read_sector(sector: u64, bytes: &mut [u8; 512]) -> Result<(), ()> {
     unsafe {
         let device = (&mut *(&raw mut DEVICE)).as_mut().ok_or(())?;

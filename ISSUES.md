@@ -228,8 +228,12 @@ privada e seleção circular; um DMA ativo. PoC com dois processos, QueueFull,
 injetado seguido de reset e retomada passou localmente. Não há repetição
 automática de escrita incerta. Reset exige confirmação antes de reutilizar
 DMA; limite de três recuperações por boot. Ver docs/storage-ipc.md.
-Pendentes: IRQ, sessões dinâmicas, reset recusado/orçamento esgotado e
-revogação em voo sob injeção de falhas. Não declarar recuperação completa.
+O perfil combinado mantém a matriz determinística em polling e depois habilita
+IRQ para operação IPC runtime. Oito boots validaram IRQ real com DMA ativo,
+poll adiado e cliente concorrente após a matriz. As falhas injetadas ainda não
+rodam pelo caminho IRQ. Pendentes: sessões dinâmicas, concorrência SMP, storm,
+hotplug e hardware/PVE. Ver `docs/evidence/m006-storage-recovery-irq.md`.
+Não declarar recuperação completa.
 
 ### M006: matriz de recuperação com falhas injetadas
 
@@ -238,8 +242,11 @@ fila, saída durante DMA, conclusão malformada, escrita e flush incertos sem
 replay, descarte de montagem, orçamento esgotado, drenagem offline e reset
 recusado sem nova submissão DMA. Logs com causa/operação/recuperações.
 Encerramento do cliente passa a liberar sessão/endpoint após conclusão segura.
-Regressão integrada à CI; política em docs/storage-ipc.md. Hardware/PVE, IRQ,
-SMP, hotplug e administração de saúde/reset por IPC seguem pendentes.
+O perfil IRQ combinado validou oito boots após a matriz de falhas, mantendo o
+polling durante injeções e exigindo IRQ real com operação ativa no cliente
+runtime. Regressão integrada à CI; política em docs/storage-ipc.md. Hardware/PVE,
+storm, SMP, hotplug, sessões dinâmicas e administração de saúde/reset por IPC
+seguem pendentes.
 A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
 
 CI da matriz de recuperação aprovada para `d264de1`: [49148888958](https://github.com/rsdenck/rdk-os/actions/runs/49148888958), incluindo Rust, boot/rede/armazenamento e Aurora host.

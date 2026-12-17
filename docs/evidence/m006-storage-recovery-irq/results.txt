@@ -1,0 +1,8 @@
+Perfil: storage-recovery-irq-selftest
+Repeticoes: 8 boots, cada um com disco raw descartavel assinado de 4 MiB
+Resultado: 8 de 8 suites de recuperacao passaram
+Resultado IRQ: 8 de 8 boots emitiram RDK:M006:STORAGE:IRQ:DEFERRED_POLL:OK
+Resultado cliente: 8 de 8 boots emitiram RDK:STORAGE:PEER:CONCURRENT:OK
+Build normal: ./build.sh
+Boot normal: ./test-boot.sh 10 passou
+Testes Rust kernel: 19 passaram

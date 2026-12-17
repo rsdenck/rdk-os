@@ -177,6 +177,8 @@ mod runtime {
     static mut OFFLINE: bool = false;
     static mut FAULT_INJECTED: bool = false;
     static mut INTERRUPT_PENDING: bool = false;
+    #[cfg(feature = "storage-recovery-irq-selftest")]
+    static mut IRQ_COMPLETION_PENDING: bool = false;
     #[cfg(feature = "storage-recovery-selftest")]
     static mut TRACE_RECOVERY_ENDPOINT: u32 = 0;
 
@@ -194,7 +196,22 @@ mod runtime {
 
     /// Defer storage work after acknowledging a device interrupt.
     pub fn notify_interrupt() {
-        unsafe { INTERRUPT_PENDING = true; }
+        unsafe {
+            INTERRUPT_PENDING = true;
+            #[cfg(feature = "storage-recovery-irq-selftest")]
+            if (&raw const ACTIVE).read().is_some() {
+                IRQ_COMPLETION_PENDING = true;
+            }
+        }
+    }
+
+    #[cfg(feature = "storage-recovery-irq-selftest")]
+    pub fn take_active_irq_completion() -> bool {
+        unsafe {
+            let pending = IRQ_COMPLETION_PENDING;
+            IRQ_COMPLETION_PENDING = false;
+            pending
+        }
     }
 
     pub fn take_interrupt_pending() -> bool {
@@ -753,6 +770,11 @@ mod runtime {
             RECOVERIES = 0;
             submit(endpoint, client, h, 15, &read).unwrap();
             assert_eq!(drain(endpoint).len, 81);
+            #[cfg(feature = "storage-recovery-irq-selftest")]
+            {
+                assert!(disk::enable_runtime_irq());
+                crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:IRQ:ENABLED:OK");
+            }
             proc::proc_get_mut(client)
                 .unwrap()
                 .handle_table
