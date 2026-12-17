@@ -955,9 +955,10 @@ A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
 O perfil `RDK_STORAGE_SOAK_ROUNDS` aceita 1.024 ou 10.000 leituras por guest.
 Uma execução local QEMU RV64 completou 10.000 leituras em cada um de dois
 boots, verificou contrapressão, write/flush/read, conteúdo no host, leitura
-após reinício e zero páginas vivas ao fim. A CI completa mantém o perfil de
-1.024 leituras para limitar a duração da suíte. Soak de horas e homologação
-PVE seguem pendentes. Ver
+após reinício e zero páginas vivas ao fim. A CI completa do commit `96d5f9d`
+passou no [run `50121649434`](https://github.com/rsdenck/rdk-os/actions/runs/50121649434)
+com o perfil de 1.024 leituras, que limita a duração da suíte. Soak de horas e
+homologação PVE em VM dedicada seguem pendentes. Ver
 [evidência do soak de 10.000 leituras](docs/evidence/m006-storage-ipc-soak-10000.md).
 
 Na recuperação, o driver relê a capacidade com ConfigGeneration antes de

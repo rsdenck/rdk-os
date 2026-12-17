@@ -3,7 +3,7 @@
 - Marco / tarefa: M006, carga ampliada e persistência do serviço IPC de armazenamento
 - Estado: prova local aprovada em dois boots QEMU RV64
 - Escopo e dependências: cliente U-mode, IPC, contrapressão, VirtIO Block, DMA, flush e persistência
-- Commit completo testado: alterações locais baseadas em `1660cf7`; perfil CI de 1.024 leituras aprovado no run `50087593153`
+- Commit completo testado: `96d5f9d`; CI completa aprovada no [run `50121649434`](https://github.com/rsdenck/rdk-os/actions/runs/50121649434), com perfil de 1.024 leituras
 - Data da execução: 2026-12-17
 - Ambiente: guest `rdk-kernel` em QEMU RV64 `virt`, 256 MiB, um hart, host Linux no PVE
 - Plataforma, versões, configuração e artefatos: QEMU 7.2.22; 10.000 leituras por guest; kernel SHA-256 `e2c506736945a59fe5e115ae03508bb220d5f351c3a18063a2df42cbfc61ebe9`; UARTs normalizadas para LF com SHA-256 `8ee87c1a03365ec6bea5e4a98b8e847b21dcf59c3469b2eea30e6c55d354f9ef`; duração e CPU do processo QEMU em arquivos `*.cpu.txt`; contagem, versões e comandos em `m006-storage-ipc-soak-10000/`
@@ -51,5 +51,6 @@ decorrido em cada guest.
 
 - O workload cobre 20.000 leituras em dois guests. Soak contínuo de horas segue sem teste.
 - A persistência é lógica em QEMU com cache writeback e flush VirtIO. Não prova perda real de energia, defeito físico, outras controladoras, SMP ou hardware PVE.
+- A CI exercita o perfil de 1.024 leituras. O perfil ampliado de 10.000 leituras por guest foi executado localmente no PVE host, não em VM dedicada.
 - Issue #14 e M006 permanecem abertos. Ainda faltam soak de horas, falhas físicas de flush, sessões dinâmicas e homologação PVE dedicada.
 - Decisão: carga ampliada, contrapressão, recuperação e persistência entre dois boots validadas no perfil QEMU RV64.
