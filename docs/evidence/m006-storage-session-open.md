@@ -1,9 +1,9 @@
 # M006, esgotamento seguro de sessões IPC de armazenamento
 
 - Marco / tarefa: M006, abertura e limite de sessões do serviço de armazenamento
-- Estado: Validado localmente no guest QEMU
+- Estado: Validado localmente no guest QEMU; CI apontou e está recebendo correção no caminho do kernel de teste
 - Escopo e dependências: processo, handles, IPC e serviço kernel de armazenamento
-- Commit completo testado: alterações locais ainda não commitadas
+- Commit do teste: `4dead48`; CI `49955795594` identificou falha no harness, não na PoC
 - Data da execução: 2026-12-16
 - Ambiente: guest `rdk-kernel` em QEMU RV64 `virt`
 - Plataforma, versões, configuração e artefatos: 256 MiB, um hart, sem rede, SHA-256 do kernel no arquivo `m006-storage-session-open/kernel.sha256`; SHA-256 da UART `29bfb4f894647e6f5f6574d09015bd8e320831ea753a8658d52601e760e55726`
@@ -49,5 +49,8 @@ limpas antes de continuar o boot.
   alocação dinâmica continuam pendentes.
 - O teste exercita a capacidade e rollback no perfil QEMU, mas não cobre SMP,
   hotplug nem concorrência entre harts.
-- A CI desta revisão ainda precisa executar o novo perfil.
+- O primeiro CI executou o kernel de release empacotado por causa da variável
+  `KERNEL_BIN` definida no job, em vez do binário especializado recém-compilado.
+  A etapa agora seleciona explicitamente `kernel.bin`; a revisão corrigida ainda
+  precisa passar no CI.
 - Decisão: subentrega validada localmente, M006 e issue #14 permanecem abertos.

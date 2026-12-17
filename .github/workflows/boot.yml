@@ -137,7 +137,7 @@ jobs:
       - name: Validar I/O em disco descartável
         run: |
           RDK_STORAGE_SESSION_SELFTEST=1 ./build.sh
-          ./test-boot.sh 10
+          KERNEL_BIN="$PWD/kernel.bin" ./test-boot.sh 10
           grep -Fq 'RDK:M006:STORAGE:SESSIONS:FULL:SAFE:OK' boot.log
           grep -Fq 'RDK:M006:STORAGE:SESSIONS:ROLLBACK:OK' boot.log
           mkdir -p block-proof/session-open
