@@ -1,9 +1,9 @@
 # M006, abertura segura de sessão de armazenamento
 
 - Marco / tarefa: M006, falhas de capacidade no serviço IPC de armazenamento
-- Estado: Implementado e validado parcialmente em host e guest QEMU; CI corretiva em execução
+- Estado: Implementado e validado parcialmente em host, guest QEMU e CI
 - Escopo e dependências: kernel, tabela de processos, endpoints IPC e serviço de armazenamento
-- Commit de implementação: `c1824ba`; a CI desse commit revelou dois chamadores de teste ainda usando o contrato anterior
+- Commits completos testados: `c1824ba` altera o contrato e `4b179a7` atualiza os chamadores do perfil de recuperação
 - Data da execução: 2026-12-16
 - Ambiente: testes Rust no host e guest RV64 em QEMU virt
 - Plataforma, versões, configuração e artefatos: build normal, sem disco de escrita; log de boot `boot.log`
@@ -50,7 +50,9 @@ reserva do slot e a instalação do handle no perfil atual.
 - Oito repetições da suíte de recuperação passaram em QEMU RV64 com disco
   descartável. UART e hash estão em `recovery/`.
 - A CI `49948296937` revelou os dois chamadores desatualizados do perfil de
-  recuperação antes de executar a suíte. Eles foram corrigidos localmente e as
-  oito repetições passaram. A CI corretiva está pendente.
+  recuperação antes de executar a suíte. Eles foram corrigidos em `4b179a7`;
+  oito repetições passaram localmente e a CI completa
+  [49949775503](https://github.com/rsdenck/rdk-os/actions/runs/49949775503)
+  passou nos jobs Rust, RV64, AArch64 e Aurora host.
 - Decisão: melhoria parcial de robustez, não conclui a pendência de sessões
   dinâmicas nem o M006.
