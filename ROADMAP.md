@@ -925,6 +925,9 @@ DMA; limite de três recuperações por boot. Ver docs/storage-ipc.md.
 Pendentes naquele ponto: IRQ, sessões dinâmicas, reset recusado/orçamento
 esgotado e revogação em voo sob injeção de falhas. As provas posteriores de
 IRQ estão registradas na seção abaixo. Não declarar recuperação completa.
+A abertura interna agora retorna erro tipado e reverte endpoint se falhar ao
+instalar o handle, mas mantém quatro slots fixos. A exaustão ainda precisa de
+injeção no guest. Ver [evidência de abertura](docs/evidence/m006-storage-open.md).
 
 ### M006: matriz de recuperação com falhas injetadas
 

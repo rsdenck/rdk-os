@@ -47,6 +47,12 @@ entre sessões prontas evita monopolização. O dispositivo mantém um DMA ativo
 a concorrência entre clientes é multiplexada, sem paralelismo de comandos de
 hardware. Ordem por sessão é preservada. Flush é serializado no dispositivo.
 
+A abertura interna retorna erro tipado para cliente inexistente, slots cheios,
+falta de endpoint ou tabela de handles cheia. Se o endpoint for criado e a
+instalação do handle falhar, o endpoint é fechado antes do retorno. O limite de
+quatro slots permanece fixo, e a abertura dinâmica por clientes ainda não foi
+implementada. Ver [evidência de abertura](evidence/m006-storage-open.md).
+
 Os direitos são conferidos novamente ao retirar o pedido da fila e antes de
 entregar dados da leitura. As capabilities continuam ligadas ao PID e endpoint.
 

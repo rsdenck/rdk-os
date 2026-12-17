@@ -7,6 +7,11 @@ pub const OP_READ: u8 = 1;
 pub const OP_WRITE: u8 = 2;
 pub const OP_FLUSH: u8 = 3;
 pub const REQUEST_LEN: usize = 16;
+pub const MAX_SESSIONS: usize = 4;
+
+fn free_session_slot(occupied: &[bool; MAX_SESSIONS]) -> Option<usize> {
+    occupied.iter().position(|is_occupied| !is_occupied)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestMessage {
@@ -112,13 +117,31 @@ mod tests {
         b[3] = 1;
         assert_eq!(RequestMessage::decode(&b), Err(Denial::Malformed));
     }
+
+    #[test]
+    fn session_capacity_exhaustion_is_reported_without_overflow() {
+        let all_free = [false; MAX_SESSIONS];
+        assert_eq!(free_session_slot(&all_free), Some(0));
+
+        let mut partially_used = [true; MAX_SESSIONS];
+        partially_used[2] = false;
+        assert_eq!(free_session_slot(&partially_used), Some(2));
+        assert_eq!(free_session_slot(&[true; MAX_SESSIONS]), None);
+    }
 }
 
 #[cfg(not(test))]
 mod runtime {
     use super::*;
     use crate::{ipc, proc};
-    const SLOTS: usize = 4;
+    const SLOTS: usize = MAX_SESSIONS;
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum OpenError {
+        SessionsFull,
+        ClientNotFound,
+        EndpointUnavailable,
+        HandleTableFull,
+    }
     #[derive(Clone, Copy)]
     struct Session {
         endpoint: u32,
@@ -181,32 +204,33 @@ mod runtime {
             pending
         }
     }
-    pub fn open(owner: u32, client: u32) -> u32 {
+    pub fn open(owner: u32, client: u32) -> Result<u32, OpenError> {
         unsafe {
             let sessions = &mut *(&raw mut SESSIONS);
-            let slot = sessions
-                .iter()
-                .position(|s| s.endpoint == 0)
-                .expect("storage session capacity");
-            let endpoint =
-                ipc::create_endpoint("storage-session", owner, 1).expect("storage endpoint");
-            let handle = proc::proc_get_mut(client)
-                .unwrap()
-                .handle_table
-                .add(proc::Handle {
+            let occupied = core::array::from_fn(|index| sessions[index].endpoint != 0);
+            let slot = free_session_slot(&occupied).ok_or(OpenError::SessionsFull)?;
+            if proc::proc_get(client).is_none() {
+                return Err(OpenError::ClientNotFound);
+            }
+            let endpoint = ipc::create_endpoint("storage-session", owner, 1)
+                .ok_or(OpenError::EndpointUnavailable)?;
+            let Some(handle) = proc::proc_get_mut(client)
+                .and_then(|process| process.handle_table.add(proc::Handle {
                     id: 0,
                     endpoint_id: endpoint,
                     owner_pid: client,
                     rights: 4 | 8 | 1,
-                })
-                .expect("storage handle");
+                })) else {
+                    let _ = ipc::close_owned(endpoint, owner);
+                    return Err(OpenError::HandleTableFull);
+                };
             sessions[slot] = Session {
                 endpoint,
                 pid: client,
                 owner,
                 ..Session::EMPTY
             };
-            handle
+            Ok(handle)
         }
     }
     pub fn handles(endpoint: u32) -> bool {

@@ -815,13 +815,13 @@ pub extern "C" fn rust_main(dtb_address: usize) -> ! {
     proc_get_mut(cli_pid).expect("cli process").tf.a4 = cli_cap_recv as usize;
     proc_get_mut(cli_pid).expect("cli process").tf.a5 = cli_cap_ack as usize;
     let peer_pid = proc_create().expect("storage peer");
-    let peer_handle = storage_service::open(init_pid, peer_pid);
+    let peer_handle = storage_service::open(init_pid, peer_pid).expect("open peer storage session");
     let peer_code = unsafe { linked_image(&raw const user_storage_peer_start, &raw const user_storage_peer_end) };
     prepare_dynamic(peer_pid, peer_code, [peer_handle as usize, 0, 0]).expect("boot process frames");
     uart_write_str("RDK:M006:MEM:BOOT_PAGES=");
     uart_write_hex(mem::allocated_pages_count());
     uart_write_line("");
-    let storage_handle = storage_service::open(init_pid, cli_pid);
+    let storage_handle = storage_service::open(init_pid, cli_pid).expect("open client storage session");
     proc_get_mut(cli_pid).expect("cli process").tf.a6 = storage_handle as usize;
     #[cfg(feature = "storage-selftest")]
     { let h = storage_service::test_write_handle(cli_pid);
