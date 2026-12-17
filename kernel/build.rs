@@ -1,4 +1,4 @@
-// build.rs — Compila o código de inicialização em assembly (start.S)
+// build.rs: Compila o código de inicialização em assembly (start.S)
 // e o vincula ao kernel.
 
 fn main() {
@@ -37,8 +37,15 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed={source}");
         let object = out_dir.join(format!("{name}.o"));
-        let status = std::process::Command::new(&assembler)
-            .args(["-march=rv64gc", "-mabi=lp64d", "-o"])
+        let mut command = std::process::Command::new(&assembler);
+        command.args(["-march=rv64gc", "-mabi=lp64d"]);
+        if name == "storage_peer"
+            && std::env::var_os("CARGO_FEATURE_STORAGE_SOAK_SELFTEST").is_some()
+        {
+            command.arg("--defsym=RDK_STORAGE_PEER_ROUNDS=1024");
+        }
+        let status = command
+            .arg("-o")
             .arg(&object)
             .arg(source)
             .status()

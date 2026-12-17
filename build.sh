@@ -35,6 +35,8 @@ echo "[build] Compilando kernel para $TARGET (release)..."
     cargo build --locked --release --target "$TARGET" --features storage-recovery-selftest
   elif [[ "${RDK_STORAGE_SELFTEST:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features storage-selftest
+  elif [[ "${RDK_STORAGE_SOAK_SELFTEST:-0}" == 1 ]]; then
+    cargo build --locked --release --target "$TARGET" --features storage-soak-selftest
   elif [[ "${RDK_BLOCK_SELFTEST:-0}" == 1 ]]; then
     cargo build --locked --release --target "$TARGET" --features block-selftest
   else

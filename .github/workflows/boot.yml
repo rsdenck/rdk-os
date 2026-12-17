@@ -154,6 +154,8 @@ jobs:
           RDK_EXPECT_STORAGE_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-ipc.py --output-dir block-proof/ipc-irq
           RDK_STORAGE_SELFTEST=1 ./build.sh
           KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-ipc.py --output-dir block-proof/ipc-rw
+          RDK_STORAGE_SOAK_SELFTEST=1 ./build.sh
+          RDK_EXPECT_STORAGE_SOAK=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-ipc.py --output-dir block-proof/ipc-soak
           RDK_STORAGE_RECOVERY_IRQ_SELFTEST=1 ./build.sh
           RDK_EXPECT_STORAGE_IRQ=1 KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-storage-recovery.py --output-dir block-proof/recovery --repeat 8
           ./build.sh

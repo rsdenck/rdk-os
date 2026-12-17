@@ -7,7 +7,11 @@
 user_storage_peer_start:
     addi sp, sp, -192
     mv s0, a0
+.ifdef RDK_STORAGE_PEER_ROUNDS
+    li s1, RDK_STORAGE_PEER_ROUNDS
+.else
     li s1, 40
+.endif
 peer_loop:
     li t0, 1
     sd t0, 0(sp)
@@ -46,6 +50,13 @@ peer_success:
     bnez t0, peer_fail
     addi s1, s1, -1
     bnez s1, peer_loop
+.ifdef RDK_STORAGE_PEER_ROUNDS
+    lla a0, peer_soak_ok
+    lla a1, peer_soak_ok_end
+    sub a1, a1, a0
+    li a7, 1
+    ecall
+.endif
     lla a0, peer_ok
     lla a1, peer_ok_end
     sub a1, a1, a0
@@ -64,6 +75,10 @@ peer_exit:
     j peer_exit
 peer_ok: .ascii "RDK:STORAGE:PEER:CONCURRENT:OK\r\n"
 peer_ok_end:
+.ifdef RDK_STORAGE_PEER_ROUNDS
+peer_soak_ok: .ascii "RDK:STORAGE:PEER:SOAK:1024:OK\r\n"
+peer_soak_ok_end:
+.endif
 peer_bad: .ascii "RDK:STORAGE:USER:FAIL:PEER\r\n"
 peer_bad_end:
 user_storage_peer_end:
