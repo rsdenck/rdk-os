@@ -76,7 +76,11 @@ peer_exit:
 peer_ok: .ascii "RDK:STORAGE:PEER:CONCURRENT:OK\r\n"
 peer_ok_end:
 .ifdef RDK_STORAGE_PEER_ROUNDS
+.if RDK_STORAGE_PEER_ROUNDS == 10000
+peer_soak_ok: .ascii "RDK:STORAGE:PEER:SOAK:10000:OK\r\n"
+.else
 peer_soak_ok: .ascii "RDK:STORAGE:PEER:SOAK:1024:OK\r\n"
+.endif
 peer_soak_ok_end:
 .endif
 peer_bad: .ascii "RDK:STORAGE:USER:FAIL:PEER\r\n"

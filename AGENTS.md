@@ -72,6 +72,13 @@ até três recuperações por boot. A suíte de recuperação cobre reset recusa
 orçamento esgotado. IRQ de dispositivo, abertura dinâmica de sessão, hotplug
 e operação prolongada continuam pendentes.
 
+`RDK_STORAGE_SOAK_SELFTEST=1 ./build.sh` configura o peer para 1.024 leituras
+por guest por padrão. `RDK_STORAGE_SOAK_ROUNDS` aceita 1.024 ou 10.000.
+`scripts/test-storage-ipc.py --timeout-seconds N` executa dois boots na mesma
+imagem descartável, valida persistência e registra a CPU do processo QEMU no
+host em arquivos `.cpu.txt`. A CI usa 1.024 leituras; a prova local de 10.000
+leituras por guest está em `docs/evidence/m006-storage-ipc-soak-10000.md`.
+
 ## Suíte de recuperação
 
 `RDK_STORAGE_RECOVERY_SELFTEST=1 ./build.sh` +

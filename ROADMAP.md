@@ -320,6 +320,11 @@ rdk-os/
   wake por mensagem, wake no fechamento e progresso do supervisor em QEMU.
 - [x] Validar DHCPv4, TCP/UDP IPv4, NDP/UDP IPv6 e xHCI com uma tarefa U-mode
   sem yield ativa; polling VirtIO limitado é acionado pelo timer.
+- [x] Executar soak QEMU de UDP por 300 segundos com RTT observado e 10.000
+  leituras IPC de armazenamento por guest. Registrar contrapressão, CPU do
+  processo QEMU no host e páginas livres após o workload. A CPU registrada não
+  é CPU guest. Ver [soak de rede](docs/evidence/m006-network-soak-300s.md) e
+  [soak de armazenamento](docs/evidence/m006-storage-ipc-soak-10000.md).
 - [ ] Medir tráfego sustentado, latência e interrupções de rede e armazenamento
   sob carga preemptiva; homologar também o driver de armazenamento.
 - [x] Medir carga de rede por 30 segundos em QEMU RV64, incluindo quatro
@@ -944,6 +949,16 @@ Encerramento do cliente passa a liberar sessão/endpoint após conclusão segura
 Regressão integrada à CI; política em docs/storage-ipc.md. Hardware/PVE, IRQ,
 SMP, hotplug e administração de saúde/reset por IPC seguem pendentes.
 A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
+
+### M006: soak ampliado de armazenamento IPC
+
+O perfil `RDK_STORAGE_SOAK_ROUNDS` aceita 1.024 ou 10.000 leituras por guest.
+Uma execução local QEMU RV64 completou 10.000 leituras em cada um de dois
+boots, verificou contrapressão, write/flush/read, conteúdo no host, leitura
+após reinício e zero páginas vivas ao fim. A CI completa mantém o perfil de
+1.024 leituras para limitar a duração da suíte. Soak de horas e homologação
+PVE seguem pendentes. Ver
+[evidência do soak de 10.000 leituras](docs/evidence/m006-storage-ipc-soak-10000.md).
 
 Na recuperação, o driver relê a capacidade com ConfigGeneration antes de
 reinstanciar a fila. O pedido FLUSH é recusado localmente se a feature não foi

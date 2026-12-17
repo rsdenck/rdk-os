@@ -4,6 +4,7 @@
 fn main() {
     println!("cargo:rerun-if-env-changed=RDK_AS");
     println!("cargo:rerun-if-env-changed=RISCV_AS");
+    println!("cargo:rerun-if-env-changed=RDK_STORAGE_SOAK_ROUNDS");
 
     // Linker scripts are passed through rustflags, outside Cargo's source
     // dependency graph. Track and fingerprint the script so an incremental
@@ -42,7 +43,15 @@ fn main() {
         if name == "storage_peer"
             && std::env::var_os("CARGO_FEATURE_STORAGE_SOAK_SELFTEST").is_some()
         {
-            command.arg("--defsym=RDK_STORAGE_PEER_ROUNDS=1024");
+            let rounds = std::env::var("RDK_STORAGE_SOAK_ROUNDS")
+                .unwrap_or_else(|_| "1024".to_owned())
+                .parse::<u32>()
+                .expect("RDK_STORAGE_SOAK_ROUNDS precisa ser inteiro");
+            assert!(
+                rounds == 1024 || rounds == 10_000,
+                "RDK_STORAGE_SOAK_ROUNDS aceita 1024 ou 10000"
+            );
+            command.arg(format!("--defsym=RDK_STORAGE_PEER_ROUNDS={rounds}"));
         }
         let status = command
             .arg("-o")

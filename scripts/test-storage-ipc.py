@@ -10,14 +10,27 @@ import time
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output-dir', type=Path, required=True)
+parser.add_argument('--timeout-seconds', type=int, default=20)
 args = parser.parse_args()
+if not 1 <= args.timeout_seconds <= 3600:
+    parser.error('--timeout-seconds precisa estar entre 1 e 3600')
 args.output_dir.mkdir(parents=True, exist_ok=True)
 expect_kernel_irq = os.environ.get('RDK_EXPECT_STORAGE_IRQ') == '1'
 expect_storage_soak = os.environ.get('RDK_EXPECT_STORAGE_SOAK') == '1'
+storage_soak_rounds = int(os.environ.get('RDK_STORAGE_SOAK_ROUNDS', '1024'))
 kernel = Path(os.environ.get('KERNEL_BIN', 'kernel.bin')).resolve()
 (args.output_dir / 'kernel.sha256').write_text(hashlib.sha256(kernel.read_bytes()).hexdigest()+'\n')
 (args.output_dir / 'qemu-version.txt').write_bytes(subprocess.check_output(['qemu-system-riscv64','--version']))
+if expect_storage_soak:
+    (args.output_dir / 'storage-soak-rounds.txt').write_text(f'{storage_soak_rounds}\n')
 pattern = bytes((i * 37) & 255 for i in range(512))
+clock_ticks = os.sysconf('SC_CLK_TCK')
+
+def qemu_cpu_ticks(pid):
+    stat = Path(f'/proc/{pid}/stat').read_text()
+    fields = stat[stat.rfind(')') + 2:].split()
+    return int(fields[11]) + int(fields[12])
+
 with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
     disk = Path(directory) / 'test.raw'
     with disk.open('wb') as stream:
@@ -29,8 +42,10 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
         (args.output_dir / (name+'.command.txt')).write_text(repr(command)+'\n')
         with log.open('wb') as output:
             process = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT)
+            started = time.monotonic()
+            cpu_before = qemu_cpu_ticks(process.pid)
             try:
-                deadline = time.monotonic()+20
+                deadline = time.monotonic()+args.timeout_seconds
                 while time.monotonic()<deadline:
                     data = log.read_bytes()
                     if b'RDK:STORAGE:USER:FAIL' in data or process.poll() is not None:
@@ -42,8 +57,17 @@ with tempfile.TemporaryDirectory(prefix='rdk-io-') as directory:
                     if expect_kernel_irq:
                         proofs.append(b'RDK:M006:IRQ:VIRTIO_BLOCK:KERNEL:OK')
                     if expect_storage_soak:
-                        proofs.append(b'RDK:STORAGE:PEER:SOAK:1024:OK')
+                        proofs.append(f'RDK:STORAGE:PEER:SOAK:{storage_soak_rounds}:OK'.encode())
                     if all(proof in data for proof in proofs):
+                        elapsed = time.monotonic() - started
+                        cpu_after = qemu_cpu_ticks(process.pid)
+                        cpu_percent = 100 * (cpu_after - cpu_before) / clock_ticks / elapsed
+                        metrics = (
+                            f'duration_s={elapsed:.2f} '
+                            f'qemu_host_cpu_pct={cpu_percent:.2f}\n'
+                        )
+                        (args.output_dir / (name + '.cpu.txt')).write_text(metrics)
+                        print('RDK:BLOCK:CPU', name, metrics.strip())
                         break
                     time.sleep(.05)
                 else:

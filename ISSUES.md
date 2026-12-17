@@ -252,6 +252,16 @@ A matriz em QEMU não autoriza declarar equivalência geral a sistemas maduros.
 
 CI da matriz de recuperação aprovada para `d264de1`: [49148888958](https://github.com/rsdenck/rdk-os/actions/runs/49148888958), incluindo Rust, boot/rede/armazenamento e Aurora host.
 
+### M006: soak ampliado de armazenamento IPC
+
+O perfil `RDK_STORAGE_SOAK_ROUNDS` permite 1.024 ou 10.000 leituras por guest.
+QEMU RV64 completou 10.000 leituras em cada um de dois boots, com QueueFull
+por operação, verificação de conteúdo no host, persistência após reinício e
+`LIVE_PAGES=0` ao encerrar. Evidência em
+`docs/evidence/m006-storage-ipc-soak-10000.md`. A CI mantém 1.024 leituras por
+guest para limitar duração. Soak de horas, falha física, SMP, hotplug e PVE
+seguem pendentes no issue #14.
+
 ### #15: preflight real Proxmox
 
 Arquiteturas gerenciadas x86_64/aarch64; kernel atual RV64. Evidência em

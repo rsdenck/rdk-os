@@ -1,0 +1,4 @@
+RDK:BLOCK:CPU write-flush-read duration_s=109.90 qemu_host_cpu_pct=2.82
+RDK:BLOCK:IO:TEST:OK write-flush-read
+RDK:BLOCK:CPU restart duration_s=108.80 qemu_host_cpu_pct=2.82
+RDK:BLOCK:IO:TEST:OK restart
