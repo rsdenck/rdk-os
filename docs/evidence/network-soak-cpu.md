@@ -1,9 +1,10 @@
 # M006, soak de rede e amostragem de CPU do QEMU
 
 - Marco / tarefa: M006, carga de rede sustentada e medição de CPU do processo QEMU
-- Estado: Prova local no guest QEMU RV64 concluída; revisão e CI pendentes
+- Estado: Prova local e CI no guest QEMU RV64 aprovados
 - Escopo e dependências: VirtIO Net, polling CLINT, scheduler e harness `scripts/test-network.py`
-- Commit completo testado: código base `3e32bf9`; alteração do harness ainda não commitada
+- Commit completo testado: `b2df0a1`
+- CI: run `49961844999` passou em RV64, AArch64, Aurora host e testes Rust
 - Data da execução: 2026-12-16
 - Ambiente: guest `rdk-kernel` em QEMU RV64 `virt`, host Linux
 - Plataforma, versões, configuração e artefatos: QEMU 7.2.22, 256 MiB, um hart; kernel SHA-256 `2aac582bdcb4a2ce4b46e8671f5209a4024774745f3fd6dd9cb27dda9d60cf66`; UART com finais de linha normalizados para LF, SHA-256 `dc9b47e6656c6690e71c7fa6e65d22b8e54f411fc149e58691c98af35bbe1ab7`
@@ -41,5 +42,5 @@ disco ou operação externa é feita por esta prova.
 
 - Esta execução caracteriza uma carga de 60 segundos e a CPU do processo QEMU no host. Não prova CPU guest isolada, throughput máximo, perda em envio aberto, soak prolongado, tempestade de IRQ, wait/wake de rede por evento, SMP, outros controladores nem hardware físico.
 - O teste mede UDP request/response sequencial durante o intervalo principal e uma rajada concorrente separada. Os 74,37% não são uma métrica comparável a CPU guest nem a hardware real.
-- Issue #13 e M006 permanecem abertos. A CI deve repetir esta amostra e preservar a saída do harness e a UART.
+- Issue #13 e M006 permanecem abertos. O CI repetiu esta amostra e preservou a saída do harness e a UART no artefato `idle-proof` do run `49961844999`.
 - Decisão: subentrega validada localmente, sem declarar conclusão do issue.
