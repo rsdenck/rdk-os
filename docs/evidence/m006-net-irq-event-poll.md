@@ -1,9 +1,9 @@
 # M006, antecipação de polling após IRQ VirtIO Net
 
 - Marco / tarefa: M006, processamento de rede após interrupção
-- Estado: prova parcial aprovada no guest QEMU RV64
+- Estado: prova parcial aprovada no guest QEMU RV64 e CI completa
 - Escopo e dependências: PLIC, VirtIO Net, CLINT, polling da stack de rede, harness `scripts/test-network.py`
-- Commit completo testado: alteração local baseada em `43e22ef`, ainda aguardando commit e CI
+- Commit completo testado: `9b0ee16`; CI completa aprovada no run `50071402632`, [resultado](https://github.com/rsdenck/rdk-os/actions/runs/50071402632)
 - Data da execução: 2026-12-17
 - Ambiente: guest `rdk-kernel` em QEMU RV64 `virt`, um hart, host Linux no PVE
 - Plataforma, versões, configuração e artefatos: QEMU 7.2.22; kernel SHA-256 `4237ad0c1e34303a8ddcdabe2e21ba59d948d2e57c6a5a8beb7fd186de966645`; UART LF SHA-256 `17797c49de8ec8b27bcc55ea1772daa6ece52929f95c613db41705fc9b8959df` em `m006-net-irq-event-poll/network.uart`
