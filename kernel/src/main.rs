@@ -996,7 +996,6 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
             }
         }
         net::poll_from_timer();
-        let _ = net::take_interrupt_pending();
         #[cfg(feature = "storage-recovery-irq-selftest")]
         {
             let storage_irq_pending = storage_service::take_interrupt_pending();
@@ -1052,7 +1051,9 @@ pub extern "C" fn trap_handler(tf: *mut TrapFrame) -> *mut TrapFrame {
                 }
                 if let Some(net_source) = drivers::virtio_net::Ethernet::irq_source() {
                     if net_source == source {
-                        net::notify_interrupt();
+                        if net::notify_interrupt() {
+                            timer_ack_and_rearm();
+                        }
                     }
                 }
             }

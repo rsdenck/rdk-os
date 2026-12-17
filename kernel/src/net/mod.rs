@@ -113,6 +113,9 @@ static mut SOCKET_STORAGE: [SocketStorage<'static>; apps::SOCKET_COUNT] =
 static mut RUNTIME: Option<Runtime> = None;
 static mut INTERRUPT_PENDING: bool = false;
 static mut WORK_PENDING: bool = false;
+static mut IRQ_PENDING_AT: u64 = 0;
+#[cfg(feature = "net-irq-selftest")]
+static mut IRQ_POLL_PROOF_EMITTED: bool = false;
 
 pub fn work_pending() -> bool {
     unsafe { INTERRUPT_PENDING || WORK_PENDING }
@@ -207,7 +210,12 @@ pub fn poll_from_user() {
 /// depend on a userspace process issuing syscalls or yielding.
 pub fn poll_from_timer() {
     // SAFETY: the single hart enters the trap handler with MIE cleared.
+    let irq_elapsed = take_interrupt_pending()
+        .then(|| ticks().wrapping_sub(unsafe { IRQ_PENDING_AT }));
     if poll_once() {
+        if let Some(elapsed) = irq_elapsed {
+            note_irq_poll(elapsed);
+        }
         #[cfg(feature = "net-diagnostics")]
         emit_diagnostics();
         let first = unsafe {
@@ -232,8 +240,15 @@ fn poll_once() -> bool {
 }
 
 /// Mark network work for deferred processing after the external trap returns.
-pub fn notify_interrupt() {
-    unsafe { INTERRUPT_PENDING = true; }
+pub fn notify_interrupt() -> bool {
+    unsafe {
+        if INTERRUPT_PENDING {
+            return false;
+        }
+        INTERRUPT_PENDING = true;
+        IRQ_PENDING_AT = ticks();
+    }
+    true
 }
 
 pub fn take_interrupt_pending() -> bool {
@@ -246,8 +261,28 @@ pub fn take_interrupt_pending() -> bool {
 
 pub fn poll_from_interrupt() {
     if take_interrupt_pending() {
-        let _ = poll_once();
+        let elapsed = ticks().wrapping_sub(unsafe { IRQ_PENDING_AT });
+        let polled = poll_once();
+        if polled {
+            note_irq_poll(elapsed);
+        }
     }
+}
+
+fn note_irq_poll(elapsed: u64) {
+    #[cfg(feature = "net-irq-selftest")]
+    if !unsafe { IRQ_POLL_PROOF_EMITTED } {
+        unsafe { IRQ_POLL_PROOF_EMITTED = true; }
+        crate::uart::uart_write_str("RDK:M006:NET:IRQ:WAKE_TICKS=");
+        crate::uart::uart_write_hex(elapsed as usize);
+        uart_write_line("");
+        uart_write_line("RDK:M006:NET:IRQ:DEFERRED_POLL:OK");
+        if elapsed > 10 * TICKS_PER_MILLISECOND {
+            uart_write_line("RDK:M006:NET:IRQ:LATENCY:OVER_10MS");
+        }
+    }
+    #[cfg(not(feature = "net-irq-selftest"))]
+    let _ = elapsed;
 }
 
 impl Runtime {
