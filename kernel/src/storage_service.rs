@@ -610,7 +610,8 @@ mod runtime {
             crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:REVOKED_ACTIVE:OK");
             let h = test_write_handle(client);
             let queued = proc::proc_create().unwrap();
-            let queued_handle = open(SESSIONS[slot].owner, queued);
+            let queued_handle = open(SESSIONS[slot].owner, queued)
+                .expect("open queued recovery test session");
             let queued_ep = (&*(&raw const SESSIONS))
                 .iter()
                 .find(|s| s.pid == queued)
@@ -627,7 +628,8 @@ mod runtime {
             crate::uart::uart_write_line("RDK:STORAGE:RECOVERY:CANCEL_QUEUED:OK");
             // A dead client cannot strand pending work or retain its DMA slot.
             let dead = proc::proc_create().unwrap();
-            let dead_handle = open(SESSIONS[slot].owner, dead);
+            let dead_handle = open(SESSIONS[slot].owner, dead)
+                .expect("open exited recovery test session");
             let dead_slot = (&*(&raw const SESSIONS))
                 .iter()
                 .position(|s| s.pid == dead)
