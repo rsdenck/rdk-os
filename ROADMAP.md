@@ -303,8 +303,14 @@ rdk-os/
 - [x] Repetir cem vezes no mesmo boot QEMU a mesma sequência de recuperação.
   O build normal e o boot de regressão também passaram. Ver
   [evidência de cem ciclos](docs/evidence/m006-memory-fragmentation/soak100.md).
+- [x] Repetir 500 ciclos OOM no guest QEMU com duas entradas de serviço,
+  fragmentação, adiamento, recuperação e assert de reclaim integral por ciclo.
+  Duração 88,79 s e CPU QEMU no host 99,63%. Ver
+  [evidência de 500 ciclos](docs/evidence/m006-memory-fragmentation/soak500/).
 - [ ] Executar soak prolongado de pressão e fragmentação durante operação
   contínua de vários serviços, medindo CPU, páginas livres e recuperação.
+  Os 500 ciclos são recuperação sequencial no kernel e não simulam serviços de
+  produto concorrentes. O critério continua aberto.
 - [x] Exercitar 128 ciclos de pressão, fragmentação, exaustão e recuperação
   em pool reduzido do alocador. O teste host valida que nenhum bloco fica
   reservado após cada ciclo. Isso não substitui OOM real no guest.

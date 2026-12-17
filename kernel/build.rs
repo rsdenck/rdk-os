@@ -5,6 +5,15 @@ fn main() {
     println!("cargo:rerun-if-env-changed=RDK_AS");
     println!("cargo:rerun-if-env-changed=RISCV_AS");
     println!("cargo:rerun-if-env-changed=RDK_STORAGE_SOAK_ROUNDS");
+    println!("cargo:rerun-if-env-changed=RDK_OOM_SOAK_ROUNDS");
+
+    let oom_rounds = std::env::var("RDK_OOM_SOAK_ROUNDS")
+        .unwrap_or_else(|_| "100".to_owned())
+        .parse::<usize>()
+        .expect("RDK_OOM_SOAK_ROUNDS precisa ser inteiro");
+    assert!(matches!(oom_rounds, 100 | 500 | 1000),
+        "RDK_OOM_SOAK_ROUNDS aceita 100, 500 ou 1000");
+    println!("cargo:rustc-env=RDK_OOM_SOAK_ROUNDS={oom_rounds}");
 
     // Linker scripts are passed through rustflags, outside Cargo's source
     // dependency graph. Track and fingerprint the script so an incremental

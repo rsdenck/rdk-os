@@ -866,14 +866,16 @@ pub extern "C" fn rust_main(dtb_address: usize) -> ! {
         .expect("boot process frames");
     #[cfg(feature = "oom-recovery-selftest")]
     {
-        const SOAK_ROUNDS: usize = 100;
-        for round in 0..SOAK_ROUNDS {
+        let soak_rounds: usize = env!("RDK_OOM_SOAK_ROUNDS").parse().unwrap();
+        for round in 0..soak_rounds {
             restart_after_guest_oom(init_pid, service_events_endpoint, svc_code);
             uart_write_str("RDK:M006:MEM:OOM:SOAK:ROUND=");
             uart_write_hex(round + 1);
             uart_write_line(":OK");
         }
-        uart_write_line("RDK:M006:MEM:OOM:SOAK:100:OK");
+        uart_write_str("RDK:M006:MEM:OOM:SOAK:");
+        uart_write_str(env!("RDK_OOM_SOAK_ROUNDS"));
+        uart_write_line(":OK");
         uart_write_line("RDK:M006:MEM:OOM:SELFTEST:HALTED");
         halt_after_oom_selftest();
     }

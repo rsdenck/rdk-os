@@ -1,0 +1,2 @@
+duration_seconds=88.79
+qemu_host_cpu_percent=99.63
