@@ -322,6 +322,56 @@ fn ipc_queue_selftest() {
     uart_write_line("RDK:M5:IPC:QUEUE:OK");
 }
 
+#[cfg(feature = "storage-session-selftest")]
+fn storage_session_capacity_selftest(owner: u32, existing_client: u32, existing_handle: u32) {
+    let mut extra_clients = [0u32; 2];
+    for pid in &mut extra_clients {
+        *pid = proc::proc_create().expect("storage session selftest process");
+        storage_service::open(owner, *pid).expect("fill storage session slot");
+    }
+    assert_eq!(
+        storage_service::open(owner, existing_client),
+        Err(storage_service::OpenError::SessionsFull),
+        "full storage session pool must fail without panic",
+    );
+    uart_write_line("RDK:M006:STORAGE:SESSIONS:FULL:SAFE:OK");
+
+    for pid in extra_clients {
+        storage_service::client_exit(pid);
+        proc::proc_exit(pid);
+    }
+
+    let full_client = proc::proc_create().expect("handle exhaustion selftest process");
+    let endpoint = proc::proc_handle_rights(existing_client, existing_handle)
+        .expect("existing storage handle")
+        .0;
+    for _ in 0..64 {
+        proc::proc_get_mut(full_client)
+            .expect("full client process")
+            .handle_table
+            .add(proc::Handle {
+                id: 0,
+                endpoint_id: endpoint,
+                rights: proc::HandleRight::Send as u8,
+                owner_pid: full_client,
+            })
+            .expect("fill client handle table");
+    }
+    let endpoints_before = ipc::used_endpoint_count();
+    assert_eq!(
+        storage_service::open(owner, full_client),
+        Err(storage_service::OpenError::HandleTableFull),
+        "full handle table must reject storage open",
+    );
+    assert_eq!(
+        ipc::used_endpoint_count(),
+        endpoints_before,
+        "failed handle install must close the newly created endpoint",
+    );
+    uart_write_line("RDK:M006:STORAGE:SESSIONS:ROLLBACK:OK");
+    proc::proc_exit(full_client);
+}
+
 fn load_user_image(addr: usize, code: &[u8]) {
     let dst = addr as *mut u8;
     unsafe {
@@ -823,6 +873,8 @@ pub extern "C" fn rust_main(dtb_address: usize) -> ! {
     uart_write_line("");
     let storage_handle = storage_service::open(init_pid, cli_pid).expect("open client storage session");
     proc_get_mut(cli_pid).expect("cli process").tf.a6 = storage_handle as usize;
+    #[cfg(feature = "storage-session-selftest")]
+    storage_session_capacity_selftest(init_pid, peer_pid, peer_handle);
     #[cfg(feature = "storage-selftest")]
     { let h = storage_service::test_write_handle(cli_pid);
       proc_get_mut(cli_pid).unwrap().tf.a7 = h as usize; }

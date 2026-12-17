@@ -51,7 +51,10 @@ A abertura interna retorna erro tipado para cliente inexistente, slots cheios,
 falta de endpoint ou tabela de handles cheia. Se o endpoint for criado e a
 instalação do handle falhar, o endpoint é fechado antes do retorno. O limite de
 quatro slots permanece fixo, e a abertura dinâmica por clientes ainda não foi
-implementada. Ver [evidência de abertura](evidence/m006-storage-open.md).
+implementada. O perfil QEMU também preenche os quatro slots e verifica a
+negação da quinta abertura, além do rollback ao esgotar handles. Ver
+[evidência de abertura básica](evidence/m006-storage-open.md) e
+[prova de capacidade no guest](evidence/m006-storage-session-open.md).
 
 Os direitos são conferidos novamente ao retirar o pedido da fila e antes de
 entregar dados da leitura. As capabilities continuam ligadas ao PID e endpoint.

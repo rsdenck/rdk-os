@@ -926,8 +926,13 @@ Pendentes naquele ponto: IRQ, sessões dinâmicas, reset recusado/orçamento
 esgotado e revogação em voo sob injeção de falhas. As provas posteriores de
 IRQ estão registradas na seção abaixo. Não declarar recuperação completa.
 A abertura interna agora retorna erro tipado e reverte endpoint se falhar ao
-instalar o handle, mas mantém quatro slots fixos. A exaustão ainda precisa de
-injeção no guest. Ver [evidência de abertura](docs/evidence/m006-storage-open.md).
+instalar o handle, mas mantém quatro slots fixos. A exaustão e o rollback agora
+passam em QEMU, incluindo pool cheio e tabela de handles cheia. A abertura
+dinâmica segue pendente. Ver [evidência de abertura](docs/evidence/m006-storage-open.md) e
+[prova de capacidade no guest](docs/evidence/m006-storage-session-open.md).
+- [x] Validar em guest a negativa de quinta sessão e o rollback do endpoint
+  depois de esgotar a tabela de handles, sem panic e sem vazamento. A
+  capacidade permanece em quatro sessões e a abertura dinâmica segue pendente.
 
 ### M006: matriz de recuperação com falhas injetadas
 

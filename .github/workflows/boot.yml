@@ -136,6 +136,15 @@ jobs:
         run: python3 scripts/test-block-discovery.py --output-dir block-proof
       - name: Validar I/O em disco descartável
         run: |
+          RDK_STORAGE_SESSION_SELFTEST=1 ./build.sh
+          ./test-boot.sh 10
+          grep -Fq 'RDK:M006:STORAGE:SESSIONS:FULL:SAFE:OK' boot.log
+          grep -Fq 'RDK:M006:STORAGE:SESSIONS:ROLLBACK:OK' boot.log
+          mkdir -p block-proof/session-open
+          cp boot.log block-proof/session-open/session-open.uart
+          sha256sum kernel.bin > block-proof/session-open/kernel.sha256
+          qemu-system-riscv64 --version > block-proof/session-open/qemu-version.txt
+          printf '%s\n' 'RDK_STORAGE_SESSION_SELFTEST=1 ./build.sh' './test-boot.sh 10' > block-proof/session-open/command.txt
           RDK_BLOCK_SELFTEST=1 ./build.sh
           KERNEL_BIN="$PWD/kernel.bin" python3 scripts/test-block-io.py --output-dir block-proof/io
           RDK_STORAGE_IRQ_SELFTEST=1 ./build.sh

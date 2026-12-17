@@ -136,6 +136,13 @@ pub fn find_endpoint_by_name(name: &str) -> Option<u32> {
     None
 }
 
+#[cfg(feature = "storage-session-selftest")]
+pub fn used_endpoint_count() -> usize {
+    // The boot selftest runs on the sole hart with interrupts disabled.
+    let endpoints = &raw const ENDPOINTS;
+    unsafe { (*endpoints).iter().filter(|endpoint| endpoint.used).count() }
+}
+
 pub fn get_endpoint(id: u32) -> Option<Endpoint> {
     unsafe {
         let mut i = 0usize;
